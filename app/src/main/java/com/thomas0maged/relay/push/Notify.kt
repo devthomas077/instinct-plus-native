@@ -19,7 +19,7 @@ object Notify {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(CH_SERVICE, "Connection", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Keeps Instinct+ connected so replies arrive"
+                description = "Keeps I+ connected so replies arrive"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
@@ -41,7 +41,7 @@ object Notify {
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(ctx, CH_SERVICE) else @Suppress("DEPRECATION") Notification.Builder(ctx)
         return b
-            .setContentTitle("Instinct+")
+            .setContentTitle("I+")
             .setContentText("متصل — الردود بتوصلك")
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentIntent(open)

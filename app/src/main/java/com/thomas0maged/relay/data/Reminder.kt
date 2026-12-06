@@ -65,7 +65,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val n = NotificationCompat.Builder(ctx, Reminder.CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(title)
-            .setContentText("تذكير من Instinct+")
+            .setContentText("تذكير من I+")
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .apply { if (pi != null) setContentIntent(pi) }

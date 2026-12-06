@@ -34,7 +34,7 @@ object Fcm {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CH, "Instinct+", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CH, "I+", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "ردود إنستنكت والتنبيهات اللي بتوصل من السيرفر"
                 enableVibration(true)
             }
@@ -111,7 +111,7 @@ object Fcm {
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(ctx, CH) else @Suppress("DEPRECATION") Notification.Builder(ctx)
         val n = b
-            .setContentTitle(title.ifBlank { "Instinct+" })
+            .setContentTitle(title.ifBlank { "I+" })
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -130,7 +130,7 @@ class FcmService : FirebaseMessagingService() {
 
     override fun onMessageReceived(m: RemoteMessage) {
         val d = m.data
-        val title = d["title"] ?: m.notification?.title ?: "Instinct+"
+        val title = d["title"] ?: m.notification?.title ?: "I+"
         val body = d["body"] ?: m.notification?.body ?: ""
         val id = d["message_id"] ?: d["id"] ?: System.currentTimeMillis().toString()
         Fcm.show(this, title, body, id)

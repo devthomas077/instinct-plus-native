@@ -1183,7 +1183,7 @@ private fun Header(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.logo_instinct),
-                contentDescription = "Instinct+",
+                contentDescription = "I+",
                 modifier = Modifier.height(20.dp),
                 contentScale = ContentScale.Fit
             )
