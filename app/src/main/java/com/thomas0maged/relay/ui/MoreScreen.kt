@@ -1443,7 +1443,7 @@ fun PinScreen(lang: String, onDone: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(Bg).padding(28.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("I+", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Instinct+", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("اكتب الـPIN", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
         Field(value = pin, onChange = { pin = it }, hint = "••••")
         if (err.isNotBlank()) Text(err, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))

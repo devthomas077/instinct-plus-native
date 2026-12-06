@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
     /** Real system lock: fingerprint or pattern, whichever the phone has. */
     private fun askDeviceLock() {
         val km = getSystemService(android.app.KeyguardManager::class.java)
-        val i = km?.createConfirmDeviceCredentialIntent("I+", "افتح بقفل الجهاز")
+        val i = km?.createConfirmDeviceCredentialIntent("Instinct+", "افتح بقفل الجهاز")
         if (i == null) {
             lockNote = "التليفون مفيهوش قفل شاشة — فعّل بصمة أو نمط من إعدادات أندرويد"
         } else {
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize().background(Bg).padding(28.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                     ) {
-                        Text("I+", color = Accent, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("Instinct+", color = Accent, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text("مقفول بقفل الجهاز", color = TextDim, fontSize = 13.sp)
                         if (lockNote.isNotBlank()) {
                             Text(lockNote, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))

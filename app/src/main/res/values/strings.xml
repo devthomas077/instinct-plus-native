@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">I+</string>
+    <string name="app_name">Instinct+</string>
     <string name="sc_ask">اسأل</string>
     <string name="sc_ask_long">افتح واكتب سؤال</string>
     <string name="sc_voice">سؤال صوتي</string>
