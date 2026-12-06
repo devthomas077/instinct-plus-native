@@ -1,0 +1,9 @@
+{
+  "androidRoboScript": {
+    "description": "Open Instinct+, type a message, tap send, screenshot",
+    "actions": [
+      { "eventType": "DELAYED_INPUT_TEXT", "inputText": "test from the app", "delayTime": 3000 },
+      { "eventType": "ELEMENT_CLICKED", "elementDescriptors": [{ "text": "Send" }] }
+    ]
+  }
+}

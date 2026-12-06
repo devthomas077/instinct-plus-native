@@ -1,0 +1,129 @@
+package com.thomas0maged.relay
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.thomas0maged.relay.ui.Accent
+import com.thomas0maged.relay.ui.Bg
+import com.thomas0maged.relay.ui.Danger
+import com.thomas0maged.relay.ui.TextDim
+import com.thomas0maged.relay.data.Graph
+import com.thomas0maged.relay.data.Pin
+import com.thomas0maged.relay.data.Prefs
+import com.thomas0maged.relay.ui.ChatScreen
+import com.thomas0maged.relay.ui.PinScreen
+import com.thomas0maged.relay.ui.RelayTheme
+import com.thomas0maged.relay.ui.WebShell
+import com.thomas0maged.relay.ui.THEME_OLED
+import com.thomas0maged.relay.ui.applyTheme
+
+class MainActivity : ComponentActivity() {
+    private var deviceUnlocked by mutableStateOf(false)
+    private var lockNote by mutableStateOf("")
+    private var pendingText by mutableStateOf<String?>(null)
+
+    private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) {
+            deviceUnlocked = true
+            lockNote = ""
+        } else {
+            lockNote = "القفل مفتحش"
+        }
+    }
+
+    /** Real system lock: fingerprint or pattern, whichever the phone has. */
+    private fun askDeviceLock() {
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        val i = km?.createConfirmDeviceCredentialIntent("Instinct+", "افتح بقفل الجهاز")
+        if (i == null) {
+            lockNote = "التليفون مفيهوش قفل شاشة — فعّل بصمة أو نمط من إعدادات أندرويد"
+        } else {
+            lockNote = ""
+            credLauncher.launch(i)
+        }
+    }
+    private var wantVoice by mutableStateOf(false)
+
+    /** Text shared from another app goes straight into the box; the voice shortcut starts recording. */
+    private fun readIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val t = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!t.isNullOrBlank()) pendingText = t
+        }
+        if (intent.action == "com.thomas0maged.relay.VOICE") wantVoice = true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readIntent(intent)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val repo = Graph.repo(this)
+        readIntent(intent)
+        applyTheme(Prefs.get(this, "theme", THEME_OLED))
+        // The notification permission is asked from the chat, behind an explanation
+        // sheet that says what it is for. No silent system dialog on first open.
+        setContent {
+            RelayTheme {
+                var unlocked by remember { mutableStateOf(!Pin.has(this)) }
+                // WebView shell is kept in the code but unreachable: Thomas asked for everything native.
+                var shellMode by remember { mutableStateOf(false) }
+                if (!unlocked) {
+                    PinScreen(lang = Prefs.lang(this), onDone = { unlocked = true })
+                } else if (Prefs.get(this, "lock.device", "0") == "1" && !deviceUnlocked) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().background(Bg).padding(28.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    ) {
+                        Text("Instinct+", color = Accent, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("مقفول بقفل الجهاز", color = TextDim, fontSize = 13.sp)
+                        if (lockNote.isNotBlank()) {
+                            Text(lockNote, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        TextButton(onClick = { askDeviceLock() }) { Text("افتح", color = Accent) }
+                    }
+                } else if (shellMode) {
+                    WebShell(url = BuildConfig.RELAY_BASE, onExit = { shellMode = false })
+                } else {
+                    val vm: ChatViewModel = viewModel(factory = ChatViewModel.factory(repo, this))
+                    LaunchedEffect(Unit) {
+                        pendingText?.let {
+                            vm.onDraft(it)
+                            pendingText = null
+                        }
+                    }
+                    ChatScreen(
+                        vm = vm,
+                        autoVoice = wantVoice,
+                        onVoiceConsumed = { wantVoice = false }
+                    )
+                }
+            }
+        }
+    }
+
+}

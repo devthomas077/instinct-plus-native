@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="ask"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_ask"
+        android:shortcutLongLabel="@string/sc_ask_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.thomas0maged.relay"
+            android:targetClass="com.thomas0maged.relay.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_voice"
+        android:shortcutLongLabel="@string/sc_voice_long">
+        <intent
+            android:action="com.thomas0maged.relay.VOICE"
+            android:targetPackage="com.thomas0maged.relay"
+            android:targetClass="com.thomas0maged.relay.MainActivity" />
+    </shortcut>
+</shortcuts>

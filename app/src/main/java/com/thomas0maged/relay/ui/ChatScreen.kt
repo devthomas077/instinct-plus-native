@@ -1,0 +1,2337 @@
+package com.thomas0maged.relay.ui
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.thomas0maged.relay.ChatViewModel
+import com.thomas0maged.relay.R
+import com.thomas0maged.relay.data.Model
+import com.thomas0maged.relay.data.EFFORT_BALANCED
+import com.thomas0maged.relay.data.EFFORT_DEEP
+import com.thomas0maged.relay.data.EFFORT_NORMAL
+import com.thomas0maged.relay.data.AgentStep
+import com.thomas0maged.relay.data.Msg
+import com.thomas0maged.relay.data.Prefs
+import com.thomas0maged.relay.data.Task
+import com.thomas0maged.relay.data.TaskStore
+import com.thomas0maged.relay.data.UiConfig
+import com.thomas0maged.relay.data.effortLabel
+import com.thomas0maged.relay.data.effortWarning
+import com.thomas0maged.relay.data.stripOptions
+import com.thomas0maged.relay.data.modelDescription
+import com.thomas0maged.relay.data.Quota
+import com.thomas0maged.relay.data.providerName
+import com.thomas0maged.relay.data.quotaLeft
+import com.thomas0maged.relay.data.quotaLevel
+import com.thomas0maged.relay.data.quotaPercent
+import com.thomas0maged.relay.data.resetClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+@Composable
+fun ChatScreen(
+    vm: ChatViewModel,
+    autoVoice: Boolean = false,
+    onVoiceConsumed: () -> Unit = {}
+) {
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val net by vm.net.collectAsStateWithLifecycle()
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val uploadPct by vm.uploadProgress.collectAsStateWithLifecycle()
+    val streaming by vm.streaming.collectAsStateWithLifecycle()
+    val streamError by vm.streamError.collectAsStateWithLifecycle()
+    val lang by vm.lang.collectAsStateWithLifecycle()
+    val models by vm.models.collectAsStateWithLifecycle()
+    val quota by vm.quota.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val agentSteps by vm.agentSteps.collectAsStateWithLifecycle()
+    val agentRunning by vm.agentRunning.collectAsStateWithLifecycle()
+    val agentEnd by vm.agentEnd.collectAsStateWithLifecycle()
+    val effort by vm.effort.collectAsStateWithLifecycle()
+    val model by vm.model.collectAsStateWithLifecycle()
+    val selected by vm.selected.collectAsStateWithLifecycle()
+    val replyTo by vm.replyTo.collectAsStateWithLifecycle()
+    val uploadError by vm.uploadError.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    var showSettings by remember { mutableStateOf(false) }
+    var showAttach by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val results by vm.results.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.recordVoice()
+    }
+    var askMic by remember { mutableStateOf(false) }
+    val notifOn = ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    var askNotif by remember { mutableStateOf(false) }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        Prefs.put(ctx, "notif.asked", "1")
+        if (!granted) Prefs.put(ctx, "notif.refused", "1")
+    }
+    val sysDark = isSystemInDarkTheme()
+    var themeName by remember { mutableStateOf(Prefs.get(ctx, "theme.name", "")) }
+    var themeMode by remember { mutableStateOf(Prefs.get(ctx, "theme.mode", "dark")) }
+    val themeNames = com.thomas0maged.relay.data.ThemeSpec.names(ui)
+    val activeTheme = if (themeName in themeNames) themeName
+        else com.thomas0maged.relay.data.ThemeSpec.defaultName(ui).ifEmpty { themeNames.firstOrNull() ?: "" }
+    LaunchedEffect(ui, themeName, themeMode, sysDark) {
+        if (themeNames.isNotEmpty()) {
+            val dark = when (themeMode) { "light" -> false; "system" -> sysDark; else -> true }
+            applyPalette(com.thomas0maged.relay.data.ThemeSpec.resolve(ui, activeTheme, dark), dark)
+        } else {
+            applyTheme(Prefs.get(ctx, "theme", THEME_OLED))
+        }
+    }
+    LaunchedEffect(autoVoice) {
+        if (autoVoice) {
+            if (hasAudio(ctx)) vm.recordVoice() else askMic = true
+            onVoiceConsumed()
+        }
+    }
+    // Explained once, and only while Android still shows its own dialog: a
+    // permission prompt with no reason behind it is how a no becomes permanent.
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        if (notifOn) return@LaunchedEffect
+        if (Prefs.get(ctx, "notif.asked", "0") == "1") return@LaunchedEffect
+        askNotif = true
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) vm.uploadFromUri(uri, "image")
+        showAttach = false
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) vm.uploadFromUri(uri, "file")
+        showAttach = false
+    }
+    var showModels by remember { mutableStateOf(false) }
+    var showSidebar by remember { mutableStateOf(false) }
+    var branchNote by remember { mutableStateOf("") }
+    var arcHits by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcHit>>(emptyList()) }
+    var hit by remember { mutableStateOf<com.thomas0maged.relay.data.ArcHit?>(null) }
+    var hitNote by remember { mutableStateOf("") }
+    var arcTopics by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcTopic>>(emptyList()) }
+    var arcTopic by remember { mutableStateOf("") }
+    var arcMsgs by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcMsg>>(emptyList()) }
+    var arcHasMore by remember { mutableStateOf(false) }
+    var arcOffline by remember { mutableStateOf(false) }
+    var arcLoading by remember { mutableStateOf(false) }
+    var arcAllMode by remember { mutableStateOf(false) }
+    var showFiles by remember { mutableStateOf(false) }
+    var arcFiles by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcFile>?>(null) }
+    var filesNote by remember { mutableStateOf("") }
+    var arcDocs by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcDoc>>(emptyList()) }
+    var driveStamp by remember { mutableStateOf("") }
+    val cscope = rememberCoroutineScope()
+    var taskMode by remember { mutableStateOf(Prefs.get(ctx, "mode", "chat") == "task") }
+    var agentMode by remember { mutableStateOf(Prefs.get(ctx, "agent.mode", "0") == "1") }
+    var task by remember { mutableStateOf(TaskStore.current(ctx)) }
+    var showTasks by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Msg?>(null) }
+    var clock by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(5000)
+            clock = System.currentTimeMillis()
+        }
+    }
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                vm.refreshUi()
+                kotlinx.coroutines.delay(5000)
+            }
+        }
+    }
+    LaunchedEffect(Unit) { vm.loadModels() }
+    LaunchedEffect(Unit) {
+        val fresh = vm.archiveTopics()
+        if (fresh.isNotEmpty()) {
+            arcTopics = fresh
+            com.thomas0maged.relay.data.Nest.saveTopics(ctx, fresh)
+        } else {
+            val cached = com.thomas0maged.relay.data.Nest.cachedTopics(ctx)
+            if (cached != null) {
+                arcTopics = cached
+                arcOffline = true
+            }
+        }
+    }
+    LaunchedEffect(showModels) { if (showModels) vm.loadQuota() }
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.length < 2) {
+            arcHits = emptyList()
+        } else {
+            kotlinx.coroutines.delay(350)
+            arcHits = vm.archiveSearch(q)
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
+    ) {
+        if (showMore) {
+            MoreScreen(
+                lang = lang,
+                messages = messages,
+                onBack = { showMore = false },
+                onUsePrompt = { pr ->
+                    vm.onDraft(pr)
+                    showMore = false
+                },
+                fetchExport = { vm.exportJson() },
+                fetchConversations = { vm.conversations() },
+                fetchProjects = { vm.projects() },
+                fetchArchives = { vm.archives() },
+                onArchive = { key -> vm.archive(key) },
+                onSend = { text -> vm.sendText(text) },
+                onProbeWeb = { vm.probeWeb() },
+                onWebSearch = { q -> vm.webSearch(q) },
+                onPdfText = { bytes -> vm.pdfText(bytes) },
+                onPageText = { url -> vm.pageText(url) },
+                onParseTime = { t -> vm.parseTime(t) },
+                onScheduleServer = { body, at -> vm.scheduleServer(body, at) },
+                onScheduled = { vm.scheduledList() },
+                onCancelScheduled = { id -> vm.cancelScheduled(id) },
+                onSearchAll = { q -> vm.searchAll(q) },
+                onToggleLang = { vm.toggleLang() },
+                ui = ui,
+                onOpenModels = { showMore = false; showModels = true },
+                onNotif = { showMore = false; askNotif = true },
+                onOpenSettings = { showMore = false; showSettings = true },
+                models = models,
+                quota = quota,
+                onAskModel = { id, p -> vm.askModel(id, p) },
+                onBlocked = { id -> vm.blockedReason(id) },
+                themeNames = themeNames,
+                themeName = activeTheme,
+                themeMode = themeMode,
+                onThemeName = { n -> themeName = n; Prefs.put(ctx, "theme.name", n) },
+                onThemeMode = { m -> themeMode = m; Prefs.put(ctx, "theme.mode", m) }
+            )
+            return@CompositionLocalProvider
+        }
+        if (showSettings) {
+            SettingsScreen(lang = lang, onBack = { showSettings = false })
+            return@CompositionLocalProvider
+        }
+        if (showSidebar) {
+            SidebarScreen(
+                lang = lang,
+                order = ui.list("sections_order", listOf("chat", "task", "projects", "recent")),
+                hidden = ui.list("sections_hidden", emptyList()),
+                messages = messages,
+                tasks = TaskStore.all(ctx),
+                currentTaskId = task?.id.orEmpty(),
+                loadConversations = { vm.conversations() },
+                loadProjects = { vm.projects() },
+                onPickTask = { id -> TaskStore.setCurrent(ctx, id); task = TaskStore.current(ctx); showSidebar = false },
+                onPickMessage = { m -> vm.select(m); showSidebar = false },
+                onOpenMore = { showSidebar = false; showMore = true },
+                onBack = { showSidebar = false }
+            )
+            return@CompositionLocalProvider
+        }
+        Box(modifier = Modifier.fillMaxSize().background(Bg)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .imePadding()
+            ) {
+                if (branchNote.isNotBlank()) {
+                    Text(
+                        branchNote,
+                        color = TextDim, fontSize = 11.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
+                    )
+                }
+                Header(
+                    online = net.online,
+                    lang = lang,
+                    title = ui.text(lang, "app_title", ""),
+                    onSwitchLang = { vm.toggleLang() },
+                    onMenu = { showSidebar = true },
+                    onFiles = { showFiles = true; filesNote = "" },
+                    onSettings = { showSettings = true },
+                    onSearch = { if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.SEARCH)) showSearch = true }
+                )
+                hit?.let { h ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .background(Surface2, RoundedCornerShape(12.dp))
+                            .padding(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                (if (h.topicName.isBlank()) h.topic else h.topicName) + " · " + h.ts.take(16),
+                                color = Accent, fontSize = 11.sp, modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (lang == "ar") "قفل" else "close",
+                                color = TextDim, fontSize = 11.sp,
+                                modifier = Modifier.clickable { hit = null; hitNote = "" }
+                            )
+                        }
+                        Text(
+                            highlightQuery(h.body, query),
+                            color = TextMain, fontSize = 13.sp, lineHeight = 21.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        Row(modifier = Modifier.padding(top = 6.dp)) {
+                            Text(
+                                if (lang == "ar") "انسخ" else "Copy",
+                                color = Accent, fontSize = 11.sp,
+                                modifier = Modifier.clickable { copyText(ctx, h.body) }.padding(end = 14.dp)
+                            )
+                            Text(
+                                if (lang == "ar") "شارك" else "Share",
+                                color = Accent, fontSize = 11.sp,
+                                modifier = Modifier.clickable { shareText(ctx, h.body) }.padding(end = 14.dp)
+                            )
+                            Text(
+                                if (lang == "ar") "صدّر الموضوع" else "Export topic",
+                                color = Accent, fontSize = 11.sp,
+                                modifier = Modifier.clickable {
+                                    cscope.launch {
+                                        hitNote = if (lang == "ar") "بيجيب التصدير…" else "Preparing…"
+                                        hitNote = try {
+                                            val md = vm.archiveExport(h.topic)
+                                            shareText(ctx, md)
+                                            if (lang == "ar") "اتجهز · " + md.length + " حرف" else "ready · " + md.length + " chars"
+                                        } catch (e: Exception) {
+                                            (if (lang == "ar") "التصدير فشل: " else "Export failed: ") + (e.message ?: e.javaClass.simpleName)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        if (hitNote.isNotBlank()) Text(hitNote, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                if (arcTopics.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (lang == "ar") "الكل" else "All",
+                            color = if (arcTopic.isBlank()) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (arcTopic.isBlank()) Accent else Surface2)
+                                .clickable { arcTopic = ""; arcMsgs = emptyList() }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                        for (t in arcTopics) {
+                            val on = t.id == arcTopic
+                            Text(
+                                t.name + " " + t.count,
+                                color = if (on) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
+                                fontSize = 11.sp,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (on) Accent else Surface2)
+                                    .clickable {
+                                        arcTopic = t.id
+                                        arcAllMode = false
+                                        val cached = com.thomas0maged.relay.data.Nest.cachedTopic(ctx, t.id)
+                                        arcMsgs = cached.orEmpty()
+                                        arcOffline = cached != null
+                                        arcLoading = true
+                                        cscope.launch {
+                                            val page = vm.archiveTopic(t.id, "")
+                                            if (page != null) {
+                                                arcMsgs = page.messages
+                                                arcHasMore = page.hasMore
+                                                com.thomas0maged.relay.data.Nest.saveTopic(ctx, page)
+                                                arcOffline = false
+                                            } else if (cached == null) {
+                                                filesNote = if (lang == "ar") "الأرشيف لسه بيتجهز" else "The archive is still being prepared"
+                                            } else {
+                                                arcOffline = true
+                                            }
+                                            arcLoading = false
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        if (arcOffline) {
+                            Text(
+                                if (lang == "ar") "من الكاش" else "offline",
+                                color = TextDim, fontSize = 10.sp,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    if (arcTopic.isNotBlank()) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (arcLoading) {
+                                Text(
+                                    if (lang == "ar") "بيجيب…" else "Loading…",
+                                    color = TextDim, fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (arcHasMore || !arcAllMode) {
+                                Text(
+                                    if (lang == "ar") "هات الأقدم" else "Load older",
+                                    color = Accent, fontSize = 12.sp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            val oldest = arcMsgs.firstOrNull()?.ts ?: ""
+                                            if (oldest.isNotBlank()) {
+                                                cscope.launch {
+                                                    if (!arcAllMode && arcHasMore) {
+                                                        val page = vm.archiveTopic(arcTopic, oldest)
+                                                        if (page != null) {
+                                                            arcMsgs = page.messages + arcMsgs
+                                                            arcHasMore = page.hasMore
+                                                        }
+                                                    } else {
+                                                        // Past the top of this topic: keep going into the one before it.
+                                                        val res = vm.archiveAll(oldest)
+                                                        if (res != null) {
+                                                            arcAllMode = true
+                                                            arcMsgs = res.first + arcMsgs
+                                                            arcHasMore = res.second
+                                                        } else {
+                                                            filesNote = if (lang == "ar") "مش عارف يكمل في الأرشيف" else "Could not go further back"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                                )
+                            }
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp
+                                )
+                            ) {
+                                items(arcMsgs.size) { i ->
+                                    val m = arcMsgs[i]
+                                    val prev = if (i > 0) arcMsgs[i - 1] else null
+                                    ArcRow(
+                                        m = m,
+                                        lang = lang,
+                                        showTopic = arcAllMode && (prev == null || prev.topic != m.topic)
+                                    )
+                                }
+                            }
+                        }
+                    } else if (messages.isEmpty()) {
+                        EmptyState(
+                            lang = lang,
+                            title = ui.text(lang, "empty_title", Strings.t(lang, "empty")),
+                            suggestions = ui.textList(lang, "empty_suggestions", emptyList()),
+                            onPick = { vm.onDraft(it) }
+                        )
+                    }
+                    val rows = remember(messages) { withDateSeparators(messages) }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = Strings.t(lang, "loadOlder"),
+                                color = Accent,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { vm.loadOlder() }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    items(rows.size) { i ->
+                            when (val r = rows[i]) {
+                                is String -> DateSeparator(r)
+                                else -> {
+                                    val m = r as Msg
+                                    Message(
+                                        m = m,
+                                        lang = lang,
+                                        now = clock,
+                                        onRetry = { if (m.pending) vm.retry(m.id) else vm.resend(m.body) },
+                                        onLongPress = { vm.select(m) },
+                                        fileUrl = { id -> vm.fileUrl(id) }
+                                    )
+                                }
+                            }
+                        }
+                        streaming?.let { live ->
+                            item {
+                                val withImage = messages.lastOrNull { it.isOut }?.fileKind?.contains("image") == true
+                                LiveBubble(text = live, imageHint = withImage)
+                            }
+                        }
+                    }
+                }
+                ModelChip(lang = lang, label = labelOf(models, model), onClick = { showModels = true })
+                if (showAttach) {
+                    AttachRow(
+                        ctx = ctx,
+                        lang = lang,
+                        onImage = {
+                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        onFile = { filePicker.launch(arrayOf("*/*")) },
+                        onVoice = { if (hasAudio(ctx)) vm.recordVoice() else askMic = true; showAttach = false },
+                        onMore = { showMore = true; showAttach = false }
+                    )
+                }
+                streamError?.let { err ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("الرد فشل: " + err, color = Danger, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            if (lang == "ar") "أعد" else "Retry",
+                            color = Accent,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(end = 10.dp).clickable { vm.retryLast() }
+                        )
+                        Text(
+                            Strings.t(lang, "act.dismiss"),
+                            color = Accent,
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { vm.clearStreamError() }
+                        )
+                    }
+                }
+                uploadPct?.let { pct ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("بيرفع " + pct + "%", color = TextDim, fontSize = 11.sp)
+                    }
+                }
+                uploadError?.let { err ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(err, color = Danger, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            Strings.t(lang, "act.dismiss"),
+                            color = Accent,
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { vm.clearUploadError() }
+                        )
+                    }
+                }
+                replyTo?.let { ReplyBar(lang = lang, m = it, onCancel = { vm.reply(null) }) }
+                TaskBar(
+                    lang = lang,
+                    taskMode = taskMode,
+                    task = task,
+                    onMode = { on ->
+                        taskMode = on
+                        Prefs.put(ctx, "mode", if (on) "task" else "chat")
+                    },
+                    onOpen = { showTasks = true }
+                )
+                EffortRow(
+                    lang = lang,
+                    effort = effort,
+                    model = model,
+                    labels = ui.textList(lang, "effort_labels", emptyList()),
+                    searchLabel = ui.text(lang, "search_chip", if (lang == "ar") "بحث" else "Search"),
+                    agentOn = agentMode,
+                    onAgent = {
+                        agentMode = !agentMode
+                        Prefs.put(ctx, "agent.mode", if (agentMode) "1" else "0")
+                    },
+                    onPick = { vm.setEffort(it) },
+                    onSearch = if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.SEARCH)) {
+                        { showSearch = true }
+                    } else null
+                )
+                AgentPanel(
+                    lang = lang,
+                    steps = agentSteps,
+                    running = agentRunning,
+                    ended = agentEnd,
+                    onStop = { vm.stopAgent() }
+                )
+                Composer(
+                    draft = draft,
+                    lang = lang,
+                    placeholder = ui.text(lang, "input_placeholder", Strings.t(lang, "placeholder")),
+                    onDraft = { vm.onDraft(it) },
+                    onAttach = { if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.ATTACH)) showAttach = !showAttach },
+                    onSend = {
+                        if (agentMode && draft.isNotBlank()) {
+                            val q = draft
+                            vm.onDraft("")
+                            vm.runAgent(q)
+                        } else {
+                            vm.sendStreaming()
+                        }
+                    }
+                )
+            }
+
+            if (showFiles) {
+                Sheet(onDismiss = { showFiles = false }) {
+                    Text(
+                        if (lang == "ar") "الملفات واللينكات" else "Files and links",
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    LaunchedEffect(showFiles) {
+                        if (arcFiles == null) {
+                            filesNote = if (lang == "ar") "بيجيب…" else "Loading…"
+                            arcFiles = vm.archiveFiles()
+                            filesNote = if (arcFiles == null) "" else ""
+                        }
+                    }
+                    val fl = arcFiles
+                    if (fl != null && fl.isEmpty()) {
+                        Text(
+                            if (lang == "ar") "مفيش ملفات في الأرشيف" else "No files in the archive",
+                            color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)
+                        )
+                    }
+                    for (f in fl.orEmpty().take(40)) {
+                        SheetRow(
+                            (if (f.kind.isBlank()) "" else f.kind + " · ") + f.name.ifBlank { f.url }.take(48),
+                            false
+                        ) {
+                            try {
+                                ctx.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(f.url)
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                filesNote = if (lang == "ar") "مش عارف يفتحه" else "Could not open it"
+                            }
+                        }
+                    }
+                    if (fl == null) {
+                        Row(modifier = Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (lang == "ar") "الملفات لسه بتتجهز" else "Files are still being prepared",
+                                color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { arcFiles = null; filesNote = "" }) {
+                                Text(if (lang == "ar") "جرب تاني" else "Retry", color = Accent, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    Text(
+                        if (lang == "ar") "ملفاتي" else "My files",
+                        color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)
+                    )
+                    LaunchedEffect(showFiles) {
+                        val cachedDrive = com.thomas0maged.relay.data.Nest.cachedDrive(ctx)
+                        if (cachedDrive != null) {
+                            arcDocs = cachedDrive.second
+                            driveStamp = cachedDrive.first
+                        }
+                        val fresh = vm.archiveDrive()
+                        if (fresh != null) {
+                            arcDocs = fresh.second
+                            driveStamp = fresh.first
+                            com.thomas0maged.relay.data.Nest.saveDrive(ctx, fresh.first, fresh.second)
+                        }
+                    }
+                    if (driveStamp.isNotBlank()) {
+                        Text(
+                            (if (lang == "ar") "آخر تحديث " else "updated ") + driveStamp.take(16),
+                            color = TextDim, fontSize = 10.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (arcDocs.isEmpty()) {
+                        Text(
+                            if (lang == "ar") "مفيش ملفات لسه" else "No files yet",
+                            color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)
+                        )
+                    }
+                    for (d in arcDocs.take(30)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        ctx.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(d.url)
+                                            )
+                                        )
+                                    } catch (e: Exception) {
+                                        filesNote = if (lang == "ar") "مش عارف يفتحه" else "Could not open it"
+                                    }
+                                }
+                                .padding(horizontal = 18.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                d.name.ifBlank { d.url }.take(60),
+                                color = TextMain, fontSize = 13.sp
+                            )
+                            Text(
+                                (if (d.kind.isBlank()) "" else d.kind + " · ") + d.updatedAt.take(16),
+                                color = TextDim, fontSize = 10.sp
+                            )
+                            if (d.isLog && d.excerpt.isNotBlank()) {
+                                Text(
+                                    d.excerpt,
+                                    color = TextMain, fontSize = 12.sp, lineHeight = 18.sp,
+                                    maxLines = 4, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 3.dp)
+                                        .background(Surface2, RoundedCornerShape(8.dp))
+                                        .padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (filesNote.isNotBlank()) {
+                        Text(filesNote, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp))
+                    }
+                }
+            }
+
+            if (showSearch) {
+                Sheet(onDismiss = { showSearch = false; vm.clearSearch() }) {
+                    Text(
+                        text = Strings.t(lang, "search.title"),
+                        color = TextMain,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .padding(12.dp)
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(Strings.t(lang, "search.hint"), color = TextDim, fontSize = 14.sp)
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it; vm.search(it) },
+                            textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                            cursorBrush = SolidColor(Accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (results.isEmpty() && query.length >= 2) {
+                        Text(
+                            text = Strings.t(lang, "search.none"),
+                            color = TextDim,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                        )
+                    }
+                    for (r in results.take(30)) {
+                        SheetRow(r.body.take(70), false) { showSearch = false; vm.clearSearch() }
+                    }
+                    if (query.trim().length >= 2 && arcHits.isNotEmpty()) {
+                        Text(
+                            if (lang == "ar") "من الأرشيف" else "From the archive",
+                            color = TextDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                        for (h in arcHits.take(20)) {
+                            SheetRow(
+                                (if (h.topicName.isBlank()) h.topic else h.topicName) + " · " + h.body.take(50),
+                                false
+                            ) {
+                                hit = h
+                                hitNote = ""
+                                showSearch = false
+                                vm.clearSearch()
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (askMic) {
+                Sheet(onDismiss = { askMic = false }) {
+                    Text(
+                        text = if (lang == "ar") "الميكروفون" else "Microphone",
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    Text(
+                        text = if (lang == "ar")
+                            "عشان تسجل رسالة صوتية وتتبعت. مثال: تدوس المايك، تتكلم، والصوت يترفع ويتبعت زي أي رسالة.\n\nمش بيسمع غير لما تدوس إنت. مش بيسجل في الخلفية، ومش بيوصل حاجة غير اللي تبعتها إنت."
+                        else
+                            "So you can record a voice message and send it. Example: tap the mic, talk, and the audio is uploaded and sent like any message.\n\nIt never listens unless you tap. Nothing is recorded in the background, and nothing leaves the phone except what you send.",
+                        color = TextDim, fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+                    Row(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                        TextButton(onClick = { askMic = false }) {
+                            Text(if (lang == "ar") "مش دلوقتي" else "Not now", color = TextDim, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = { askMic = false; micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }) {
+                            Text(if (lang == "ar") "كمّل" else "Continue", color = Accent, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            if (askNotif) {
+                val closeNotif = {
+                    askNotif = false
+                    Prefs.put(ctx, "notif.asked", "1")
+                }
+                Sheet(onDismiss = { closeNotif() }) {
+                    Text(
+                        text = if (lang == "ar") "الإشعارات" else "Notifications",
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    Text(
+                        text = if (lang == "ar")
+                            "عشان يوصلك الرد وأنا مقفول، والتنبيهات اللي بتوقّتها. مثال: تبعت رسالة وتقفل التطبيق، والرد يوصلك فوق زي أي إشعار.\n\nمفيش إعلانات ومفيش رسائل من حد تاني. اللي بيوصلك هو ردودك إنت وتنبيهاتك إنت. ولو رفضت، الردود بتستنى لما تفتح التطبيق."
+                        else
+                            "So a reply reaches you while the app is closed, and so do the reminders you set. Example: you send a message and close the app, and the reply arrives as a notification.\n\nNo ads and nothing from anyone else. Only your own replies and your own reminders. If you refuse, replies wait until you open the app.",
+                        color = TextDim, fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+                    Row(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                        TextButton(onClick = { closeNotif() }) {
+                            Text(if (lang == "ar") "مش دلوقتي" else "Not now", color = TextDim, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = {
+                            val wasRefused = Prefs.get(ctx, "notif.refused", "0") == "1"
+                            closeNotif()
+                            if (wasRefused) openNotifSettings(ctx)
+                            else notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }) {
+                            Text(
+                                if (Prefs.get(ctx, "notif.refused", "0") == "1") {
+                                    if (lang == "ar") "افتح إعدادات الإشعارات" else "Open notification settings"
+                                } else {
+                                    if (lang == "ar") "كمّل" else "Continue"
+                                },
+                                color = Accent, fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showTasks) {
+                TaskSheet(
+                    lang = lang,
+                    task = task,
+                    tasks = TaskStore.all(ctx),
+                    onPick = { id -> TaskStore.setCurrent(ctx, id); task = TaskStore.current(ctx); showTasks = false },
+                    onNew = { title -> task = TaskStore.add(ctx, title); showTasks = false },
+                    onNote = { note ->
+                        val t = task ?: TaskStore.add(ctx, "مهمة")
+                        TaskStore.update(ctx, t.copy(notes = t.notes + note))
+                        task = TaskStore.current(ctx)
+                    },
+                    onSchedule = { body, iso -> vm.scheduleTask(body, iso) },
+                    onScheduled = { vm.scheduledList() },
+                    onCancelScheduled = { id -> vm.cancelScheduled(id) },
+                    onSchedSaved = { id ->
+                        val t = task
+                        if (t != null) { TaskStore.update(ctx, t.copy(schedIds = t.schedIds + id)); task = TaskStore.current(ctx) }
+                    },
+                    onSchedDropped = { id ->
+                        val t = task
+                        if (t != null) { TaskStore.update(ctx, t.copy(schedIds = t.schedIds - id)); task = TaskStore.current(ctx) }
+                    },
+                    onDismiss = { showTasks = false }
+                )
+            }
+
+            if (showModels) {
+                Sheet(onDismiss = { showModels = false }) {
+                    Text(
+                        text = Strings.t(lang, "models.title"),
+                        color = TextMain,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    val q = quota
+                    if (q != null && q.providers.isNotEmpty()) QuotaBox(q, ui, lang)
+                    if (models.isEmpty()) {
+                        Text(
+                            text = Strings.t(lang, "models.empty"),
+                            color = TextDim,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                    }
+                    val gone = remember(models) { com.thomas0maged.relay.data.ModelRoster.missing(ctx, models) }
+                    for (g in gone) {
+                        Text(
+                            text = (if (lang == "ar") g + " مابقاش في القايمة" else g + " is gone from the list"),
+                            color = Danger, fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                        )
+                    }
+                    val tierDefs = listOf(
+                        "tier_everyday" to (if (lang == "ar") "مساعدة يومية" else "Everyday help"),
+                        "tier_deeper" to (if (lang == "ar") "تحليل أعمق" else "Deeper analysis"),
+                        "tier_code" to (if (lang == "ar") "كود وشغل معقد" else "Code and heavy work")
+                    )
+                    val tiered = tierDefs
+                        .map { (k, label) -> Triple(k, label, ui.list(k, emptyList())) }
+                        .filter { it.third.isNotEmpty() }
+                    if (tiered.isEmpty()) {
+                        for (m in models) {
+                            ModelRow(
+                                m = m,
+                                lang = lang,
+                                selected = m.id == model,
+                                onClick = { vm.selectModel(m.id); showModels = false }
+                            )
+                        }
+                    } else {
+                        val placed = LinkedHashSet<String>()
+                        for ((_, label, ids) in tiered) {
+                            val ms = ids.mapNotNull { id -> models.firstOrNull { it.id == id } }
+                            if (ms.isEmpty()) continue
+                            TierHeader(label)
+                            for (m in ms) {
+                                placed.add(m.id)
+                                ModelRow(
+                                    m = m,
+                                    lang = lang,
+                                    selected = m.id == model,
+                                    onClick = { vm.selectModel(m.id); showModels = false }
+                                )
+                            }
+                        }
+                        val rest = models.filter { it.id !in placed }
+                        if (rest.isNotEmpty()) {
+                            TierHeader(if (lang == "ar") "باقي الموديلات" else "Other models")
+                            for (m in rest) {
+                                ModelRow(
+                                    m = m,
+                                    lang = lang,
+                                    selected = m.id == model,
+                                    onClick = { vm.selectModel(m.id); showModels = false }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            selected?.let { m ->
+                val target = m
+                Sheet(onDismiss = { vm.select(null) }) {
+                    SheetRow(Strings.t(lang, "act.reply"), false) { vm.reply(target); vm.select(null) }
+                    SheetRow(if (lang == "ar") "انسخ" else "Copy", false) { copyText(ctx, target.body); vm.select(null) }
+                    if (arcTopic.isNotBlank()) {
+                        SheetRow(if (lang == "ar") "صدّر الموضوع" else "Export topic", false) {
+                            vm.select(null)
+                            cscope.launch {
+                                hitNote = if (lang == "ar") "بيجيب التصدير…" else "Preparing…"
+                                hitNote = try {
+                                    val md = vm.archiveExport(arcTopic)
+                                    shareText(ctx, md)
+                                    if (lang == "ar") "اتجهز · " + md.length + " حرف" else "ready · " + md.length + " chars"
+                                } catch (e: Exception) {
+                                    (if (lang == "ar") "التصدير فشل: " else "Export failed: ") + (e.message ?: e.javaClass.simpleName)
+                                }
+                            }
+                        }
+                    }
+                    SheetRow(if (lang == "ar") "شارك" else "Share", false) { shareText(ctx, target.body); vm.select(null) }
+                    SheetRow(if (lang == "ar") "فرع في محادثة جديدة" else "Branch in a new chat", false) {
+                        vm.select(null)
+                        cscope.launch {
+                            val r = vm.archive(null)
+                            vm.onDraft(target.body)
+                            branchNote = if (lang == "ar") "فرع: " + r + " · الرسالة في الخانة" else "Branched: " + r + " · the message is in the box"
+                        }
+                    }
+                    SheetRow(Strings.t(lang, "act.pin"), target.pinned) { vm.pin(target) }
+                    if (target.isOut) {
+                        SheetRow(Strings.t(lang, "act.edit"), false) { editing = target; vm.select(null) }
+                    }
+                    SheetRow(Strings.t(lang, "act.delete"), false) { vm.delete(target.id) }
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        for (e in listOf("👍", "❤️", "😂", "😮", "😢")) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .clickable { vm.react(target.id, e) },
+                                contentAlignment = Alignment.Center
+                            ) { Text(e, fontSize = 20.sp) }
+                        }
+                    }
+                }
+            }
+
+            editing?.let { m ->
+                val target = m
+                var text by remember(target.id) { mutableStateOf(target.body) }
+                Sheet(onDismiss = { editing = null }) {
+                    Text(
+                        text = Strings.t(lang, "act.edit"),
+                        color = TextMain,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .padding(12.dp)
+                    ) {
+                        BasicTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            textStyle = TextStyle(fontSize = 15.sp, color = TextMain),
+                            cursorBrush = SolidColor(Accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    SheetRow(Strings.t(lang, "act.save"), false) {
+                        if (text.isNotBlank() && text != target.body) vm.edit(target.id, text.trim())
+                        editing = null
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun labelOf(models: List<Model>, id: String): String =
+    models.firstOrNull { it.id == id }?.label ?: id
+
+@Composable
+private fun Header(
+    online: Boolean,
+    lang: String,
+    title: String,
+    onSwitchLang: () -> Unit,
+    onSettings: () -> Unit,
+    onSearch: () -> Unit,
+    onMenu: () -> Unit,
+    onFiles: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Bg)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .clip(CircleShape)
+                .clickable { onMenu() }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("☰", color = Accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .clip(CircleShape)
+                .clickable { onFiles() }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("📎", color = Accent, fontSize = 14.sp)
+        }
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .clip(CircleShape)
+                .clickable { onSwitchLang() }
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(Strings.t(lang, "switch"), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.logo_instinct),
+                contentDescription = "Instinct+",
+                modifier = Modifier.height(20.dp),
+                contentScale = ContentScale.Fit
+            )
+            if (title.isNotBlank()) {
+                Text(title, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (online) Accent else TextDim)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = Strings.t(lang, if (online) "online" else "offline"),
+                    color = TextDim,
+                    fontSize = 11.5.sp
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable { onSearch() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🔍", color = TextDim, fontSize = 15.sp)
+        }
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable { onSettings() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("⚙", color = TextDim, fontSize = 18.sp)
+        }
+    }
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Line))
+}
+
+@Composable
+private fun EmptyState(lang: String, title: String, suggestions: List<String>, onPick: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = if (lang == "ar") "أهلاً يا توماس" else "Hello, Thomas",
+            color = TextMain,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        Image(
+            painter = painterResource(id = R.drawable.logo_instinct),
+            contentDescription = null,
+            modifier = Modifier.height(34.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(title, color = TextDim, fontSize = 14.sp)
+        var all by remember { mutableStateOf(false) }
+        val shown = if (all) suggestions else suggestions.take(3)
+        for (s in shown) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable { onPick(s) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(s, color = TextMain, fontSize = 12.sp)
+            }
+        }
+        if (suggestions.size > 3 && !all) {
+            Text(
+                text = if (lang == "ar") "أفكار أكتر" else "More ideas",
+                color = Accent,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { all = true }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModelChip(lang: String, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Surface2)
+                .clickable { onClick() }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = label,
+                color = TextMain,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReplyBar(lang: String, m: Msg, onCancel: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Surface2)
+            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(Strings.t(lang, "act.replyingTo"), color = Accent, fontSize = 11.sp)
+            Text(m.body, color = TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(
+            modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onCancel() },
+            contentAlignment = Alignment.Center
+        ) { Text("✕", color = TextDim, fontSize = 14.sp) }
+    }
+}
+
+@Composable
+private fun ArcRow(m: com.thomas0maged.relay.data.ArcMsg, lang: String, showTopic: Boolean = false) {
+    val who = if (m.fromUser) (if (lang == "ar") "توماس" else "Thomas") else (if (lang == "ar") "الرد" else "Reply")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .background(if (m.fromUser) SurfaceCol else Bg2, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        if (showTopic) {
+            Text(
+                if (m.topicName.isBlank()) m.topic else m.topicName,
+                color = Accent, fontSize = 10.sp,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+        Text(who + " · " + m.ts.take(16), color = TextDim, fontSize = 10.sp)
+        Text(m.body, color = TextMain, fontSize = 14.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+private fun copyText(ctx: android.content.Context, text: String) {
+    try {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("message", text))
+    } catch (e: Exception) {
+    }
+}
+
+private fun shareText(ctx: android.content.Context, text: String) {
+    try {
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        ctx.startActivity(android.content.Intent.createChooser(i, null))
+    } catch (e: Exception) {
+    }
+}
+
+/** The query kept visible inside a hit, so the match is where the eye lands. */
+private fun highlightQuery(text: String, q: String): androidx.compose.ui.text.AnnotatedString {
+    val needle = q.trim()
+    if (needle.isEmpty()) return androidx.compose.ui.text.AnnotatedString(text)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        val lower = text.lowercase()
+        val nl = needle.lowercase()
+        var i = 0
+        while (true) {
+            val at = lower.indexOf(nl, i)
+            if (at < 0) {
+                append(text.substring(i))
+                break
+            }
+            append(text.substring(i, at))
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    background = Accent,
+                    color = androidx.compose.ui.graphics.Color(0xFF0A0A0A)
+                )
+            ) { append(text.substring(at, at + nl.length)) }
+            i = at + nl.length
+        }
+    }
+}
+
+private val ANSWERED_STATES = setOf("answered", "seen", "read", "ok", "delivered")
+
+/** No state at all is not a failure: only a state we know is unanswered, after a real wait, is. */
+private fun isAnswered(state: String?): Boolean =
+    state == null || state.lowercase() in ANSWERED_STATES
+
+private fun ageMs(iso: String?, now: Long): Long {
+    if (iso.isNullOrBlank() || iso.length < 19) return 0L
+    return try {
+        val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        f.timeZone = TimeZone.getTimeZone("UTC")
+        val d = f.parse(iso.substring(0, 19)) ?: return 0L
+        now - d.time
+    } catch (e: Exception) {
+        0L
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Message(
+    m: Msg,
+    lang: String,
+    now: Long,
+    onRetry: () -> Unit,
+    onLongPress: () -> Unit,
+    fileUrl: (String) -> String
+) {
+    val out = m.isOut
+    val quiet = out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
+    val textStyle = if (out)
+        TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain)
+    else
+        TextStyle(fontSize = 17.5.sp, lineHeight = 33.sp, color = TextMain)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (out) Arrangement.End else Arrangement.Start
+    ) {
+        Column(
+            modifier = (if (out)
+                Modifier
+                    .widthIn(max = 300.dp)
+                    .clip(bubbleShape(true))
+                    .background(SurfaceCol)
+                    .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp)
+            else
+                Modifier.fillMaxWidth().padding(vertical = 2.dp))
+                .combinedClickable(onClick = {}, onLongClick = onLongPress),
+            horizontalAlignment = if (out) Alignment.End else Alignment.Start
+        ) {
+            if (m.pinned) {
+                Text("📌", fontSize = 11.sp, modifier = Modifier.padding(bottom = 2.dp))
+            }
+            if (!m.fileId.isNullOrBlank()) {
+                FilePart(m = m, lang = lang, fileUrl = fileUrl(m.fileId!!))
+                if (m.body.isNotBlank()) Spacer(Modifier.height(6.dp))
+            }
+            if (m.body.isNotBlank()) Text(text = stripOptions(m.body), style = textStyle)
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = timeLabel(m.createdAt), color = TextDim, fontSize = 11.5.sp)
+                if (m.pending) {
+                    val waiting = !m.failed && !m.error.isNullOrBlank()
+                    Text(
+                        text = " · " + Strings.t(
+                            lang,
+                            when {
+                                m.failed -> "failed"
+                                waiting -> "waiting"
+                                else -> "sending"
+                            }
+                        ),
+                        color = if (m.failed) Danger else TextDim,
+                        fontSize = 11.5.sp,
+                        modifier = if (m.failed) Modifier.clickable { onRetry() } else Modifier
+                    )
+                } else if (out && quiet) {
+                    Text(
+                        text = " · " + (if (lang == "ar") "مفيش رد — دوس تعيد" else "no reply - tap to retry"),
+                        color = Danger,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.clickable { onRetry() }
+                    )
+                } else if (out) {
+                    Text(text = " · " + Strings.t(lang, "sent"), color = TextDim, fontSize = 11.5.sp)
+                }
+            }
+            if (m.failed && m.error.isNullOrBlank() && !m.pending) {
+                Text(
+                    text = if (lang == "ar") "الرد فشل — دوس تعيد" else "the reply failed - tap to retry",
+                    color = Danger, fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 2.dp).clickable { onRetry() }
+                )
+            }
+            if (!m.error.isNullOrBlank()) {
+                Text(
+                    text = m.error,
+                    color = if (m.failed) Danger else TextDim,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(top = 2.dp).fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * What the agent is doing: one card per step with the tool, a short input, a short output and how
+ * long it took. Open by default so he can watch it work; tapping the header folds it.
+ */
+@Composable
+private fun AgentPanel(
+    lang: String,
+    steps: List<AgentStep>,
+    running: Boolean,
+    ended: String?,
+    onStop: () -> Unit
+) {
+    if (steps.isEmpty() && !running && ended == null) return
+    var open by remember { mutableStateOf(true) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Bg)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = (if (lang == "ar") "خطوات الوكيل" else "Agent steps") + " (" + steps.size + ")",
+                color = TextDim,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).clickable { open = !open }
+            )
+            if (running) {
+                Text(
+                    text = if (lang == "ar") "إيقاف" else "Stop",
+                    color = Danger,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Surface2)
+                        .clickable { onStop() }
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+        }
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                for (st in steps) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Surface2)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "#" + st.n + "  " + st.tool + "  ·  " + st.ms + "ms" + (if (st.failed) "  ·  فشلت" else ""),
+                            color = if (st.failed) Danger else Accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (st.input.isNotBlank()) {
+                            Text(st.input, color = TextDim, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (st.output.isNotBlank()) {
+                            Text(st.output, color = TextMain, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        if (ended != null) {
+            Text(
+                text = ended,
+                color = TextMain,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Surface2)
+                    .padding(10.dp)
+            )
+        }
+    }
+}
+
+/** Chat / Task in the same box: task mode shows the task that the notes, schedules and files belong to. */
+@Composable
+private fun TaskBar(lang: String, taskMode: Boolean, task: Task?, onMode: (Boolean) -> Unit, onOpen: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (lang == "ar") "محادثة" else "Chat",
+            color = if (!taskMode) Color(0xFF0A0A0A) else TextDim,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (!taskMode) Accent else Surface2)
+                .clickable { onMode(false) }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+        Text(
+            if (lang == "ar") "مهمة" else "Task",
+            color = if (taskMode) Color(0xFF0A0A0A) else TextDim,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (taskMode) Accent else Surface2)
+                .clickable { onMode(true) }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+        if (taskMode) {
+            Text(
+                text = task?.title ?: (if (lang == "ar") "مفيش مهمة — اختار" else "No task - pick one"),
+                color = if (task == null) Danger else TextMain,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .weight(1f)
+                    .clickable { onOpen() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskSheet(
+    lang: String,
+    task: Task?,
+    tasks: List<Task>,
+    onPick: (String) -> Unit,
+    onNew: (String) -> Unit,
+    onNote: (String) -> Unit,
+    onSchedule: suspend (String, String) -> String,
+    onScheduled: suspend () -> List<com.thomas0maged.relay.data.Sched>,
+    onCancelScheduled: suspend (String) -> String,
+    onSchedSaved: (String) -> Unit,
+    onSchedDropped: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var newTitle by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var schedMin by remember { mutableStateOf("") }
+    var schedBody by remember { mutableStateOf("") }
+    var schedNote by remember { mutableStateOf("") }
+    var scheds by remember { mutableStateOf<List<com.thomas0maged.relay.data.Sched>?>(null) }
+    Sheet(onDismiss = onDismiss) {
+        Text(
+            if (lang == "ar") "المهام" else "Tasks",
+            color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+        )
+        for (t in tasks) {
+            SheetRow(t.title + "  ·  " + t.notes.size + (if (lang == "ar") " ملاحظة" else " notes"), t.id == task?.id) { onPick(t.id) }
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f).background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                if (newTitle.isEmpty()) Text(if (lang == "ar") "اسم مهمة جديدة" else "New task name", color = TextDim, fontSize = 13.sp)
+                BasicTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            TextButton(onClick = { if (newTitle.isNotBlank()) { onNew(newTitle.trim()); newTitle = "" } }) {
+                Text(if (lang == "ar") "أضف" else "Add", color = Accent, fontSize = 12.sp)
+            }
+        }
+        val t = task
+        if (t != null) {
+            Text(
+                (if (lang == "ar") "ذاكرة المهمة" else "Task memory"),
+                color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            )
+            if (t.notes.isEmpty()) {
+                Text(if (lang == "ar") "مفيش ملاحظات" else "No notes yet", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp))
+            }
+            for (n in t.notes) {
+                Text(n, color = TextMain, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+            }
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f).background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                    if (note.isEmpty()) Text(if (lang == "ar") "أضف ملاحظة للمهمة" else "Add a note", color = TextDim, fontSize = 13.sp)
+                    BasicTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                TextButton(onClick = { if (note.isNotBlank()) { onNote(note.trim()); note = "" } }) {
+                    Text(if (lang == "ar") "حفظ" else "Save", color = Accent, fontSize = 12.sp)
+                }
+            }
+            Text(
+                (if (lang == "ar") "ملفات المهمة" else "Task files") + " (" + t.files.size + ")",
+                color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            )
+            if (t.files.isEmpty()) {
+                Text(
+                    if (lang == "ar") "أي ملف تبعته والمهمة مفتوحة بيتسجل هنا" else "Files sent while this task is open are listed here",
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                )
+            }
+            for (f in t.files) {
+                Text(f, color = TextMain, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+            }
+
+            Text(
+                (if (lang == "ar") "جدولة للمهمة" else "Schedule for this task"),
+                color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            )
+            Text(
+                if (lang == "ar") "السيرفر بيبعتها في ميعادها حتى لو التليفون مقفول. من 20 ثانية لـ30 يوم، و20 جدولة معلّقة بالكتير."
+                else "The server sends it on time even if the phone is off. 20 seconds to 30 days, at most 20 pending.",
+                color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)
+            )
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                for ((lbl, mins) in listOf(
+                    (if (lang == "ar") "+10 د" else "+10m") to 10,
+                    (if (lang == "ar") "+ساعة" else "+1h") to 60,
+                    (if (lang == "ar") "+3 س" else "+3h") to 180,
+                    (if (lang == "ar") "بكرة 9" else "tomorrow 9") to -1
+                )) {
+                    Text(
+                        text = lbl,
+                        color = TextDim, fontSize = 12.sp,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .clickable { schedMin = mins.toString() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.width(96.dp).background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                    if (schedMin.isEmpty()) Text(if (lang == "ar") "دقايق" else "minutes", color = TextDim, fontSize = 13.sp)
+                    BasicTextField(
+                        value = schedMin,
+                        onValueChange = { v -> schedMin = v.filter { it.isDigit() }.take(5) },
+                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).padding(start = 6.dp).background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                    if (schedBody.isEmpty()) Text(if (lang == "ar") "النص اللي يتبعت" else "Text to send", color = TextDim, fontSize = 13.sp)
+                    BasicTextField(
+                        value = schedBody,
+                        onValueChange = { schedBody = it },
+                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            if (schedNote.isNotBlank()) {
+                Text(schedNote, color = TextMain, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+            }
+            TextButton(onClick = {
+                val mins = schedMin.toIntOrNull()
+                when {
+                    schedBody.isBlank() -> schedNote = if (lang == "ar") "اكتب النص الأول" else "Write the text first"
+                    mins == null -> schedNote = if (lang == "ar") "حدد الدقايق" else "Set the minutes"
+                    mins < 1 -> schedNote = if (lang == "ar") "أقل حاجة دقيقة" else "At least 1 minute"
+                    mins > 43200 -> schedNote = if (lang == "ar") "أقصى حاجة 30 يوم" else "30 days max"
+                    else -> scope.launch {
+                        val cal = java.util.Calendar.getInstance()
+                        if (mins == -1) {
+                            cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+                            cal.set(java.util.Calendar.HOUR_OF_DAY, 9)
+                            cal.set(java.util.Calendar.MINUTE, 0)
+                            cal.set(java.util.Calendar.SECOND, 0)
+                        } else {
+                            cal.add(java.util.Calendar.SECOND, mins * 60)
+                        }
+                        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(cal.time)
+                        val shown = SimpleDateFormat("d MMM h:mm a", Locale.US).format(cal.time)
+                        schedNote = (if (lang == "ar") "بيبعت للسيرفر · " else "Sending · ") + shown
+                        val r = onSchedule(schedBody.trim(), iso)
+                        if (r.startsWith("ERROR")) {
+                            schedNote = r.removePrefix("ERROR: ")
+                        } else {
+                            val id = r.substringBefore("|")
+                            onSchedSaved(id)
+                            schedNote = (if (lang == "ar") "اتجدولت · " else "Scheduled · ") + shown
+                            schedBody = ""
+                            schedMin = ""
+                            scheds = runCatching { onScheduled() }.getOrNull()
+                        }
+                        com.thomas0maged.relay.data.ActionLog.add(ctx, "task schedule: " + r.take(60))
+                    }
+                }
+            }) { Text(if (lang == "ar") "جدولها" else "Schedule", color = Accent, fontSize = 12.sp) }
+
+            val pending = scheds?.filter { sc -> t.schedIds.contains(sc.id) }.orEmpty()
+            Text(
+                (if (lang == "ar") "جدولات المهمة" else "Task schedules") + " (" + pending.size + ")",
+                color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            )
+            if (scheds == null) {
+                TextButton(onClick = {
+                    scope.launch {
+                        schedNote = if (lang == "ar") "بيجيب…" else "Loading…"
+                        scheds = runCatching { onScheduled() }.getOrNull()
+                        if (scheds == null) schedNote = if (lang == "ar") "مش عارف يجيب الجدولات" else "Could not load schedules"
+                        else schedNote = ""
+                    }
+                }) { Text(if (lang == "ar") "اعرض الجدولات المعلّقة" else "Show pending", color = Accent, fontSize = 12.sp) }
+            } else if (pending.isEmpty()) {
+                Text(
+                    if (lang == "ar") "مفيش جدولة معلّقة للمهمة دي" else "No pending schedules for this task",
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
+                )
+            }
+            for (sc in pending) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(sc.sendAt, color = TextMain, fontSize = 12.sp)
+                        Text(sc.body, color = TextDim, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    TextButton(onClick = {
+                        scope.launch {
+                            val r = onCancelScheduled(sc.id)
+                            schedNote = r
+                            if (r == "اتلغى" || r.startsWith("canceled")) {
+                                scheds = scheds?.filter { it.id != sc.id }
+                                onSchedDropped(sc.id)
+                            }
+                            com.thomas0maged.relay.data.ActionLog.add(ctx, "cancel task schedule " + sc.id + ": " + r)
+                        }
+                    }) { Text(if (lang == "ar") "الغِ" else "Cancel", color = TextDim, fontSize = 11.sp) }
+                }
+            }
+        }
+    }
+}
+
+/** Normal / Balanced / Deep, with the page's own warning line when the level costs more. */
+@Composable
+private fun EffortRow(
+    lang: String,
+    effort: String,
+    model: String,
+    labels: List<String> = emptyList(),
+    searchLabel: String = "",
+    agentOn: Boolean = false,
+    onPick: (String) -> Unit,
+    onSearch: (() -> Unit)? = null,
+    onAgent: (() -> Unit)? = null
+) {
+    Column(modifier = Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP).withIndex()) {
+                val on = effort == lvl
+                Text(
+                    text = if (labels.size == 3) labels[i] else effortLabel(lvl, lang),
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable { onPick(lvl) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            if (onAgent != null) {
+                Text(
+                    text = if (lang == "ar") "وكيل" else "Agent",
+                    color = if (agentOn) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (agentOn) Accent else Surface2)
+                        .clickable { onAgent() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            if (onSearch != null) {
+                Text(
+                    text = if (searchLabel.isNotEmpty()) searchLabel else if (lang == "ar") "بحث" else "Search",
+                    color = Accent,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Surface2)
+                        .clickable { onSearch() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        val warn = effortWarning(effort, lang, model)
+        if (warn.isNotEmpty()) {
+            Text(warn, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    draft: String,
+    lang: String,
+    placeholder: String,
+    onDraft: (String) -> Unit,
+    onAttach: () -> Unit,
+    onSend: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Bg)
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(SurfaceCol)
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Box(modifier = Modifier.weight(1f).padding(bottom = 6.dp)) {
+                if (draft.isEmpty()) {
+                    Text(placeholder, color = TextDim, fontSize = 16.sp)
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraft,
+                    textStyle = TextStyle(fontSize = 16.sp, color = TextMain, lineHeight = 22.sp),
+                    cursorBrush = SolidColor(Accent),
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable { onAttach() },
+                contentAlignment = Alignment.Center
+            ) { Text("+", color = TextDim, fontSize = 22.sp) }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (draft.isBlank()) Surface2 else Accent)
+                    .clickable(enabled = draft.isNotBlank()) { onSend() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "↑",
+                    color = if (draft.isBlank()) TextDim else OnAccent,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Android stops showing its own permission dialog after a refusal, so the
+ * second time the app opens the system notification settings for itself.
+ */
+private fun openNotifSettings(ctx: android.content.Context) {
+    try {
+        ctx.startActivity(
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (e: Exception) {
+        try {
+            ctx.startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e2: Exception) {
+        }
+    }
+}
+
+@Composable
+private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xAA000000))
+            .clickable { onDismiss() }
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(SurfaceCol)
+                .navigationBarsPadding()
+                .padding(vertical = 8.dp)
+        ) { content() }
+    }
+}
+
+/** Model row: the name, then its one-line description from api/models. */
+@Composable
+private fun TierHeader(label: String) {
+    Text(
+        text = label,
+        color = TextDim,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun ModelRow(m: Model, lang: String, selected: Boolean, onClick: () -> Unit) {
+    val desc = modelDescription(m, lang)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+    ) {
+        Text(m.label, color = if (selected) Accent else TextMain, fontSize = 15.sp)
+        if (desc.isNotEmpty()) {
+            Text(desc, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (m.state.isNotEmpty() && m.state != "ok" && m.state != "default") {
+            val wait = if (m.skipLeftS > 0) " · " + (m.skipLeftS / 60 + 1) + (if (lang == "ar") " دقيقة" else " min") else ""
+            Text(
+                text = (if (lang == "ar") "السيرفر مش بيستخدمه دلوقتي (" + m.state + ")" else "The server is skipping it (" + m.state + ")") + wait,
+                color = Color(0xFFE0A030),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+/** Quota bars: what is left, the cap, and when it resets — amber from 60%, red from 90%. */
+@Composable
+private fun QuotaBox(q: Quota, ui: UiConfig, lang: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+        Text(
+            ui.text(lang, "quota_title", "فاضل من الكوتة النهاردة"),
+            color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+        )
+        for (p in q.providers) {
+            val pct = quotaPercent(p.used, p.cap)
+            val mid = ui.num("quota_mid_pct", 60)
+            val low = ui.num("quota_low_pct", 90)
+            val col = when {
+                pct >= low -> Color(ui.color("quota_color_low", 0xFFFF4D4FL))
+                pct >= mid -> Color(ui.color("quota_color_mid", 0xFFE0A030L))
+                else -> Color(ui.color("quota_color_ok", 0xFF2FD37FL))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(providerName(p.id), color = TextMain, fontSize = 12.sp, modifier = Modifier.width(88.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Surface2)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(pct / 100f)
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(col)
+                    )
+                }
+                Text(
+                    "  " + ui.fill(
+                        ui.text(lang, "quota_label", "فاضل {left} من {cap}"),
+                        mapOf<String, String>("left" to quotaLeft(p.used, p.cap).toString(), "cap" to p.cap.toString())
+                    ),
+                    color = TextDim, fontSize = 11.sp
+                )
+            }
+        }
+        val clock = resetClock(q.resetAt)
+        if (clock.isNotEmpty()) {
+            Text("بيتجدّد " + clock, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun SheetRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = if (selected) Accent else TextMain, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun AttachRow(
+    ctx: android.content.Context,
+    lang: String,
+    onImage: () -> Unit,
+    onFile: () -> Unit,
+    onVoice: () -> Unit,
+    onMore: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val skillsOn = com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.SKILLS)
+        val items = mutableListOf(
+            Triple("🖼", Strings.t(lang, "attach.image"), onImage),
+            Triple("📄", Strings.t(lang, "attach.file"), onFile),
+            Triple("🎤", Strings.t(lang, "attach.voice"), onVoice)
+        )
+        if (skillsOn) items.add(Triple("✦", Strings.t(lang, "attach.skills"), onMore))
+        for ((icon, label, action) in items) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable { action() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(icon, fontSize = 14.sp)
+                Spacer(Modifier.width(6.dp))
+                Text(label, color = TextMain, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilePart(m: Msg, lang: String, fileUrl: String) {
+    val ctx = LocalContext.current
+    when (m.fileKind) {
+        "image" -> {
+            val bmp by produceState<android.graphics.Bitmap?>(initialValue = null, fileUrl) {
+                value = withContext(Dispatchers.IO) {
+                    try {
+                        val bytes = java.net.URL(fileUrl).openStream().use { it.readBytes() }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }
+            val image = bmp
+            if (image != null) {
+                Image(
+                    bitmap = image.asImageBitmap(),
+                    contentDescription = m.fileName ?: "image",
+                    modifier = Modifier
+                        .widthIn(max = 260.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Text(Strings.t(lang, "attach.loading"), color = TextDim, fontSize = 12.sp)
+            }
+        }
+        "audio" -> {
+            var player by remember { mutableStateOf<MediaPlayer?>(null) }
+            var playing by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable {
+                        if (playing) {
+                            player?.stop(); player?.release(); player = null; playing = false
+                        } else {
+                            try {
+                                val p = MediaPlayer()
+                                p.setDataSource(fileUrl)
+                                p.setOnCompletionListener { playing = false }
+                                p.prepare()
+                                p.start()
+                                player = p
+                                playing = true
+                            } catch (e: Exception) {
+                                playing = false
+                            }
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (playing) "⏸" else "▶", color = Accent, fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(Strings.t(lang, "attach.voiceMessage"), color = TextMain, fontSize = 13.sp)
+            }
+        }
+        else -> {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable {
+                        try {
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(fileUrl))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("📄", fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = (m.fileName ?: "file") + if (m.fileSize > 0) " · " + (m.fileSize / 1024) + " KB" else "",
+                    color = TextMain,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+private fun hasAudio(ctx: android.content.Context): Boolean =
+    ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+private fun bubbleShape(out: Boolean) = if (out)
+    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp)
+else
+    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
+
+/** Groups the thread by calendar day so the list can show a date rule between days. */
+private fun withDateSeparators(messages: List<Msg>): List<Any> {
+    val out = ArrayList<Any>(messages.size + 4)
+    var last = ""
+    for (m in messages) {
+        val d = dayLabel(m.createdAt)
+        if (d != last) {
+            out.add(d)
+            last = d
+        }
+        out.add(m)
+    }
+    return out
+}
+
+private fun dayLabel(iso: String?): String {
+    if (iso == null || iso.length < 10) return ""
+    return try {
+        val inFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        inFmt.timeZone = TimeZone.getTimeZone("UTC")
+        val d: Date? = inFmt.parse(iso.substring(0, 10))
+        if (d == null) "" else SimpleDateFormat("d MMM yyyy", Locale.US).format(d)
+    } catch (e: Exception) {
+        ""
+    }
+}
+
+/** The reply as it arrives, before the server row exists. */
+@Composable
+private fun LiveBubble(text: String, imageHint: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = text + " ▍",
+                color = TextMain,
+                fontSize = 14.sp
+            )
+            if (imageHint) {
+                Text(
+                    "بيبص على الصورة — الصورة الواحدة بتاخد حوالي ٢٥ ثانية",
+                    color = TextDim,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateSeparator(label: String) {
+    if (label.isEmpty()) return
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(text = label, color = TextDim, fontSize = 11.5.sp)
+    }
+}
+
+private fun timeLabel(iso: String?): String {
+    if (iso == null || iso.length < 19) return ""
+    return try {
+        val inFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        inFmt.timeZone = TimeZone.getTimeZone("UTC")
+        val d: Date? = inFmt.parse(iso.substring(0, 19))
+        if (d == null) "" else SimpleDateFormat("HH:mm", Locale.US).format(d)
+    } catch (e: Exception) {
+        ""
+    }
+}

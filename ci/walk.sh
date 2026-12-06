@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Install the built APK on the emulator, open every screen, keep a picture of each.
+set -euo pipefail
+
+PKG=com.thomas0maged.relay
+TESTER=$PKG.test
+APK=$(ls app/build/outputs/apk/release/app-release.apk 2>/dev/null || ls app/build/outputs/apk/release/*.apk | head -1)
+TESTAPK=$(ls app/build/outputs/apk/androidTest/release/*.apk | head -1)
+
+adb wait-for-device
+for i in $(seq 1 120); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+  sleep 2
+done
+adb shell input keyevent 82 || true
+
+echo "installing $APK"
+adb install -r -t "$APK"
+echo "installing $TESTAPK"
+adb install -r -t "$TESTAPK"
+
+rm -rf screenshots && mkdir -p screenshots
+
+set +e
+adb shell am instrument -w -r \
+  -e class "$PKG.WalkTest" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
+set -e
+
+adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
+adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
+ls -l screenshots || true
+
+if ! grep -qE "^OK \([0-9]+ test" instrumentation.txt; then
+  echo "the walk failed on the emulator - see instrumentation.txt"
+  exit 1
+fi

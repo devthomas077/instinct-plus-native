@@ -1,0 +1,453 @@
+package com.thomas0maged.relay.data
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import com.thomas0maged.relay.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class NetState(
+    val online: Boolean = false,
+    val lastSync: String? = null,
+    val error: String? = null
+)
+
+class Repo(context: Context) {
+
+    private val appCtx = context.applicationContext
+
+    private val store = MessageStore(context)
+    private val api = RelayApi(BuildConfig.RELAY_BASE)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val flushing = AtomicBoolean(false)
+
+    private val _messages = MutableStateFlow<List<Msg>>(emptyList())
+    val messages: StateFlow<List<Msg>> = _messages
+
+    private val _net = MutableStateFlow(NetState())
+    val net: StateFlow<NetState> = _net
+
+    init {
+        store.requeueStuck()
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    scope.launch { flush() }
+                }
+            })
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun publish() {
+        // The worker keeps soft-deleted rows in api/messages with an empty body.
+        // Rendering them produced empty bubbles, so they never reach the UI.
+        _messages.value = store.all().filter { m ->
+            !m.deleted && (visibleText(m.body) || m.fileId != null)
+        }
+    }
+
+    suspend fun loadLocal() = withContext(Dispatchers.IO) {
+        publish()
+    }
+
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val remote = api.messages()
+            val waiting = store.all().filter { it.pending }
+            for (m in remote) store.upsert(m)
+            for (p in waiting) {
+                val landed = remote.any { r -> r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt) }
+                if (landed) store.delete(p.id)
+            }
+            publish()
+            sweepStale()
+            if (Prefs.get(appCtx, "sync.since", "").isBlank()) Prefs.put(appCtx, "sync.since", nowIso())
+            _net.value = NetState(online = true, lastSync = nowIso(), error = null)
+            true
+        } catch (e: Exception) {
+            _net.value = _net.value.copy(online = false, error = e.message)
+            false
+        }
+    }
+
+    /**
+     * A send that never got an answer must not sit on the screen forever. A local row still
+     * pending after [maxAgeMs] ends as failed, with a tap-to-retry, unless the phone is offline
+     * (then "waiting for network" is the truth and the queue keeps it).
+     */
+    suspend fun sweepStale(maxAgeMs: Long = 60000L) {
+        val online = _net.value.online
+        val now = System.currentTimeMillis()
+        val stale = withContext(Dispatchers.IO) {
+            store.all().filter { m ->
+                m.pending && !m.failed && ageMs(m.createdAt, now) > maxAgeMs &&
+                    (online || m.state == "sent")
+            }
+        }
+        if (stale.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            for (m in stale) store.markFailed(m.id, "مفيش رد من السيرفر — دوس تعيد")
+            publish()
+        }
+    }
+
+    private fun ageMs(iso: String?, now: Long): Long {
+        val d = parseIso(iso) ?: return 0L
+        return now - d.time
+    }
+
+    suspend fun streamText(
+        text: String,
+        model: String?,
+        onDelta: (String) -> Unit,
+        onDone: (String) -> Unit,
+        onError: (String) -> Unit,
+        onOpen: () -> Unit = {}
+    ) = withContext(Dispatchers.IO) {
+        try {
+            api.streamChat(
+                text, model, onDelta, { o -> onDone(o.optString("message_id")) }, onError, onOpen
+            )
+        } catch (e: Exception) {
+            onError(describe(e))
+        }
+    }
+
+    suspend fun send(text: String, quoteId: String? = null, onStage: ((String) -> Unit)? = null) {
+        val body = text.trim()
+        if (body.isEmpty()) return
+        val local = Msg(
+            id = "local-" + UUID.randomUUID().toString(),
+            direction = "out",
+            body = body,
+            createdAt = nowIso(),
+            state = "queued",
+            pending = true,
+            quoteId = quoteId
+        )
+        withContext(Dispatchers.IO) {
+            store.upsert(local)
+            publish()
+        }
+        deliver(local, onStage)
+    }
+
+    /** A dead network keeps the row queued; a real HTTP rejection ends it as failed. */
+    private fun isNetworkError(e: Exception): Boolean {
+        val m = e.message ?: ""
+        if (m.startsWith("HTTP ")) return false
+        var c: Throwable? = e
+        while (c != null) {
+            if (c is java.net.UnknownHostException || c is java.net.ConnectException ||
+                c is java.net.SocketException || c is java.net.SocketTimeoutException ||
+                c is java.net.NoRouteToHostException
+            ) return true
+            c = c.cause
+        }
+        return e is java.io.IOException
+    }
+
+    private suspend fun deliver(m: Msg, onStage: ((String) -> Unit)? = null) {
+        withContext(Dispatchers.IO) { store.claimed(m.id) }
+        try {
+            val r = api.send(m.body, null, m.quoteId)
+            onStage?.invoke("اتصال")
+            withContext(Dispatchers.IO) {
+                store.delete(m.id)
+                if (r.has("message") && !r.isNull("message")) {
+                    store.upsert(RelayApi.parse(r.getJSONObject("message")))
+                }
+                publish()
+                _net.value = _net.value.copy(online = true, error = null)
+            }
+            onStage?.invoke("اتسجل")
+        } catch (e: Exception) {
+            val offline = isNetworkError(e)
+            onStage?.invoke("وقف: " + describe(e).take(80))
+            withContext(Dispatchers.IO) {
+                if (offline) store.markQueued(m.id, describe(e)) else store.markFailed(m.id, describe(e))
+                publish()
+                _net.value = if (offline) {
+                    _net.value.copy(online = false, error = e.message)
+                } else {
+                    _net.value.copy(online = true, error = describe(e))
+                }
+            }
+        }
+    }
+
+    /** True when the body has at least one character a person can see (not just spaces or RTL marks). */
+    private fun visibleText(body: String): Boolean =
+        body.any { ch ->
+            !ch.isWhitespace() && when (Character.getType(ch)) {
+                Character.FORMAT.toInt(), Character.CONTROL.toInt(), Character.UNASSIGNED.toInt() -> false
+                else -> true
+            }
+        }
+
+    private fun describe(e: Exception): String {
+        val msg = e.message ?: ""
+        return if (msg.startsWith("HTTP ")) msg else e.javaClass.simpleName + ": " + msg
+    }
+
+    /** Retry one failed message after the user taps it, then push the queue. */
+    suspend fun retry(id: String) {
+        withContext(Dispatchers.IO) { store.resetAttempts(id) }
+        publish()
+        flush()
+    }
+
+    suspend fun flush() {
+        if (!flushing.compareAndSet(false, true)) return
+        try {
+            val queue = withContext(Dispatchers.IO) { store.queued() }
+            for (m in queue) deliver(m)
+        } finally {
+            flushing.set(false)
+        }
+    }
+
+    /** Uploads bytes the phone produced (camera, gallery, file picker, recorder) and refreshes. */
+    suspend fun upload(
+        kind: String,
+        name: String,
+        mime: String,
+        bytes: ByteArray,
+        caption: String = "",
+        onProgress: (Int) -> Unit = {}
+    ): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.upload(kind, name, caption, bytes, mime, onProgress)
+                refresh()
+                null
+            } catch (e: Exception) {
+                describe(e)
+            }
+        }
+
+    suspend fun exportAll(): String = withContext(Dispatchers.IO) { api.raw("api/export_all") }
+
+    suspend fun conversations(): List<Conv> = withContext(Dispatchers.IO) { api.conversations() }
+
+    suspend fun probeWeb(): String = withContext(Dispatchers.IO) { api.probeWebSearch() }
+
+    suspend fun webSearch(q: String): List<Hit> = withContext(Dispatchers.IO) { api.webSearch(q) }
+
+    suspend fun pageText(url: String): org.json.JSONObject = withContext(Dispatchers.IO) { api.pageText(url) }
+
+    suspend fun parseTime(text: String): org.json.JSONObject = withContext(Dispatchers.IO) { api.parseTime(text) }
+
+    /** One incremental pull: applies changes and deletions, keeps next_since on the phone. */
+    suspend fun syncOnce(): Int = withContext(Dispatchers.IO) {
+        val since = Prefs.get(appCtx, "sync.since", "")
+        if (since.isBlank()) {
+            refresh()
+            return@withContext 0
+        }
+        try {
+            val r = api.syncSince(since)
+            for (m in r.messages) store.upsert(m)
+            for (id in r.deleted) store.delete(id)
+            Prefs.put(appCtx, "sync.since", r.nextSince)
+            publish()
+            r.messages.size
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    suspend fun searchAll(q: String): List<Found> = withContext(Dispatchers.IO) { api.searchAll(q) }
+
+    /** Schedules a message and returns "id|send_at" on success, or "ERROR: reason" (never a fake id). */
+    suspend fun scheduleWithId(body: String, atIso: String, model: String?): String = withContext(Dispatchers.IO) {
+        try {
+            val o = api.schedule(body, atIso, model)
+            val id = o.optString("id", "")
+            if (id.isEmpty()) "ERROR: السيرفر ما رجّعش id" else id + "|" + o.optString("send_at")
+        } catch (e: Exception) {
+            val m = e.message ?: ""
+            "ERROR: " + when {
+                m.contains("too_many") -> "20 تنبيه معلّق بالكتير"
+                m.contains("bad") -> "الوقت أو النص مرفوض (20 ثانية على الأقل، 30 يوم بالكتير)"
+                else -> describe(e)
+            }
+        }
+    }
+
+    suspend fun scheduledList(): List<Sched> = withContext(Dispatchers.IO) { api.scheduledList() }
+
+    suspend fun cancelScheduled(id: String): String = withContext(Dispatchers.IO) {
+        try {
+            val o = api.cancelScheduled(id)
+            if (o.optBoolean("canceled", false)) "اتلغى" else "السيرفر قال ملغيتش (يمكن اتبعتت خلاص)"
+        } catch (e: Exception) {
+            "فشل: " + describe(e)
+        }
+    }
+
+    suspend fun scheduleServer(body: String, atIso: String, model: String?): String = withContext(Dispatchers.IO) {
+        try {
+            val o = api.schedule(body, atIso, model)
+            "السيرفر جدولها · " + o.optString("send_at")
+        } catch (e: Exception) {
+            val m = e.message ?: ""
+            when {
+                m.contains("too_many") -> "السيرفر رفض: 20 تنبيه معلّق بالكتير"
+                m.contains("bad") -> "السيرفر رفض الوقت أو النص"
+                else -> "السيرفر: " + describe(e)
+            }
+        }
+    }
+
+    suspend fun pdfText(bytes: ByteArray): String = withContext(Dispatchers.IO) { api.pdfText(bytes) }
+
+    fun fileUrl(id: String): String = api.fileUrl(id)
+
+    fun uiDoc(): UiConfig? = try {
+        api.uiDoc()
+    } catch (e: Exception) {
+        null
+    }
+
+    suspend fun search(q: String): List<Msg> = withContext(Dispatchers.IO) {
+        try {
+            api.search(q)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Pulls one older page and keeps it in the local store. */
+    suspend fun older(): Int = withContext(Dispatchers.IO) {
+        try {
+            val local = store.all()
+            val oldest = local.firstOrNull { !it.pending }?.createdAt ?: return@withContext 0
+            val page = api.older(oldest, 30)
+            for (m in page) store.upsert(m)
+            publish()
+            page.size
+        } catch (e: Exception) {
+            _net.value = _net.value.copy(error = describe(e))
+            0
+        }
+    }
+
+    suspend fun models(): List<Model> = withContext(Dispatchers.IO) {
+        try {
+            api.models()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun projects(): List<Project> = withContext(Dispatchers.IO) {
+        try {
+            api.projects()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun archives(): List<Archive> = withContext(Dispatchers.IO) {
+        try {
+            api.archives()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Archives the current conversation. Returns a note for the screen: done, or the reason it did not. */
+    suspend fun archive(project: String?): String = withContext(Dispatchers.IO) {
+        try {
+            api.archive(project)
+            refresh()
+            "اتأرشفت"
+        } catch (e: Exception) {
+            val m = e.message ?: e.javaClass.simpleName
+            if (m.contains("409")) "مفيش محادثة تتأرشف لسه" else "فشل: " + m.take(120)
+        }
+    }
+
+    suspend fun quota(): Quota? = withContext(Dispatchers.IO) {
+        try {
+            api.quota()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun react(id: String, emoji: String) = act { api.react(id, emoji) }
+
+    suspend fun pin(id: String, on: Boolean) = act { api.pin(id, on) }
+
+    suspend fun edit(id: String, body: String) = act { api.edit(id, body) }
+
+    suspend fun delete(id: String) = act { api.delete(id) }
+
+    /** Every message action reports the worker's own error instead of pretending it worked. */
+    private suspend fun act(block: suspend () -> Unit) {
+        try {
+            block()
+            refresh()
+        } catch (e: Exception) {
+            _net.value = _net.value.copy(error = describe(e))
+        }
+    }
+
+    suspend fun markRead(ids: List<String>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        try {
+            api.markRead(ids)
+        } catch (e: Exception) {
+        }
+    }
+
+    companion object {
+        fun nowIso(): String {
+            val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            f.timeZone = TimeZone.getTimeZone("UTC")
+            return f.format(Date())
+        }
+
+        private fun parseIso(iso: String?): Date? {
+            if (iso == null || iso.length < 19) return null
+            return try {
+                val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+                f.timeZone = TimeZone.getTimeZone("UTC")
+                f.parse(iso.substring(0, 19))
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        private fun closeEnough(a: String?, b: String?): Boolean {
+            val da = parseIso(a) ?: return false
+            val db = parseIso(b) ?: return false
+            return Math.abs(da.time - db.time) < 10 * 60 * 1000L
+        }
+    }
+}
+
+object Graph {
+    @Volatile
+    private var repo: Repo? = null
+
+    fun repo(context: Context): Repo = repo ?: synchronized(this) {
+        repo ?: Repo(context.applicationContext).also { repo = it }
+    }
+}
