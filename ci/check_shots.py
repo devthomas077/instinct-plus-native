@@ -6,6 +6,7 @@ import sys
 
 EXPECTED = [
     "01-chat", "02-files", "03-search", "04-sidebar", "05-more", "06-court", "07-room",
+    "08-notif", "09-skills-ar", "10-skills-en",
 ]
 
 

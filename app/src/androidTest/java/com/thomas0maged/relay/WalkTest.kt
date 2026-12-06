@@ -135,6 +135,56 @@ class WalkTest {
         tap("رجوع")
     }
 
+    private fun waitForAny(what: String, texts: List<String>, ms: Long = 25000) {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            if (texts.any { device.hasObject(By.text(it)) }) return
+            Thread.sleep(400)
+        }
+        fail("$what never appeared (looked for $texts)")
+    }
+
+    private fun swipeUp() {
+        device.swipe(
+            device.displayWidth / 2, (device.displayHeight * 0.78).toInt(),
+            device.displayWidth / 2, (device.displayHeight * 0.28).toInt(), 12
+        )
+        device.waitForIdle()
+        Thread.sleep(350)
+    }
+
+    /** Sidebar, then More, then scroll down to the skills list. */
+    private fun openSkills() {
+        tap("☰")
+        waitForAny("sidebar", listOf("كل الأدوات في More", "All tools in More"))
+        tapContaining("More")
+        waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
+        var tries = 0
+        while (tries < 8 && !device.hasObject(By.text("Walk me through it"))) {
+            swipeUp()
+            tries++
+        }
+        assertTrue("the skills list never came into view", device.hasObject(By.text("Walk me through it")))
+        swipeUp()
+    }
+
+    @Test
+    fun skillsListInBothLanguages() {
+        scenario?.close()
+        prefs().edit().putString("lang", "ar").commit()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("chat header", "☰", 30000)
+        openSkills()
+        shot("09-skills-ar")
+
+        scenario?.close()
+        prefs().edit().putString("lang", "en").commit()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("chat header", "☰", 30000)
+        openSkills()
+        shot("10-skills-en")
+    }
+
     @Test
     fun notificationExplainerOpens() {
         scenario?.close()

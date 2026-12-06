@@ -64,17 +64,57 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class Skill(val key: String, val title: String, val hint: String, val prompt: String)
+data class Skill(val key: String, val title: String, val hint: String, val hintAr: String, val prompt: String)
 
 val SKILLS = listOf(
-    Skill("explain", "Explain simply", "Plain words and one example", "Explain it in plain words with one short example"),
-    Skill("summarize", "Summarize", "Short bullet points", "Summarize it in a few short bullet points"),
-    Skill("translate", "Translate", "Egyptian Arabic and English", "Translate between Egyptian Arabic and English and keep the tone"),
-    Skill("proofread", "Fix my writing", "Spelling and grammar only", "Fix spelling and grammar, keep my meaning and my voice, and show only the corrected text"),
-    Skill("code", "Help with code", "Working code in a code block", "Answer as a careful programmer, give working code in a code block, and say briefly what it does"),
-    Skill("walk", "Walk me through it", "Step by step, then one check question", "Walk me through it step by step, then ask me one question to check I got it"),
-    Skill("brainstorm", "Brainstorm", "Several ideas and a pick", "Give several different ideas, then say which one you would pick and why"),
-    Skill("plan", "Make a plan", "Ordered steps with rough times", "Turn it into a short step by step plan with an order and rough times")
+    Skill(
+        "explain", "Explain simply",
+        "Plain words and one example",
+        "يشرح لك الحاجة بكلام بسيط ومعاه مثال واحد",
+        "Explain it in plain words with one short example"
+    ),
+    Skill(
+        "summarize", "Summarize",
+        "Short bullet points",
+        "يلخص لك أي نص في نقاط قصيرة",
+        "Summarize it in a few short bullet points"
+    ),
+    Skill(
+        "translate", "Translate",
+        "Egyptian Arabic and English",
+        "يترجم بين العربي والإنجليزي ويحافظ على النبرة",
+        "Translate between Egyptian Arabic and English and keep the tone"
+    ),
+    Skill(
+        "proofread", "Fix my writing",
+        "Spelling and grammar only",
+        "يصلح الإملاء والنحو بس، ويسيب معناه وأسلوبه زي ما هما",
+        "Fix spelling and grammar, keep my meaning and my voice, and show only the corrected text"
+    ),
+    Skill(
+        "code", "Help with code",
+        "Working code in a code block",
+        "يكتب لك كود شغال في بلوك، ويقول لك بيعمل إيه باختصار",
+        "Answer as a careful programmer, give working code in a code block, and say briefly what it does"
+    ),
+    Skill(
+        "walk", "Walk me through it",
+        "Step by step, then one check question",
+        "يمشي معاك خطوة خطوة، وفي الآخر يسألك سؤال واحد يتأكد إنك فهمت",
+        "Walk me through it step by step, then ask me one question to check I got it"
+    ),
+    Skill(
+        "brainstorm", "Brainstorm",
+        "Several ideas and a pick",
+        "يجيب لك كذا فكرة مختلفة، ويقول لك هو يختار إيه وليه",
+        "Give several different ideas, then say which one you would pick and why"
+    ),
+    Skill(
+        "plan", "Make a plan",
+        "Ordered steps with rough times",
+        "يحوّلها لخطة بخطوات مرتبة ووقت تقريبي لكل خطوة",
+        "Turn it into a short step by step plan with an order and rough times"
+    )
 )
 
 data class Addon(val title: String, val prompt: String, val on: Boolean)
@@ -309,7 +349,10 @@ fun MoreScreen(
         for (s in SKILLS) {
             Card(clickable = true, onClick = { onUsePrompt(s.prompt) }) {
                 Text(s.title, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(s.hint, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(
+                    if (lang == "ar") s.hintAr else s.hint,
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                )
             }
         }
 
