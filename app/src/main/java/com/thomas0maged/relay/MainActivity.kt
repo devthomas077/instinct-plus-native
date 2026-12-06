@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
         applyTheme(Prefs.get(this, "theme", THEME_OLED))
         // The notification permission is asked from the chat, behind an explanation
         // sheet that says what it is for. No silent system dialog on first open.
+        com.thomas0maged.relay.push.Fcm.start(this)
         setContent {
             RelayTheme {
                 var unlocked by remember { mutableStateOf(!Pin.has(this)) }
