@@ -72,7 +72,7 @@ val SKILLS = listOf(
     Skill("translate", "Translate", "Egyptian Arabic and English", "Translate between Egyptian Arabic and English and keep the tone"),
     Skill("proofread", "Fix my writing", "Spelling and grammar only", "Fix spelling and grammar, keep my meaning and my voice, and show only the corrected text"),
     Skill("code", "Help with code", "Working code in a code block", "Answer as a careful programmer, give working code in a code block, and say briefly what it does"),
-    Skill("study", "Help me study", "Step by step, then a check question", "Teach me this step by step, then ask me one question to check I understood"),
+    Skill("walk", "Walk me through it", "Step by step, then one check question", "Walk me through it step by step, then ask me one question to check I got it"),
     Skill("brainstorm", "Brainstorm", "Several ideas and a pick", "Give several different ideas, then say which one you would pick and why"),
     Skill("plan", "Make a plan", "Ordered steps with rough times", "Turn it into a short step by step plan with an order and rough times")
 )
