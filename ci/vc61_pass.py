@@ -682,6 +682,15 @@ def main():
             shot("ar-05-settings")
             swipe_up(2)
             shot("ar-06-settings-scrolled")
+            # Two pictures stopped halfway: the app section and anything under it were never
+            # photographed, so a missing sign-out could not be told from an unscrolled screen.
+            for _ in range(5):
+                swipe_up(1)
+                time.sleep(0.6)
+            shot("ar-06b-settings-bottom")
+            ns = nodes()
+            log("settings bottom has sign out:", bool(find(ns, "تسجيل الخروج", "Sign out")))
+            log("settings bottom labels:", [n["text"] or n["desc"] for n in ns if (n["text"] or n["desc"])][-14:])
             back()
     step(settings, "settings")
 
