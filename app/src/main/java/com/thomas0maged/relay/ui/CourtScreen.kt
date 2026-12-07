@@ -60,7 +60,7 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
     fun loadHistory() {
         scope.launch {
             try {
-                history = Court.history(0)
+                history = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Court.history(0) }
                 historyNote = ""
             } catch (e: Exception) {
                 historyNote = (if (lang == "ar") "سجل المحاكمات مش راضي يجيب: " else "History did not load: ") +
@@ -78,7 +78,7 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
         run = null
         scope.launch {
             try {
-                val r = Court.start(t, c)
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Court.start(t, c) }
                 run = r
                 loadHistory()
             } catch (e: CourtRoleFailed) {

@@ -186,7 +186,7 @@ class WalkTest {
         shot("05-more")
 
         tap("المحكمة")
-        waitFor("court screen", "الموضوع اللي بيتحاكم")
+        waitFor("court screen", "إبدأ المحاكمة")
         shot("06-court")
         tap("رجوع")
 
