@@ -157,7 +157,8 @@ def ensure_arabic_ime():
         return False
     sh("ime", "enable", "com.android.adbkeyboard/.AdbIME")
     sh("ime", "set", "com.android.adbkeyboard/.AdbIME")
-    time.sleep(1.0)
+    time.sleep(1.5)
+    log("imes now:", adb("shell", "ime", "list", "-s").stdout.split())
     AR_IME = True
     return True
 
@@ -425,9 +426,18 @@ def main():
         time.sleep(1.0)
         typed = False
         if AR_IME:
-            arabic("هل المذاكرة بالليل أحسن من الصبح")
-            f = edit_field(nodes())
-            typed = bool(f and f["text"].strip())
+            for attempt in (1, 2):
+                e2 = edit_field(nodes())
+                if e2:
+                    tap(e2)
+                    time.sleep(1.2)
+                arabic("هل المذاكرة بالليل أحسن من الصبح")
+                time.sleep(1.0)
+                f = edit_field(nodes())
+                typed = bool(f and f["text"].strip())
+                if typed:
+                    break
+                log("arabic attempt", attempt, "did not land")
             if not typed:
                 log("the Arabic topic did not land; falling back to ASCII")
         if not typed:
@@ -441,13 +451,25 @@ def main():
             log("no start button in the court")
         # The worker answers all three roles in one call; the wait is for that round trip.
         time.sleep(45)
+        # A provider hiccup on the worker shows as "الجلسة وقفت"; one retry usually lands.
+        if find(nodes(), "الجلسة وقفت", "The session stopped"):
+            log("the court run failed on the worker; retrying once")
+            if tap_text("أعد الجلسة من الأول", "Start the session over"):
+                time.sleep(45)
         shot("ar-27-court-run")
         for _ in range(4):
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28-court-judge")
         # The model chip under a role: open the list the server sent, pick one.
-        if tap_text("زي الموديل الحالي", "Same as now"):
+        chip = False
+        for _ in range(6):
+            if find(nodes(), "زي الموديل الحالي", "Same as now"):
+                chip = True
+                break
+            swipe_up(1)
+            time.sleep(0.7)
+        if chip and tap_text("زي الموديل الحالي", "Same as now"):
             time.sleep(1.4)
             shot("ar-29-court-model")
             if tap_text("GPT-OSS 120B (Groq)"):
