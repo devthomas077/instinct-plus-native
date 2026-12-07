@@ -49,6 +49,9 @@ jobs:
       - name: Unit tests
         run: gradle testReleaseUnitTest --console=plain
 
+      - name: The speech loop, real Arabic through the worker
+        run: python3 ci/speech_loop.py
+
       - name: A throwaway key, only so the emulator can install the release build
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \

@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  * api/stt: raw audio bytes with their content-type, or JSON {audio_b64, mime}, lang=ar.
  *   ok:true with text, or ok:false with no_speech (HTTP 200, an empty result, not a failure)
  *   or bad_audio (HTTP 415).
- * api/tts: {text, lang:"ar", voice:"Kore"} back as audio/wav; json=1 for {ok, mime, b64, bytes, ms}.
+ * api/tts: {text, lang:"ar", voice:"Kore"} back as audio/wav, and ?json=1 for {ok, mime, b64, bytes, ms}.
+ *   The flag is a query parameter; inside the body it is ignored and raw wav comes back.
  *   It refuses a bare word (HTTP 400), so only full sentences are sent.
  */
 object Speech {
@@ -62,7 +63,7 @@ object Speech {
         }
     }
 
-    /** A full sentence in, 24 kHz mono WAV out. */
+    /** A full sentence in, 24 kHz mono WAV out. One retry, because the model behind it stalls. */
     fun tts(text: String, lang: String = "ar", voice: String = "Kore"): ByteArray {
         val clean = text.trim()
         if (clean.isBlank()) throw Failed("مفيش كلام")
@@ -72,30 +73,32 @@ object Speech {
             .put("text", clean)
             .put("lang", lang)
             .put("voice", voice)
-            .put("json", 1)
         val req = Request.Builder()
-            .url(BuildConfig.RELAY_BASE + "api/tts")
+            .url(BuildConfig.RELAY_BASE + "api/tts?json=1")
             .header("User-Agent", "InstinctPlus/1.59 (Android)")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(req).execute().use { r ->
-            val body = r.body?.string().orEmpty()
-            if (!r.isSuccessful) {
-                val why = try {
+        var last = "الصوت من السيرفر فشل"
+        for (attempt in 0..1) {
+            client.newCall(req).execute().use { r ->
+                val body = r.body?.string().orEmpty()
+                if (r.isSuccessful) {
+                    val o = try {
+                        JSONObject(body)
+                    } catch (e: Exception) {
+                        throw Failed("الرد مش صوت")
+                    }
+                    val b64 = o.optString("b64", "")
+                    if (b64.isBlank()) throw Failed("مفيش صوت في الرد")
+                    return Base64.decode(b64, Base64.DEFAULT)
+                }
+                last = try {
                     JSONObject(body).optString("error", "")
                 } catch (e: Exception) {
                     ""
-                }
-                throw Failed(why.ifBlank { "HTTP " + r.code })
+                }.ifBlank { "HTTP " + r.code }
             }
-            val o = try {
-                JSONObject(body)
-            } catch (e: Exception) {
-                throw Failed("الرد مش صوت")
-            }
-            val b64 = o.optString("b64", "")
-            if (b64.isBlank()) throw Failed("مفيش صوت في الرد")
-            return Base64.decode(b64, Base64.DEFAULT)
         }
+        throw Failed(last)
     }
 }
