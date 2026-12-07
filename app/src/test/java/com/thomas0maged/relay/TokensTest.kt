@@ -81,6 +81,16 @@ class TokensTest {
     }
 
     @Test
+    fun theShortFormStaysLatinOnAnArabicPhone() {
+        // His phone is in Arabic: the default locale would give «١.٢k», digits one script and
+        // the k another. The count has to read the same on every phone.
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+        assertEquals("1.2k", shortTokenCount(1200))
+        assertEquals("4.0k", shortTokenCount(4000))
+        assertEquals("840", shortTokenCount(840))
+    }
+
+    @Test
     fun theShortFormFitsBesideTheSendButton() {
         assertEquals("840", shortTokenCount(840))
         assertEquals("999", shortTokenCount(999))

@@ -35,4 +35,7 @@ fun isArabicLetter(ch: Char): Boolean =
 
 /** "840" below a thousand, "1.2k" above it: the number has to fit beside the send button. */
 fun shortTokenCount(tokens: Int): String =
-    if (tokens < 1000) tokens.toString() else "%.1fk".format(tokens / 1000.0)
+    if (tokens < 1000) tokens.toString()
+    // Locale.US on purpose: his phone is in Arabic, and the default locale would print «١.٢k»,
+    // Arabic digits glued to a Latin k. The count is a number beside a button, not prose.
+    else String.format(java.util.Locale.US, "%.1fk", tokens / 1000.0)
