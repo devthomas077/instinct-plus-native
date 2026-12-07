@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Photograph and screen-record an already-built APK, driven by adb alone.
+
+Nothing is built here: the APK handed in is the exact file that is on the
+phone, so the pictures show what the person holding the phone sees.
+
+usage: python3 ci/vc61_pass.py path/to/app.apk
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.thomas0maged.relay"
+SHOTS = "screenshots"
+VIDS = "videos"
+LOG = open("ui-log.txt", "w", encoding="utf-8")
+
+
+def log(*a):
+    line = " ".join(str(x) for x in a)
+    print(line, flush=True)
+    LOG.write(line + "\n")
+    LOG.flush()
+
+
+def adb(*a, timeout=180):
+    try:
+        return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        log("adb timeout:", a)
+        return subprocess.CompletedProcess(["adb", *a], 1, "", "timeout")
+
+
+def sh(*a):
+    return adb("shell", *a)
+
+
+def wait_boot():
+    adb("wait-for-device")
+    for _ in range(120):
+        if sh("getprop", "sys.boot_completed").stdout.strip() == "1":
+            break
+        time.sleep(2)
+    sh("input", "keyevent", "82")
+    # A loaded runner makes System UI ANR, and its dialog would cover the app.
+    sh("settings", "put", "global", "hide_error_dialogs", "1")
+    sh("am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
+    time.sleep(3)
+
+
+def screen_size():
+    out = sh("wm", "size").stdout
+    m = re.search(r"(\d+)x(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 2340)
+
+
+W, H = 1080, 2340
+
+
+def dump():
+    for _ in range(8):
+        sh("uiautomator", "dump", "/sdcard/ui.xml")
+        x = adb("exec-out", "cat", "/sdcard/ui.xml").stdout
+        if x.strip().startswith("<"):
+            return x
+        time.sleep(1)
+    return ""
+
+
+def nodes(x=None):
+    x = dump() if x is None else x
+    if not x:
+        return []
+    if "<hierarchy" in x:
+        x = x[x.find("<hierarchy"):]
+    try:
+        root = ET.fromstring(x)
+    except Exception as e:  # noqa: BLE001
+        log("xml parse failed:", e)
+        return []
+    out = []
+    for n in root.iter("node"):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        out.append({
+            "cls": n.get("class") or "",
+            "text": (n.get("text") or "").strip(),
+            "desc": (n.get("content-desc") or "").strip(),
+            "cx": (x1 + x2) // 2, "cy": (y1 + y2) // 2,
+            "y1": y1, "y2": y2, "clickable": n.get("clickable") == "true",
+        })
+    return out
+
+
+def show(ns, tag):
+    log("--", tag, "nodes:", [n["text"] or n["desc"] for n in ns if (n["text"] or n["desc"])][:60])
+
+
+def find(ns, *labels, exact=False):
+    for lab in labels:
+        for n in ns:
+            t, d = n["text"], n["desc"]
+            if (t == lab or d == lab) if exact else (lab in t or lab in d):
+                return n
+    return None
+
+
+def tap(n):
+    sh("input", "tap", str(n["cx"]), str(n["cy"]))
+    time.sleep(1.4)
+
+
+def tap_text(*labels, exact=False):
+    ns = nodes()
+    n = find(ns, *labels, exact=exact)
+    if not n:
+        log("MISS tap", labels)
+        show(ns, "seen")
+        return False
+    tap(n)
+    return True
+
+
+def shot(name):
+    sh("screencap", "-p", "/sdcard/s.png")
+    adb("pull", "/sdcard/s.png", os.path.join(SHOTS, name + ".png"))
+    log("SHOT", name)
+
+
+def swipe_up(times=1):
+    for _ in range(times):
+        sh("input", "swipe", str(W // 2), str(int(H * 0.78)), str(W // 2), str(int(H * 0.30)), "400")
+        time.sleep(1.0)
+
+
+def back():
+    sh("input", "keyevent", "4")
+    time.sleep(1.4)
+
+
+def launch():
+    sh("am", "force-stop", PKG)
+    time.sleep(1)
+    sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(7)
+
+
+def edit_field(ns):
+    for n in ns:
+        if "EditText" in n["cls"]:
+            return n
+    return None
+
+
+def bubble(ns):
+    """The widest bit of message text in the middle of the screen."""
+    best = None
+    for n in ns:
+        if len(n["text"]) < 8:
+            continue
+        if not (0.18 * H < n["cy"] < 0.80 * H):
+            continue
+        if best is None or len(n["text"]) > len(best["text"]):
+            best = n
+    return best
+
+
+def long_press(n):
+    sh("input", "swipe", str(n["cx"]), str(n["cy"]), str(n["cx"]), str(n["cy"]), "900")
+    time.sleep(1.6)
+
+
+def record(name, seconds, action):
+    sh("rm", "-f", "/sdcard/v.mp4")
+    p = subprocess.Popen(
+        ["adb", "shell", "screenrecord", "--size", "720x1280", "--bit-rate", "3000000",
+         "--time-limit", str(seconds), "/sdcard/v.mp4"])
+    time.sleep(2.0)
+    try:
+        action()
+    except Exception as e:  # noqa: BLE001
+        log("video action failed", name, e)
+    try:
+        p.wait(timeout=seconds + 90)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    path = os.path.join(VIDS, name + ".mp4")
+    adb("pull", "/sdcard/v.mp4", path)
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    log("VIDEO", name, size, "bytes")
+
+
+def step(fn, name):
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001
+        log("STEP FAILED", name, repr(e))
+
+
+def main():
+    global W, H
+    apk = sys.argv[1]
+    os.makedirs(SHOTS, exist_ok=True)
+    os.makedirs(VIDS, exist_ok=True)
+    wait_boot()
+    W, H = screen_size()
+    log("screen", W, H)
+    log("installing", apk)
+    log(adb("install", "-r", "-t", apk).stdout)
+
+    launch()
+    ns = nodes()
+    show(ns, "first screen")
+
+    # vc61 follows the phone's language, and the phone here speaks English.
+    # The header button names the other language, so this lands on Arabic.
+    if find(ns, "العربية"):
+        tap_text("العربية")
+        ns = nodes()
+        show(ns, "after arabic")
+
+    # The broken banner the person photographed, if this build still shows it.
+    for n in ns:
+        if "Branched" in n["text"] or "تأرشفت" in n["text"]:
+            log("BANNER SEEN:", n["text"][:160])
+
+    shot("ar-01-chat")
+
+    def sidebar():
+        if tap_text("☰"):
+            shot("ar-02-sections")
+            swipe_up(2)
+            shot("ar-03-sections-scrolled")
+            ns2 = nodes()
+            # A task with nothing in it is the empty screen.
+            t = find(ns2, "المهام", "Tasks")
+            if t:
+                below = [n for n in ns2 if n["y1"] > t["y1"] and n["text"] and n["cy"] < H * 0.9]
+                if below:
+                    tap(below[0])
+                    shot("ar-04-empty")
+            back()
+    step(sidebar, "sidebar")
+
+    def settings():
+        if tap_text("الإعدادات", "Settings"):
+            shot("ar-05-settings")
+            swipe_up(2)
+            shot("ar-06-settings-scrolled")
+            back()
+    step(settings, "settings")
+
+    def menu():
+        ns3 = nodes()
+        b = bubble(ns3)
+        if not b:
+            log("no message to long press")
+            return
+        log("long press on:", b["text"][:60])
+        long_press(b)
+        shot("ar-07-message-menu")
+        if not any("نسخ" in n["text"] or "Copy" in n["text"] for n in nodes()):
+            log("menu did not open on the first press")
+        back()
+    step(menu, "menu")
+
+    # The same screens in English.
+    if tap_text("English"):
+        shot("en-01-chat")
+
+        def en_sidebar():
+            if tap_text("☰"):
+                shot("en-02-sections")
+                back()
+        step(en_sidebar, "en sidebar")
+
+        def en_settings():
+            if tap_text("Settings", "الإعدادات"):
+                shot("en-03-settings")
+                swipe_up(2)
+                shot("en-04-settings-scrolled")
+                back()
+        step(en_settings, "en settings")
+
+        def en_menu():
+            b = bubble(nodes())
+            if b:
+                long_press(b)
+                shot("en-05-message-menu")
+                back()
+        step(en_menu, "en menu")
+        tap_text("العربية")
+
+    # Videos: short, one motion each, cut to stay under WhatsApp's 15 MB.
+    def v_open():
+        sh("am", "force-stop", PKG)
+        time.sleep(1.5)
+        sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        time.sleep(11)
+    step(lambda: record("١-فتح-التطبيق-لحد-الشات", 16, v_open), "video open")
+
+    def v_send():
+        ns4 = nodes()
+        e = edit_field(ns4)
+        if not e:
+            log("no input field for the send video")
+            show(ns4, "send video")
+            return
+        tap(e)
+        sh("input", "text", "vc61 pass 4471")
+        time.sleep(1.5)
+        if not tap_text("↑", exact=True):
+            log("send button not found")
+        time.sleep(13)
+    step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
+
+    def v_lang():
+        tap_text("English")
+        time.sleep(5)
+        tap_text("العربية")
+        time.sleep(5)
+    step(lambda: record("٣-قلب-اللغة", 14, v_lang), "video lang")
+
+    def v_settings():
+        if tap_text("الإعدادات", "Settings"):
+            time.sleep(1.5)
+            swipe_up(1)
+            time.sleep(1.2)
+            swipe_up(1)
+            time.sleep(1.5)
+            back()
+    step(lambda: record("٤-الإعدادات-والتمرير", 18, v_settings), "video settings")
+
+    def v_sections():
+        if tap_text("☰"):
+            time.sleep(1.5)
+            swipe_up(1)
+            time.sleep(1.2)
+            swipe_up(1)
+            time.sleep(1.5)
+            back()
+    step(lambda: record("٥-الأقسام-والقائمة-الجانبية", 18, v_sections), "video sections")
+
+    def v_menu():
+        b = bubble(nodes())
+        if b:
+            long_press(b)
+            time.sleep(5)
+            back()
+    step(lambda: record("٦-قائمة-الرسالة", 14, v_menu), "video menu")
+
+    log("screenshots:", sorted(os.listdir(SHOTS)))
+    log("videos:", [(v, os.path.getsize(os.path.join(VIDS, v))) for v in sorted(os.listdir(VIDS))])
+    log(adb("logcat", "-d").stdout[-4000:])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001
+        log("PASS FAILED", repr(e))
+    finally:
+        LOG.close()
