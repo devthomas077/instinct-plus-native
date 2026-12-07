@@ -65,14 +65,17 @@ fun SidebarScreen(
 
     // Four sections, in the order api/ui gives: chats, projects, code, outputs. Older
     // documents may still name them chat / recent / task; those names are mapped, not dropped.
-    val keys = (if (order.isEmpty()) listOf("chats", "projects", "code", "outputs") else order)
-        .map {
-            when (it) {
-                "chat" -> "chats"
-                "recent" -> "outputs"
-                else -> it
-            }
+    // Four sections, always all four: the server's order decides the sequence and the
+    // hide list decides what is gone, but a name the app does not know cannot drop one.
+    val wanted = listOf("chats", "projects", "code", "outputs")
+    val named = order.map {
+        when (it) {
+            "chat" -> "chats"
+            "recent" -> "outputs"
+            else -> it
         }
+    }
+    val keys = (named.filter { it in wanted } + wanted.filter { it !in named })
         .distinct()
         .filter { it !in hidden }
 
