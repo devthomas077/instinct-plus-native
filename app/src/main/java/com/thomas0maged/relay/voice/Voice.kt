@@ -19,10 +19,19 @@ import java.util.Locale
  * Voice mode on the phone itself: the phone listens in Egyptian Arabic, the phone speaks the
  * answer. Nothing here goes to the network, so it works with the screen off and the phone locked.
  *
- * The worker's own speech routes are a fallback for phones with no Arabic recogniser; they are
- * not wired yet, and this path is the one that has to stand on its own.
+ * The worker's own speech routes stand in when the phone has no Arabic voice of its own; the
+ * path below is the one that has to stand on its own.
  */
 object Voice {
+
+    /** The most a single spoken piece carries, and the most the worker route takes in one go. */
+    const val SPEECH_CAP = 1200
+
+    /** A whole answer read on the phone, in pieces: long enough to finish the thought, not the book. */
+    const val SPEECH_LONG = 8000
+
+    /** One queued utterance: a breath of speech, short enough that the engine never truncates it. */
+    const val CHUNK_CHARS = 280
 
     enum class Mode { OFF, LISTENING, THINKING, SPEAKING }
 
@@ -179,12 +188,13 @@ object Voice {
 
     /** The answer, read out. [stopSpeaking] really stops the audio. */
     fun speak(ctx: Context, text: String) {
-        val clean = speakable(text)
+        val clean = speakable(text, SPEECH_LONG)
         if (clean.isBlank()) return
         cancel()
         if (tts == null) startTts(ctx).also { tts = it }
         if (!arabicVoice) {
-            speakFromWorker(ctx, clean)
+            // The worker route takes one clip and refuses a wall of text, so it keeps the short form.
+            speakFromWorker(ctx, speakable(text))
             return
         }
         val engine = tts ?: startTts(ctx).also { tts = it }
@@ -198,8 +208,18 @@ object Voice {
         takeFocus(ctx)
         speaking = true
         state.value = state.value.copy(mode = Mode.SPEAKING, partial = "")
-        val mode = if (Build.VERSION.SDK_INT >= 21) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_FLUSH
-        engine.speak(clean, mode, null, "iplus")
+        // A long answer is queued in pieces. The engine plays them back to back, and the state
+        // ends after the last one rather than after the first, so the whole answer is read.
+        val parts = chunks(clean)
+        lastUtterance = "iplus-" + (parts.size - 1)
+        parts.forEachIndexed { i, part ->
+            engine.speak(
+                part,
+                if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                null,
+                "iplus-" + i
+            )
+        }
     }
 
     private fun speakFromWorker(ctx: Context, text: String) {
@@ -361,6 +381,8 @@ object Voice {
             e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
+                    // A long answer arrives as several pieces; the state ends after the last one.
+                    if (utteranceId != null && utteranceId != lastUtterance) return
                     speaking = false
                     dropFocus()
                     if (state.value.mode == Mode.SPEAKING) state.value = state.value.copy(mode = Mode.OFF)
@@ -416,6 +438,7 @@ object Voice {
     private var am: AudioManager? = null
     private var player: android.media.MediaPlayer? = null
     private var arabicVoice = true
+    private var lastUtterance: String? = null
     private var recorder: android.media.MediaRecorder? = null
     private var recFile: java.io.File? = null
     private var fallback = false
@@ -429,17 +452,85 @@ object Voice {
         appCtx = ctx.applicationContext
     }
 
-    /** What the answer looks like when it is read out: no marks, no links, no tables. */
-    fun speakable(text: String): String {
+    /** What the answer looks like when it is read out: no marks, no links, no tables, no emoji. */
+    fun speakable(text: String, cap: Int = SPEECH_CAP): String {
         var s = text
         s = s.replace(Regex("```[\\s\\S]*?```"), " ")
         s = s.replace(Regex("`[^`]*`"), " ")
         s = s.replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)"), " ")
         s = s.replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1")
+        s = s.replace(Regex("<[^>]{1,120}>"), " ")
         s = s.replace(Regex("(?m)^\\s*#{1,6}\\s*"), "")
+        s = s.replace(Regex("(?m)^\\s*>+\\s*"), "")
+        s = s.replace(Regex("(?m)^\\s*[-*_]{3,}\\s*$"), "")
         s = s.replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
+        // A markdown table reads as noise: the separator row goes, the pipes become commas.
+        s = s.replace(Regex("(?m)^\\s*\\|?[\\s:|-]+\\|[\\s:|-]*$"), "")
+        s = s.replace("|", "، ")
+        // The pipes leave a comma at every edge of the row; one comma reads, a run of them does not.
+        s = s.replace(Regex("(\\s*،\\s*)+"), "، ")
+        s = s.replace(Regex("^\\s*،\\s*"), "")
+        s = s.replace(Regex("\\s*،\\s*$"), "")
         s = s.replace("**", "").replace("__", "")
+        s = stripEmoji(s)
         s = s.replace(Regex("\\s+"), " ")
-        return s.trim().take(1200)
+        return s.trim().take(cap)
+    }
+
+    /**
+     * The answer cut where a voice can breathe: at a sentence end first, then at a space, never
+     * inside a word. Joining the pieces back gives the text that was read.
+     */
+    fun chunks(text: String, max: Int = CHUNK_CHARS): List<String> {
+        val out = ArrayList<String>()
+        var rest = text.trim()
+        while (rest.isNotEmpty()) {
+            if (rest.length <= max) {
+                out.add(rest)
+                break
+            }
+            var cut = -1
+            for (i in max downTo max / 2) {
+                val c = rest[i - 1]
+                if (c == '.' || c == '؟' || c == '!' || c == '،' || c == '؛' || c == ':' || c == '\n') {
+                    cut = i
+                    break
+                }
+            }
+            if (cut < 0) {
+                cut = rest.lastIndexOf(' ', max)
+                if (cut <= 0) cut = max
+            }
+            out.add(rest.substring(0, cut).trim())
+            rest = rest.substring(cut).trim()
+        }
+        return out.filter { it.isNotBlank() }
+    }
+
+    /**
+     * Emoji, arrows and pictographs are not words. An engine told to read them says nothing, or
+     * says their Unicode name in English in the middle of an Arabic sentence.
+     */
+    fun stripEmoji(s: String): String {
+        if (s.isEmpty()) return s
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val n = Character.charCount(cp)
+            if (!isPictograph(cp)) out.append(s, i, i + n)
+            i += n
+        }
+        return out.toString()
+    }
+
+    private fun isPictograph(cp: Int): Boolean = when (cp) {
+        0xFE0E, 0xFE0F, 0x200D, 0x20E3 -> true
+        in 0x2190..0x21FF -> true
+        in 0x2300..0x23FF -> true
+        in 0x2600..0x27BF -> true
+        in 0x2B00..0x2BFF -> true
+        in 0x1F000..0x1FAFF -> true
+        else -> false
     }
 }
