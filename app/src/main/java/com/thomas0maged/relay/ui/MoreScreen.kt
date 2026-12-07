@@ -108,8 +108,8 @@ val SKILLS = listOf(
     Skill(
         "walk", "Walk me through it", "امشي معايا خطوة خطوة",
         "Step by step, then one check question",
-        "يمشي معاك خطوة خطوة، وفي الآخر يسألك سؤال واحد يتأكد إنك فهمت",
-        "Walk me through it step by step, then ask me one question to check I got it"
+        "يمشي معاك خطوة خطوة، وفي الآخر يسألك سؤال واحد يتأكد إن الشغل مظبوط",
+        "Walk me through it step by step, then ask me one question to be sure it is right"
     ),
     Skill(
         "brainstorm", "Brainstorm", "عايز أفكار",

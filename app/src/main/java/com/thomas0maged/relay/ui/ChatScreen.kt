@@ -625,11 +625,11 @@ fun ChatScreen(
                                 // is the worst first screen. These are his own words, not a demo.
                                 if (lang == "ar") listOf(
                                     "اشرحلي حاجة صعبة بكلام بسيط",
-                                    "اكتبلي رسالة قصيرة لمدرّس",
+                                    "رتّبلي يومي وأولوياتي",
                                     "إيه أسرع طريقة من إسكندرية للقاهرة؟"
                                 ) else listOf(
                                     "Explain something hard in plain words",
-                                    "Write a short message to a teacher",
+                                    "Sort out my day and my priorities",
                                     "Fastest way from Alexandria to Cairo?"
                                 )
                             },
