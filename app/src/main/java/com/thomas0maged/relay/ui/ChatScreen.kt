@@ -1690,8 +1690,9 @@ private fun Message(
             }
             if (!out && !m.model.isNullOrBlank()) {
                 Text(
-                    text = (if (lang == "ar") "نموذج ذكاء، مش Instinct: " else "AI model, not Instinct: ") +
-                        modelName(m.model),
+                    // Which model wrote this reply, said plainly. The old line ("not Instinct")
+                    // read as a disclaimer and broke into nonsense in Arabic.
+                    text = (if (lang == "ar") "ردّ بـ " else "replied with ") + modelName(m.model),
                     color = TextDim, fontSize = 10.sp,
                     modifier = Modifier.padding(top = 3.dp)
                 )

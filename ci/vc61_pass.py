@@ -211,6 +211,10 @@ def bubble(ns):
             continue
         if not (0.18 * H < n["cy"] < 0.80 * H):
             continue
+        # The model chip and the "which model replied" line are long strings in the same
+        # band, and a long press on the chip opens the picker instead of the message menu.
+        if "الموديل" in n["text"] or "▾" in n["text"] or "ردّ بـ" in n["text"]:
+            continue
         if best is None or len(n["text"]) > len(best["text"]):
             best = n
     return best
@@ -435,9 +439,9 @@ def main():
         time.sleep(1.5)
         if not tap_text("↑", exact=True):
             log("send button not found")
-        time.sleep(2)
-        sh("input", "keyevent", "4")  # the keyboard was covering the conversation
-        time.sleep(12)
+        # vc64 drops the keyboard itself, so no back press here: a back press closed the app
+        # and the reply shot came out as the launcher.
+        time.sleep(14)
     step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
     step(lambda: shot("ar-14-reply"), "reply shot")
 
