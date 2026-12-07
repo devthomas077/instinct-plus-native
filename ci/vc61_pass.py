@@ -1088,7 +1088,8 @@ def main():
         time.sleep(0.8)
         if not tap_text("↑", exact=True):
             raise RuntimeError("no send button")
-        time.sleep(1.2)
+        # The first vc91 walk slept 1.2s and photographed a finished reply. The block has to be
+        # caught while it is up, so the first shot comes before any wait.
         shot("ar-46-generating-block")
         time.sleep(2.0)
         shot("ar-47-generating-block-later")
