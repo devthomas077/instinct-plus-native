@@ -1210,20 +1210,32 @@ def main():
         # A prompt that takes a while to produce its first token, so the block is still up when
         # the shutter fires.
         want = "write a long six hundred word essay about the history of Alexandria with sections"
-        sh("input", "text", want.replace(" ", "%s"))
-        time.sleep(0.8)
+        # `input text` drops characters on a busy emulator (66 of 81 last time), so type in two
+        # chunks, wait longer, and top up once before giving up.
+        sh("input", "text", want[:40].replace(" ", "%s"))
+        time.sleep(0.9)
+        sh("input", "text", want[40:].replace(" ", "%s"))
+        time.sleep(0.9)
         # tap_text sleeps 1.4s after the tap, and that sleep is why the block was never caught:
         # the first token had already arrived. Find the button, tap it raw, shoot at once.
         # The text has to be in the field before the send is tapped, or the shot catches the
         # composer mid-typing (that is exactly what the vc93 run photographed).
         typed = ""
-        for _ in range(20):
+        for _ in range(50):
             ns = nodes()
             f = edit_field(ns)
             typed = (f["text"] or "") if f else ""
             if len(typed) >= len(want) - 2:
                 break
             time.sleep(0.3)
+        if len(typed) < len(want) - 2:
+            missing = want[len(typed):].strip()
+            if missing:
+                sh("input", "text", missing.replace(" ", "%s"))
+                time.sleep(1.2)
+                ns = nodes()
+                f = edit_field(ns)
+                typed = (f["text"] or "") if f else ""
         if len(typed) < len(want) - 2:
             raise RuntimeError("only %d of %d characters reached the composer, so the send would be short" % (len(typed), len(want)))
         send = find(nodes(), "↑", exact=True)
