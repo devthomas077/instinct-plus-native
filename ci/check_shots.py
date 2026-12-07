@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""A picture that is blank, tiny, or the same as another one fails the build."""
+"""A picture that is missing, tiny, blank, or the same as another one fails the build.
+
+Reads the PNG header itself: the CI image has no ImageMagick, and pulling in a library
+for four numbers is not worth a dependency. A solid-colour screen compresses to almost
+nothing, so bytes-per-pixel is the blank check.
+"""
+import hashlib
 import os
-import subprocess
+import struct
 import sys
 
 EXPECTED = [
@@ -9,16 +15,33 @@ EXPECTED = [
     "08-notif", "09-skills-ar", "10-skills-en", "11-themes", "12-theme-applied",
 ]
 
+# A drawn phone screen of this app lands around 0.06-0.10 bytes per pixel; one flat colour
+# lands under 0.01.
+MIN_BYTES_PER_PIXEL = 0.02
 
-def identify(path, fmt):
-    return subprocess.run(
-        ["identify", "-format", fmt, path], capture_output=True, text=True, check=True
-    ).stdout.strip()
+
+def png_size(path):
+    """Width and height from the IHDR chunk, without decoding the image."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        raise ValueError("not a PNG")
+    w, h = struct.unpack(">II", head[16:24])
+    return w, h
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 16), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def main(folder):
     problems = []
     seen = {}
+    hashes = {}
     for name in EXPECTED:
         path = os.path.join(folder, name + ".png")
         if not os.path.exists(path):
@@ -27,15 +50,22 @@ def main(folder):
         size = os.path.getsize(path)
         if size < 20000:
             problems.append(f"{name}: only {size} bytes")
-        w, h = identify(path, "%w %h").split()
-        if int(w) < 400 or int(h) < 800:
+        try:
+            w, h = png_size(path)
+        except ValueError as e:
+            problems.append(f"{name}: {e}")
+            continue
+        if w < 400 or h < 800:
             problems.append(f"{name}: {w}x{h} is too small for a phone screen")
-        sd = float(identify(path, "%[fx:standard_deviation]"))
-        if sd < 0.02:
-            problems.append(f"{name}: blank or one colour (spread {sd:.4f})")
+            continue
+        per_pixel = size / float(w * h)
+        if per_pixel < MIN_BYTES_PER_PIXEL:
+            problems.append(f"{name}: blank or one colour ({per_pixel:.4f} bytes per pixel)")
         seen[name] = size
-    if len(seen) > 1 and len(set(seen.values())) == 1:
-        problems.append("every picture is the same size, which means one screen was captured 7 times")
+        hashes[name] = digest(path)
+    dupes = len(hashes) - len(set(hashes.values()))
+    if dupes:
+        problems.append(f"{dupes} picture(s) are the same image as another screen")
     for line in problems:
         print("FAIL " + line)
     if problems:

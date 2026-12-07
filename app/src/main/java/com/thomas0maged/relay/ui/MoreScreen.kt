@@ -997,9 +997,13 @@ fun MoreScreen(
         SectionTitle(if (lang == "ar") "المظهر" else "Appearance")
         SectionTitle("الثيم")
         Card {
-            // The stored value is a theme id; show the theme's own name, never the id.
+            // The server's pick is what the screen is wearing; the two buttons below are the
+            // app's own fallback. Show the theme's own name, never a raw id.
+            val currentTheme = if (themeNames.isNotEmpty() && themeName.isNotBlank())
+                themeLabels[themeName] ?: themeName
+            else theme
             Text(
-                "الثيم الحالي: " + (themeLabels[theme] ?: theme),
+                (if (lang == "ar") "الثيم الحالي: " else "Current theme: ") + currentTheme,
                 color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium
             )
             Row {

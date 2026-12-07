@@ -328,7 +328,7 @@ class WalkTest {
         }
         if (!themesOnScreen()) shot("fail-themes")
         assertTrue("the theme section never came into view", themesOnScreen())
-        swipeUp()
+        smallSwipeUp()
         shot("11-themes")
 
         var pick = device.findObject(By.textStartsWith("○ "))
