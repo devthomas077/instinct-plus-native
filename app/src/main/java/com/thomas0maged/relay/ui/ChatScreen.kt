@@ -1208,11 +1208,13 @@ fun ChatScreen(
                     SheetRow(if (lang == "ar") "شارك" else "Share", false) { shareText(ctx, target.body); vm.select(null) }
                     // His own mail app and his own Drive: the text goes there as a draft, and
                     // nothing is sent or uploaded until he says so inside that app.
-                    SheetRow(if (lang == "ar") "مسودة في Gmail" else "Draft in Gmail", false) {
+                    // A Latin app name in the middle of an Arabic line flips the words around on screen,
+                    // so the row says what it does and leaves the app name out.
+                    SheetRow(if (lang == "ar") "افتح مسودة في البريد" else "Draft in mail", false) {
                         vm.select(null)
                         mailDraft(ctx, target.body)
                     }
-                    SheetRow(if (lang == "ar") "افتح في Docs" else "Open in Docs", false) {
+                    SheetRow(if (lang == "ar") "افتح في المستندات" else "Open in documents", false) {
                         vm.select(null)
                         docsDraft(ctx, target.body)
                     }

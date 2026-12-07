@@ -87,7 +87,12 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                         fileKind = if (c.isNull(13)) null else c.getString(13),
                         fileName = if (c.isNull(14)) null else c.getString(14),
                         fileSize = c.getLong(15),
-                        model = if (c.isNull(16)) null else c.getString(16)
+                        // By name, not by position: the column sits in a different place on a
+                        // fresh install and on an upgraded one, and a wrong index read the file
+                        // size as the model ("ردّ بـ 0").
+                        model = c.getColumnIndex("model").let { i ->
+                            if (i < 0 || c.isNull(i)) null else c.getString(i)
+                        }
                     )
                 )
             }
