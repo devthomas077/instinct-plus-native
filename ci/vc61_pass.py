@@ -372,6 +372,48 @@ def main():
         step(en_menu, "en menu")
         switch_lang()
 
+    # The model picker, the change request, and the two screens that were still English.
+    def picker():
+        ensure_app()
+        ns6 = nodes()
+        chip = find(ns6, "الموديل:", "Model:")
+        if not chip:
+            log("no model chip on the composer")
+            return
+        tap(chip)
+        time.sleep(1.5)
+        shot("ar-09-models")
+        sh("input", "keyevent", "4")
+        time.sleep(1.2)
+    step(picker, "picker")
+
+    def request_screen():
+        ensure_app()
+        if not tap_text("☰"):
+            return
+        if tap_text("طلب تغيير", "Request a change"):
+            time.sleep(1.2)
+            shot("ar-10-request")
+        back()
+    step(request_screen, "request")
+
+    def more_screens():
+        ensure_app()
+        if not tap_text("☰"):
+            return
+        if not tap_text("كل الأدوات في المزيد", "All tools in More"):
+            back()
+            return
+        time.sleep(1.5)
+        shot("ar-11-more")
+        swipe_up(3)
+        shot("ar-12-more-skills")
+        swipe_up(4)
+        shot("ar-13-more-deeper")
+        back()
+        ensure_app()
+    step(more_screens, "more")
+
     # Videos: short, one motion each, cut to stay under WhatsApp's 15 MB.
     def v_open():
         sh("am", "force-stop", PKG)
@@ -397,6 +439,7 @@ def main():
         sh("input", "keyevent", "4")  # the keyboard was covering the conversation
         time.sleep(12)
     step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
+    step(lambda: shot("ar-14-reply"), "reply shot")
 
     def v_lang():
         ensure_app()
