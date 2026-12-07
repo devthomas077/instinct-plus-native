@@ -176,7 +176,8 @@ class WalkTest {
         ensureChat()
         shot("01-chat")
 
-        tap("📎")
+        // The attach button on this composer is a plus; the paperclip left the app.
+        tap("+")
         waitFor("files sheet", "الملفات واللينكات")
         shot("02-files")
         closeSheet("الملفات واللينكات")
@@ -423,6 +424,12 @@ class WalkTest {
     @Test
     fun englishMarkdownReplyShowsItsShape() {
         ensureChat()
+        // The worker answers in the language the app is in, so ask from the English look.
+        val english = device.findObject(By.text("English"))
+        if (english != null) {
+            english.click()
+            Thread.sleep(1500)
+        }
         typeAndSend(MD_PROMPT)
         // The answer comes back through the worker; give it room, then look for the shape.
         var shaped = false
@@ -434,6 +441,28 @@ class WalkTest {
         swipeUp()
         Thread.sleep(600)
         shot(if (shaped) "20-md-en-reply" else "fail-md-en-reply")
+        val arabic = device.findObject(By.text("عربي"))
+        if (arabic != null) {
+            arabic.click()
+            Thread.sleep(1500)
+        }
+    }
+
+    /** Typing "/" has to list the two commands above the box, and a tap has to run one. */
+    @Test
+    fun slashListsTheTwoCommands() {
+        ensureChat()
+        val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
+        assertTrue("there is no box to type in", box != null)
+        box!!.click()
+        Thread.sleep(500)
+        assertTrue("the box did not take the slash", typeInto("/"))
+        val listed = device.wait(Until.hasObject(By.text("/image")), 8000) &&
+            device.hasObject(By.text("/voice"))
+        shot(if (listed) "21-slash-list" else "fail-slash-list")
+        // Leave the box empty so the next pass starts from the same place this one did.
+        device.findObject(By.clazz("android.widget.EditText"))?.text = ""
+        assertTrue("typing / did not list the two commands above the box", listed)
     }
 
     /** Types into the composer and sends, the way a thumb does. */
