@@ -139,13 +139,30 @@ def swipe_up(times=1):
 
 
 def swipe_strip(forward=True):
-    """The mode strip scrolls sideways; a chip at the far end has to be dragged into reach."""
-    y = int(H * 0.235)
+    """The mode strip scrolls sideways; a chip at the far end has to be dragged into reach.
+    Its height comes from a chip that is actually on screen, because the strip moved to the
+    bottom of the chat and a fixed fraction of the screen dragged across the messages."""
+    anchor = None
+    for n in nodes():
+        if n["text"] in ("محادثة", "Chat", "مهمة", "Task", "وكيل", "Agent", "المساعد", "Assistant"):
+            anchor = n
+            break
+    y = int(anchor["cy"]) if anchor else int(H * 0.235)
     if forward:
         sh("input", "swipe", str(int(W * 0.85)), str(y), str(int(W * 0.15)), str(y), "400")
     else:
         sh("input", "swipe", str(int(W * 0.15)), str(y), str(int(W * 0.85)), str(y), "400")
     time.sleep(1.0)
+
+
+def drawer_more():
+    """The drawer starts with the topics now, so the More card sits below the fold."""
+    for _ in range(5):
+        if tap_text("كل الأدوات في المزيد", "All tools in More"):
+            return True
+        swipe_up(1)
+        time.sleep(0.8)
+    return False
 
 
 def back():
@@ -314,6 +331,23 @@ def main():
             back()
     step(sidebar, "sidebar")
 
+    def topic_from_drawer():
+        ensure_app()
+        if not tap_text("☰"):
+            log("no drawer for the topic check")
+            return
+        time.sleep(1.2)
+        if not tap_text("المحتوى والمناهج", "Content and curriculum"):
+            log("no topic row in the drawer")
+            back()
+            return
+        time.sleep(3.0)
+        shot("ar-25-topic")
+        if not tap_text("اقفل", "Close"):
+            log("no close button on the archive bar")
+        time.sleep(1.0)
+    step(topic_from_drawer, "topic from drawer")
+
     def settings():
         ensure_app()
         opened = tap_text("⚙", "الإعدادات", "Settings")
@@ -321,7 +355,7 @@ def main():
             ensure_app()
             opened = tap_text("☰")
             if opened:
-                opened = tap_text("كل الأدوات في المزيد", "All tools in More", "الإعدادات", "Settings")
+                opened = drawer_more() or tap_text("الإعدادات", "Settings")
         if opened:
             shot("ar-05-settings")
             swipe_up(2)
@@ -368,12 +402,21 @@ def main():
 
         def en_assistant():
             ensure_app()
-            swipe_strip()
-            if tap_text("Assistant"):
+            # English runs left to right, so the assistant chip sits at the far right: drag once
+            # each way before calling it missing.
+            hit = tap_text("Assistant")
+            for direction in (True, False):
+                if hit:
+                    break
+                swipe_strip(direction)
+                hit = tap_text("Assistant")
+            if hit:
                 time.sleep(2.0)
                 shot("en-23-assistant")
                 if not tap_text("Back"):
                     back()
+            else:
+                log("assistant chip never came into reach in English")
         step(en_assistant, "en assistant")
 
         def en_sidebar():
@@ -433,7 +476,7 @@ def main():
         ensure_app()
         if not tap_text("☰"):
             return
-        if not tap_text("كل الأدوات في المزيد", "All tools in More"):
+        if not drawer_more():
             back()
             return
         time.sleep(1.5)
@@ -485,7 +528,13 @@ def main():
 
     def assistant_screen():
         ensure_app()
-        if tap_text("المساعد", "Assistant"):
+        hit = tap_text("المساعد", "Assistant")
+        for direction in (True, False):
+            if hit:
+                break
+            swipe_strip(direction)
+            hit = tap_text("المساعد", "Assistant")
+        if hit:
             time.sleep(2.0)
             shot("ar-23-assistant")
             if not tap_text("رجوع", "Back"):
@@ -610,7 +659,7 @@ def main():
         ensure_app()
         if tap_text("☰"):
             time.sleep(1.2)
-            if tap_text("كل الأدوات في المزيد", "All tools in More"):
+            if drawer_more():
                 time.sleep(1.5)
                 for _ in range(6):
                     swipe_up(1)

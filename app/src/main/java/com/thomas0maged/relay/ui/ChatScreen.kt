@@ -543,6 +543,20 @@ fun ChatScreen(
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
+                    // What the chat actually shows: a change request is not a message, and
+                    // anything older than the last archive lives in the archive screen.
+                    val shown = remember(messages, archiveCutoff) {
+                        messages.filterNot {
+                            val b = it.body.trimStart()
+                            b.startsWith("[طلب تغيير #") ||
+                                b.startsWith("You are an agent working for one person") ||
+                                b.startsWith("You are Instinct, the assistant that lives on his phone")
+                        }.filterNot {
+                            archiveCutoff > 0L &&
+                                com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff
+                        }
+                    }
+                    val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
                     if (arcTopic.isNotBlank()) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             if (arcLoading) {
@@ -602,7 +616,7 @@ fun ChatScreen(
                                 }
                             }
                         }
-                    } else if (messages.isEmpty() && settle) {
+                    } else if (shown.isEmpty() && settle) {
                         EmptyState(
                             lang = lang,
                             title = ui.text(lang, "empty_title", Strings.t(lang, "empty")),
@@ -619,25 +633,17 @@ fun ChatScreen(
                                     "Fastest way from Alexandria to Cairo?"
                                 )
                             },
-                            onPick = { vm.onDraft(it) }
+                            onPick = { vm.onDraft(it) },
+                            // Every row he has is older than the last archive, so the chat is
+                            // empty on purpose. Say so, and give him the way to the archive.
+                            note = if (messages.isNotEmpty())
+                                (if (lang == "ar") "مفيش رسايل جديدة. اللي قبل آخر أرشيف محفوظ في الأرشيف."
+                                else "Nothing new. What came before the last archive is kept in the archive.")
+                            else "",
+                            onArchive = if (messages.isNotEmpty()) ({ showSidebar = true }) else null,
+                            archiveLabel = if (lang == "ar") "افتح الأرشيف" else "Open the archive"
                         )
                     }
-                    // A change request is not a chat message: the worker mirrors it into the
-                    // list, and the internal id it carries is not something to show.
-                    val shown = remember(messages, archiveCutoff) {
-                        messages.filterNot {
-                            val b = it.body.trimStart()
-                            b.startsWith("[طلب تغيير #") ||
-                                b.startsWith("You are an agent working for one person") ||
-                                b.startsWith("You are Instinct, the assistant that lives on his phone")
-                        }.filterNot {
-                            // Older than the last archive: it belongs to the conversation that was
-                            // filed away, so it shows in the archive and not here. Hidden only.
-                            archiveCutoff > 0L &&
-                                com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff
-                        }
-                    }
-                    val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -1470,7 +1476,15 @@ private fun Header(
 }
 
 @Composable
-private fun EmptyState(lang: String, title: String, suggestions: List<String>, onPick: (String) -> Unit) {
+private fun EmptyState(
+    lang: String,
+    title: String,
+    suggestions: List<String>,
+    onPick: (String) -> Unit,
+    note: String = "",
+    onArchive: (() -> Unit)? = null,
+    archiveLabel: String = ""
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -1491,6 +1505,23 @@ private fun EmptyState(lang: String, title: String, suggestions: List<String>, o
         )
         Spacer(Modifier.height(14.dp))
         Text(title, color = TextDim, fontSize = 14.sp)
+        if (note.isNotBlank()) {
+            Text(
+                note, color = TextDim, fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp)
+            )
+        }
+        if (onArchive != null && archiveLabel.isNotBlank()) {
+            Text(
+                archiveLabel, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable { onArchive() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            )
+        }
         var all by remember { mutableStateOf(false) }
         val shown = if (all) suggestions else suggestions.take(3)
         for (s in shown) {
