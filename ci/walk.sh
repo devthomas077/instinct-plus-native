@@ -67,7 +67,8 @@ set -e
 
 # The offline passes send real messages to the relay. They are found by their marker and
 # hard-deleted, then the list is read back to prove nothing of theirs is left.
-RELAY="https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN"
+# The same thread the app in this build writes to: the walk token, never his own conversation.
+RELAY="https://relay.thomas0maged.workers.dev/r/REDACTED_WALK_TOKEN"
 if command -v curl > /dev/null; then
   for id in $(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(' '.join(m['id'] for m in json.load(sys.stdin).get('messages',[]) if any(k in (m.get('body') or '') for k in ('فحص أوفلاين','Reply in English only'))))" 2>/dev/null); do
     curl -s -X POST "$RELAY/api/delete" -H "content-type: application/json" -d "{\"id\":\"$id\"}" > /dev/null || true
