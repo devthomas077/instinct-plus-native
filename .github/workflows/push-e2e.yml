@@ -38,6 +38,8 @@ jobs:
       WORKER: https://relay.thomas0maged.workers.dev
       BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Make room for the emulator
         run: |
           sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
@@ -70,34 +72,7 @@ jobs:
           ram-size: 4096
           cores: 2
           script: |
-            set -x
-            adb install -r app.apk
-            adb shell pm list packages | grep "${{ inputs.app_id }}"
-            adb logcat -c
-            # Launch the app the way the launcher would, then leave it alone.
-            adb shell monkey -p "${{ inputs.app_id }}" -c android.intent.category.LAUNCHER 1
-            sleep 45
-            echo "=== does the phone show up on the worker? ===" | tee -a result.txt
-            curl -s "$WORKER/b/$BRIDGE_TOKEN/fcm/status" | tee -a result.txt
-            DEVICES=$(curl -s "$WORKER/b/$BRIDGE_TOKEN/fcm/status" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("devices",0))')
-            echo "devices=$DEVICES" | tee -a result.txt
-            if [ "$DEVICES" = "0" ]; then
-              echo "REGISTRATION FAILED: the app never registered a token." | tee -a result.txt
-              adb logcat -d | grep -iE 'firebase|fcm|devicetoken|okhttp' | tail -100 > logcat.txt || true
-              adb exec-out screencap -p > screen-app.png
-              exit 1
-            fi
-            echo "=== worker sends a real push ===" | tee -a result.txt
-            curl -s -X POST "$WORKER/b/$BRIDGE_TOKEN/fcm/test" -H 'Content-Type: application/json' -d '{}' | tee -a result.txt
-            sleep 20
-            echo "=== is it on the device? ===" | tee -a result.txt
-            adb shell dumpsys notification --noredact | grep -A6 -i "instinct\|relay" | head -60 | tee -a notif.txt
-            adb shell cmd statusbar expand-notifications
-            sleep 3
-            adb exec-out screencap -p > notif-shade.png
-            adb shell cmd statusbar collapse || true
-            adb logcat -d | grep -iE 'firebase|fcm|devicetoken' | tail -100 > logcat.txt || true
-            grep -q "${{ inputs.app_id }}" notif.txt && echo "NOTIFICATION PRESENT" | tee -a result.txt || echo "NOTIFICATION NOT FOUND IN SHADE" | tee -a result.txt
+            bash scripts/push-e2e.sh "${{ inputs.app_id }}"
 
       - name: Keep the evidence
         if: always()
@@ -111,4 +86,5 @@ jobs:
             notif-shade.png
             screen-app.png
             apk.sha256
+            fcm-test.json
           if-no-files-found: warn
