@@ -318,10 +318,13 @@ class Repo(context: Context) {
 
     fun fileUrl(id: String): String = api.fileUrl(id)
 
-    fun uiDoc(): UiConfig? = try {
-        api.uiDoc()
-    } catch (e: Exception) {
-        null
+    /** Off the main thread: the worker call blocks, and a UI refresh runs every five seconds. */
+    suspend fun uiDoc(): UiConfig? = withContext(Dispatchers.IO) {
+        try {
+            api.uiDoc()
+        } catch (e: Exception) {
+            null
+        }
     }
 
     suspend fun search(q: String): List<Msg> = withContext(Dispatchers.IO) {

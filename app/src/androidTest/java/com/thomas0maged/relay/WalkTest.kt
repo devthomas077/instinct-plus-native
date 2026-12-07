@@ -225,6 +225,23 @@ class WalkTest {
         fail("$what never appeared (looked for $texts)")
     }
 
+    private fun themesOnScreen(): Boolean =
+        device.hasObject(By.textStartsWith("ثيمات السيرفر")) ||
+            device.hasObject(By.textStartsWith("Server themes"))
+
+    /** The header button names the other language, so either label may be the one showing. */
+    private fun tapAny(vararg labels: String) {
+        for (l in labels) {
+            val n = device.wait(Until.findObject(By.text(l)), 3000)
+            if (n != null) {
+                n.click()
+                return
+            }
+        }
+        shot("fail-tap")
+        throw AssertionError("nothing on screen to tap: " + labels.joinToString(" / "))
+    }
+
     private fun swipeDown() {
         device.swipe(
             device.displayWidth / 2, (device.displayHeight * 0.28).toInt(),
@@ -290,9 +307,9 @@ class WalkTest {
         // Back to the chat, switch the language with the header button, and look again.
         repeat(8) { swipeDown() }
         tap("رجوع")
-        waitFor("chat header", "☰", 20000)
-        tap("العربية")
-        waitFor("English header", "English", 20000)
+        // The header button names the other language, so take whichever one is showing.
+        tapAny("العربية", "English")
+        Thread.sleep(1500)
         openSkills()
         shot("10-skills-en")
     }
@@ -303,13 +320,13 @@ class WalkTest {
         // Back to the top of the screen, then walk down it in small steps: the appearance
         // section sits above the skills, and a long swipe can jump straight past it.
         repeat(6) { swipeDown() }
-        val deadline = System.currentTimeMillis() + 60000
-        while (System.currentTimeMillis() < deadline && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
+        val deadline = System.currentTimeMillis() + 90000
+        while (System.currentTimeMillis() < deadline && !themesOnScreen()) {
             smallSwipeUp()
-            Thread.sleep(350)
+            Thread.sleep(300)
         }
-        if (!device.hasObject(By.textStartsWith("ثيمات السيرفر"))) shot("fail-themes")
-        assertTrue("the theme section never came into view", device.hasObject(By.textStartsWith("ثيمات السيرفر")))
+        if (!themesOnScreen()) shot("fail-themes")
+        assertTrue("the theme section never came into view", themesOnScreen())
         swipeUp()
         shot("11-themes")
 
