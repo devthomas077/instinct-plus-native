@@ -216,12 +216,23 @@ def swipe_strip(forward=True):
 
 
 def drawer_more():
-    """The drawer starts with the topics now, so the More card sits below the fold."""
-    for _ in range(5):
-        if tap_text("كل الأدوات في المزيد", "All tools in More"):
-            return True
-        swipe_up(1)
-        time.sleep(0.8)
+    """The drawer starts with the topics now, so the More card sits below the fold.
+
+    In the vc87/vc88 walks this missed every time: the drawer was never open (the screen
+    behind was the sections list), so every step behind More was skipped and the run produced
+    18 pictures instead of 29. If the card is not there after scrolling, open the drawer from
+    the header and try once more."""
+    for attempt in range(2):
+        for _ in range(5):
+            if tap_text("كل الأدوات في المزيد", "All tools in More"):
+                return True
+            swipe_up(1)
+            time.sleep(0.8)
+        if attempt == 0:
+            h = find(nodes(), "☰")
+            if h:
+                tap(h)
+                time.sleep(1.4)
     return False
 
 
@@ -256,6 +267,23 @@ def dismiss_dialogs():
         log("dialog:", hit["text"] or hit["desc"])
         tap(hit)
         time.sleep(1.2)
+
+
+def to_chat():
+    """Back to the chat itself: the model chip and the composer live there, and several steps
+    were skipped because the walk was still on the sections list."""
+    for _ in range(3):
+        ns = nodes()
+        if edit_field(ns):
+            return True
+        hit = find(ns, "رجوع", "Back")
+        if hit:
+            tap(hit)
+        else:
+            sh("input", "keyevent", "4")
+        time.sleep(1.2)
+    ensure_app()
+    return bool(edit_field(nodes()))
 
 
 def ensure_app():
@@ -669,7 +697,7 @@ def main():
 
     # The model picker, the change request, and the two screens that were still English.
     def picker():
-        ensure_app()
+        to_chat()
         ns6 = nodes()
         # The chip is short now: the model's own name and a ▾, no "الموديل:" prefix.
         chip = find(ns6, "الموديل:", "Model:")
