@@ -399,13 +399,20 @@ class WalkTest {
         val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
         assertTrue("there is no box to type in", box != null)
         box!!.click()
-        Thread.sleep(400)
-        box.text = text
         Thread.sleep(600)
+        box.text = text
+        Thread.sleep(1000)
         val send = device.wait(Until.findObject(By.text("↑")), 10000)
         assertTrue("there is no send button", send != null)
         send!!.click()
-        Thread.sleep(1200)
+        // A tap that lands while the box is still settling is retried once.
+        if (!device.wait(Until.hasObject(By.textContains(text)), 8000)) {
+            device.findObject(By.text("↑"))?.click()
+        }
+        assertTrue(
+            "the message never appeared in the chat: " + text,
+            device.wait(Until.hasObject(By.textContains(text)), 10000)
+        )
     }
 
     @Test
@@ -414,10 +421,17 @@ class WalkTest {
         val gear = device.wait(Until.findObject(By.desc("الإعدادات")), 20000)
         assertTrue("there is no settings button on the header", gear != null)
         gear!!.click()
-        Thread.sleep(1500)
+        Thread.sleep(1800)
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
-            assertTrue("$group is missing from settings", device.wait(Until.hasObject(By.text(group)), 8000))
+            val deadline = System.currentTimeMillis() + 25000
+            while (System.currentTimeMillis() < deadline && !device.hasObject(By.text(group))) {
+                smallSwipeUp()
+                Thread.sleep(250)
+            }
+            assertTrue("$group is missing from settings", device.hasObject(By.text(group)))
         }
+        // Back up so the shot shows the first group and the erase row together.
+        repeat(3) { swipeDown() }
         shot("16-settings")
     }
 
