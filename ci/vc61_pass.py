@@ -627,14 +627,18 @@ def main():
         # had closed itself by the time the swipes ran, so the swipes scrolled the chat and the
         # shot proved nothing. Look for the role before believing the picture, and say so loudly
         # when it is not there.
+        # The intro line at the top of the court also says «القاضي», so a substring match
+        # stopped the scroll on the first pass and the picture came out as the top of the
+        # screen. Match the role heading exactly, and photograph every step.
         judge_seen = False
-        for _ in range(8):
+        for i in range(8):
             ns = nodes()
-            if find(ns, "القاضي", "Judge"):
+            if any((n.get("text") or "").strip() in ("القاضي", "Judge") for n in ns):
                 judge_seen = True
                 break
             swipe_up(1)
             time.sleep(0.7)
+            shot("ar-28-court-scroll-%d" % (i + 1))
         shot("ar-28-court-judge")
         if not judge_seen:
             log("the judge role was never on screen; the court had closed")
