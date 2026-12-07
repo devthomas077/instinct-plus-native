@@ -312,6 +312,10 @@ fun ChatScreen(
             cscope.launch { vm.sendText(t) }
         }
     }
+    // Set by whichever effect reads an answer out, so one answer is never spoken twice.
+    var spokenId by remember { mutableStateOf("") }
+    // The first answer seen is only remembered: opening the chat must not read an old one.
+    var autoPrimed by remember { mutableStateOf(false) }
     LaunchedEffect(messages.lastOrNull()?.id) {
         val last = messages.lastOrNull() ?: return@LaunchedEffect
         // The home-screen widget shows the newest answer, so it is written as answers land.
@@ -322,8 +326,24 @@ fun ChatScreen(
         }
         if (voiceTurn && !last.isOut && !last.pending) {
             voiceTurn = false
+            spokenId = last.id
             com.thomas0maged.relay.voice.Voice.speak(ctx, last.body)
         }
+    }
+
+    // «اسمع الردود»: with it on, every answer that lands is read out, not only a spoken turn.
+    LaunchedEffect(messages.lastOrNull()?.id) {
+        val last = messages.lastOrNull() ?: return@LaunchedEffect
+        if (!autoPrimed) {
+            autoPrimed = true
+            if (spokenId.isBlank()) spokenId = last.id
+            return@LaunchedEffect
+        }
+        if (last.isOut || last.pending || last.body.isBlank()) return@LaunchedEffect
+        if (last.id == spokenId) return@LaunchedEffect
+        if (com.thomas0maged.relay.data.Prefs.get(ctx, "voice.auto", "0") != "1") return@LaunchedEffect
+        spokenId = last.id
+        com.thomas0maged.relay.voice.Voice.speak(ctx, last.body)
     }
 
     LaunchedEffect(messages.size) {

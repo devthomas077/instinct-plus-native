@@ -303,6 +303,76 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             color = TextDim, fontSize = 11.sp
         )
 
+        // ---- الصوت: how his own answers sound, kept inside التطبيق so there are still three groups ----
+        Text(
+            if (lang == "ar") "الصوت" else "Voice",
+            color = TextMain, fontSize = 15.sp,
+            modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (lang == "ar") "سرعة القراءة" else "Reading speed",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            for ((value, label) in listOf(
+                "0.85" to (if (lang == "ar") "أبطأ" else "Slower"),
+                "0.98" to (if (lang == "ar") "عادي" else "Normal"),
+                "1.15" to (if (lang == "ar") "أسرع" else "Faster")
+            )) {
+                val on = Prefs.get(ctx, "voice.rate", "0.98") == value
+                var tick by remember { mutableStateOf(0) }
+                Text(
+                    label,
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable {
+                            Prefs.put(ctx, "voice.rate", value)
+                            com.thomas0maged.relay.voice.Voice.applyRate(ctx)
+                            tick++
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        // Whether every new answer is read out, not only the turn he spoke.
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (lang == "ar") "اسمع الردود" else "Read answers out",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            for ((value, label) in listOf(
+                "1" to (if (lang == "ar") "شغال" else "On"),
+                "0" to (if (lang == "ar") "مقفول" else "Off")
+            )) {
+                val on = Prefs.get(ctx, "voice.auto", "0") == value
+                var tick by remember { mutableStateOf(0) }
+                Text(
+                    label,
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable {
+                            Prefs.put(ctx, "voice.auto", value)
+                            tick++
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        ArabicVoiceRow(ctx, lang)
+        Text(
+            if (lang == "ar") "السرعة والصوت بيسروا على الردود اللي بتتقرا على التليفون. لو مفيش صوت عربي على الجهاز، الصوت بييجي من السيرفر."
+            else "Speed and voice apply to answers read on the phone. With no Arabic voice on the device, the audio comes from the server.",
+            color = TextDim, fontSize = 11.sp
+        )
+
         // ---- البيانات والخصوصية: anything that touches his data ----
         GroupTitle(if (lang == "ar") "البيانات والخصوصية" else "Data and privacy")
         Row(
@@ -451,4 +521,65 @@ private fun prettyModel(id: String): String {
     if (s.isEmpty()) return ""
     return s.split('-', '_', '/').filter { it.isNotBlank() }
         .joinToString(" ") { w -> if (w.length <= 2) w.uppercase() else w.replaceFirstChar { it.uppercase() } }
+}
+
+/**
+ * The Arabic voices the phone itself offers. The row only appears when there is a real choice,
+ * because on a phone with one Arabic voice the engine's own pick is already the right answer.
+ */
+@Composable
+private fun ArabicVoiceRow(ctx: android.content.Context, lang: String) {
+    var names by remember { mutableStateOf(listOf<String>()) }
+    var picked by remember { mutableStateOf(Prefs.get(ctx, "voice.name", "")) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        var engine: android.speech.tts.TextToSpeech? = null
+        engine = android.speech.tts.TextToSpeech(ctx.applicationContext) { status ->
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                val e = engine ?: return@TextToSpeech
+                names = try {
+                    (e.voices ?: emptySet())
+                        .filter { it.locale.language == "ar" }
+                        .map { it.name }
+                        .sorted()
+                } catch (ex: Exception) {
+                    emptyList()
+                }
+            }
+        }
+        onDispose {
+            try {
+                engine?.shutdown()
+            } catch (ex: Exception) {
+            }
+        }
+    }
+    if (names.size < 2) return
+    Text(
+        if (lang == "ar") "الصوت العربي" else "Arabic voice",
+        color = TextMain, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp)
+    )
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        for ((value, label) in listOf("" to (if (lang == "ar") "تلقائي" else "Automatic")) + names.map { it to it }) {
+            val on = picked == value
+            Text(
+                label,
+                color = if (on) Accent else TextDim,
+                fontSize = 12.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Surface2 else Color.Transparent)
+                    .clickable {
+                        picked = value
+                        Prefs.put(ctx, "voice.name", value)
+                        com.thomas0maged.relay.voice.Voice.applyVoice(ctx)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
+    }
 }

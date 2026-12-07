@@ -45,6 +45,31 @@ object Voice {
 
     val state = MutableStateFlow(State())
 
+    /** Reading speed he picked in the settings, clamped to what a speech engine can take. */
+    private fun rate(ctx: Context): Float =
+        com.thomas0maged.relay.data.Prefs.get(ctx, "voice.rate", "0.98")
+            .toFloatOrNull()?.coerceIn(0.5f, 2f) ?: 0.98f
+
+    /** A speed picked while the engine is running takes effect on the next sentence. */
+    fun applyRate(ctx: Context) {
+        try {
+            tts?.setSpeechRate(rate(ctx))
+        } catch (e: Exception) {
+        }
+    }
+
+    /** The Arabic voice he picked by name; empty means whatever the engine chooses. */
+    fun applyVoice(ctx: Context) {
+        val e = tts ?: return
+        val want = com.thomas0maged.relay.data.Prefs.get(ctx, "voice.name", "")
+        if (want.isBlank()) return
+        try {
+            val v = e.voices?.firstOrNull { it.name == want }
+            if (v != null) e.voice = v
+        } catch (ex: Exception) {
+        }
+    }
+
     /** Called with the finished sentence, so the chat can send it. */
     var onFinal: ((String) -> Unit)? = null
 
@@ -377,7 +402,16 @@ object Voice {
                     arabicVoice = false
                 }
             }
-            e.setSpeechRate(0.98f)
+            // The voice and the speed he picked in the settings, when he picked any.
+            val wantVoice = com.thomas0maged.relay.data.Prefs.get(ctx, "voice.name", "")
+            if (wantVoice.isNotBlank()) {
+                try {
+                    val v = e.voices?.firstOrNull { it.name == wantVoice }
+                    if (v != null) e.voice = v
+                } catch (ex: Exception) {
+                }
+            }
+            e.setSpeechRate(rate(ctx))
             e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
