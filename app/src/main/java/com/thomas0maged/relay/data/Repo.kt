@@ -508,12 +508,33 @@ class Repo(context: Context) {
         }
     }
 
+    /**
+     * The worker matches the query as typed, so an Arabic word written with tashkeel, with a
+     * different alef, or with taa marbuta instead of haa comes back empty even though the eye
+     * reads it as the same word. Ask as typed, then ask again folded, then fall back to the
+     * messages already on the phone, matched the same way.
+     */
     suspend fun search(q: String): List<Msg> = withContext(Dispatchers.IO) {
-        try {
-            api.search(q)
+        val typed = q.trim()
+        if (typed.isEmpty()) return@withContext emptyList()
+        val asTyped = try {
+            api.search(typed)
         } catch (e: Exception) {
             emptyList()
         }
+        if (asTyped.isNotEmpty()) return@withContext asTyped
+        val folded = ArabicText.normalize(typed)
+        if (folded.isNotEmpty() && folded != typed.lowercase()) {
+            val retried = try {
+                api.search(folded)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            if (retried.isNotEmpty()) return@withContext retried
+        }
+        store.all().asReversed()
+            .filter { it.body.isNotBlank() && ArabicText.matches(it.body, typed) }
+            .take(60)
     }
 
     /** Pulls one older page and keeps it in the local store. */

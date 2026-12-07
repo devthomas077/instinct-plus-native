@@ -1693,25 +1693,23 @@ private fun shareText(ctx: android.content.Context, text: String) {
 private fun highlightQuery(text: String, q: String): androidx.compose.ui.text.AnnotatedString {
     val needle = q.trim()
     if (needle.isEmpty()) return androidx.compose.ui.text.AnnotatedString(text)
+    // Folded the same way the search folds it, so a hit written with tashkeel still gets painted.
+    val hits = com.thomas0maged.relay.data.ArabicText.find(text, needle)
+    if (hits.isEmpty()) return androidx.compose.ui.text.AnnotatedString(text)
     return androidx.compose.ui.text.buildAnnotatedString {
-        val lower = text.lowercase()
-        val nl = needle.lowercase()
-        var i = 0
-        while (true) {
-            val at = lower.indexOf(nl, i)
-            if (at < 0) {
-                append(text.substring(i))
-                break
-            }
-            append(text.substring(i, at))
+        var at = 0
+        for (hit in hits) {
+            if (hit.first < at) continue
+            if (hit.first > at) append(text.substring(at, hit.first))
             withStyle(
                 androidx.compose.ui.text.SpanStyle(
                     background = Accent,
                     color = androidx.compose.ui.graphics.Color(0xFF0A0A0A)
                 )
-            ) { append(text.substring(at, at + nl.length)) }
-            i = at + nl.length
+            ) { append(text.substring(hit.first, hit.last + 1)) }
+            at = hit.last + 1
         }
+        if (at < text.length) append(text.substring(at))
     }
 }
 
