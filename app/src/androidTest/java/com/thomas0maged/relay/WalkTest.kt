@@ -225,6 +225,23 @@ class WalkTest {
         fail("$what never appeared (looked for $texts)")
     }
 
+    private fun swipeDown() {
+        device.swipe(
+            device.displayWidth / 2, (device.displayHeight * 0.28).toInt(),
+            device.displayWidth / 2, (device.displayHeight * 0.78).toInt(), 12
+        )
+        device.waitForIdle()
+        Thread.sleep(250)
+    }
+
+    private fun smallSwipeUp() {
+        device.swipe(
+            device.displayWidth / 2, (device.displayHeight * 0.72).toInt(),
+            device.displayWidth / 2, (device.displayHeight * 0.45).toInt(), 14
+        )
+        device.waitForIdle()
+    }
+
     private fun swipeUp() {
         device.swipe(
             device.displayWidth / 2, (device.displayHeight * 0.78).toInt(),
@@ -271,6 +288,7 @@ class WalkTest {
         shot("09-skills-ar")
 
         // Back to the chat, switch the language with the header button, and look again.
+        repeat(8) { swipeDown() }
         tap("رجوع")
         waitFor("chat header", "☰", 20000)
         tap("العربية")
@@ -282,12 +300,15 @@ class WalkTest {
     @Test
     fun themePickerShowsTheWorkersThemes() {
         openMore()
-        // The section only renders once the server's themes have arrived; give them time.
-        val deadline = System.currentTimeMillis() + 75000
+        // Back to the top of the screen, then walk down it in small steps: the appearance
+        // section sits above the skills, and a long swipe can jump straight past it.
+        repeat(6) { swipeDown() }
+        val deadline = System.currentTimeMillis() + 60000
         while (System.currentTimeMillis() < deadline && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
-            swipeUp()
-            Thread.sleep(400)
+            smallSwipeUp()
+            Thread.sleep(350)
         }
+        if (!device.hasObject(By.textStartsWith("ثيمات السيرفر"))) shot("fail-themes")
         assertTrue("the theme section never came into view", device.hasObject(By.textStartsWith("ثيمات السيرفر")))
         swipeUp()
         shot("11-themes")
