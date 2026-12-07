@@ -279,7 +279,7 @@ class WalkTest {
         ensureChat()
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         var tries = 0
-        while (tries < 8 && device.findObject(By.text("كل الأدوات في More")) == null &&
+        while (tries < 8 && device.findObject(By.text("كل الأدوات في المزيد")) == null &&
             device.findObject(By.text("All tools in More")) == null
         ) {
             swipeUp()
@@ -344,6 +344,34 @@ class WalkTest {
         device.waitForIdle()
         Thread.sleep(1500)
         shot("12-theme-applied")
+    }
+
+    @Test
+    fun offlineStillShowsTheConversation() {
+        ensureChat()
+        Thread.sleep(2500)
+        // The whole conversation must come off the phone, not off the network.
+        try {
+            device.executeShellCommand("svc wifi disable")
+            device.executeShellCommand("svc data disable")
+            Thread.sleep(3000)
+            device.executeShellCommand("am force-stop com.thomas0maged.relay")
+            Thread.sleep(1500)
+            device.executeShellCommand("am start -n com.thomas0maged.relay/.MainActivity")
+            assertTrue(
+                "the app did not come back with the network cut",
+                device.wait(Until.hasObject(By.text("☰")), 40000)
+            )
+            Thread.sleep(4000)
+            // Something from the conversation has to be on screen with no network at all.
+            val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
+            assertTrue("nothing was readable with the network cut", bubbles.size > 6)
+            shot("17-offline-open")
+        } finally {
+            device.executeShellCommand("svc wifi enable")
+            device.executeShellCommand("svc data enable")
+            Thread.sleep(3000)
+        }
     }
 
     @Test
