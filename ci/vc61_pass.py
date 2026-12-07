@@ -495,6 +495,88 @@ def main():
                 back()
     step(lambda: record("٦-قائمة-الرسالة", 14, v_menu), "video menu")
 
+    # Extra states for the full app tour: the composer while typing, a send with no
+    # network, the sidebar scrolled to its end, the developer panel, and the true
+    # empty state (data cleared and no network, so nothing can fill it in first).
+    def typing_state():
+        ensure_app()
+        e = edit_field(nodes())
+        if not e:
+            log("no field for the typing shot")
+            return
+        tap(e)
+        time.sleep(1.5)
+        sh("input", "text", "فحص الكتابة")
+        time.sleep(1.5)
+        shot("ar-15-typing")
+        for _ in range(16):
+            sh("input", "keyevent", "67")
+        time.sleep(1.0)
+    step(typing_state, "typing")
+
+    def failed_send():
+        ensure_app()
+        sh("svc", "wifi", "disable")
+        sh("svc", "data", "disable")
+        time.sleep(2)
+        e = edit_field(nodes())
+        if e:
+            tap(e)
+            time.sleep(1.2)
+            sh("input", "text", "فحص من غير نت")
+            time.sleep(1.5)
+            tap_text("↑", exact=True)
+            time.sleep(9)
+            shot("ar-16-offline")
+        sh("svc", "wifi", "enable")
+        sh("svc", "data", "enable")
+        time.sleep(12)
+    step(failed_send, "offline")
+
+    def side_deep():
+        ensure_app()
+        if tap_text("☰"):
+            time.sleep(1.5)
+            shot("ar-17-sections-top")
+            swipe_up(1)
+            time.sleep(1.2)
+            shot("ar-18-sections-mid")
+            swipe_up(1)
+            time.sleep(1.2)
+            shot("ar-19-sections-end")
+            back()
+    step(side_deep, "sections deep")
+
+    def dev_console():
+        ensure_app()
+        if tap_text("☰"):
+            time.sleep(1.2)
+            if tap_text("كل الأدوات في المزيد", "All tools in More"):
+                time.sleep(1.5)
+                for _ in range(6):
+                    swipe_up(1)
+                    time.sleep(0.9)
+                shot("ar-20-more-bottom")
+                swipe_up(2)
+                time.sleep(1.2)
+                shot("ar-21-more-bottom2")
+                back()
+    step(dev_console, "dev console")
+
+    def empty_state():
+        sh("pm", "clear", PKG)
+        time.sleep(1.5)
+        sh("svc", "wifi", "disable")
+        sh("svc", "data", "disable")
+        time.sleep(1.0)
+        ensure_app()
+        time.sleep(6)
+        shot("ar-22-empty")
+        sh("svc", "wifi", "enable")
+        sh("svc", "data", "enable")
+        time.sleep(6)
+    step(empty_state, "empty state")
+
     log("screenshots:", sorted(os.listdir(SHOTS)))
     log("videos:", [(v, os.path.getsize(os.path.join(VIDS, v))) for v in sorted(os.listdir(VIDS))])
     log(adb("logcat", "-d").stdout[-4000:])
