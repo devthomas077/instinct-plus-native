@@ -69,10 +69,10 @@ set -e
 # hard-deleted, then the list is read back to prove nothing of theirs is left.
 RELAY="https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN"
 if command -v curl > /dev/null; then
-  for id in $(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(' '.join(m['id'] for m in json.load(sys.stdin).get('messages',[]) if 'فحص أوفلاين' in (m.get('body') or '')))" 2>/dev/null); do
+  for id in $(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(' '.join(m['id'] for m in json.load(sys.stdin).get('messages',[]) if any(k in (m.get('body') or '') for k in ('فحص أوفلاين','Reply in English only'))))" 2>/dev/null); do
     curl -s -X POST "$RELAY/api/delete" -H "content-type: application/json" -d "{\"id\":\"$id\"}" > /dev/null || true
   done
-  left=$(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(sum(1 for m in json.load(sys.stdin).get('messages',[]) if 'فحص أوفلاين' in (m.get('body') or '')))" 2>/dev/null || echo "?")
+  left=$(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(sum(1 for m in json.load(sys.stdin).get('messages',[]) if any(k in (m.get('body') or '') for k in ('فحص أوفلاين','Reply in English only'))))" 2>/dev/null || echo "?")
   echo "offline test rows left on the relay: $left"
 fi
 

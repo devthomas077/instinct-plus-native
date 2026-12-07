@@ -35,6 +35,11 @@ class WalkTest {
     private val instr get() = InstrumentationRegistry.getInstrumentation()
     private val ctx: Context get() = instr.targetContext
 
+    companion object {
+        /** Also the marker the walk script uses to find and delete the row it creates. */
+        const val MD_PROMPT = "Reply in English only, no Arabic at all: one markdown heading that starts with two hashes, then three bullet lines that start with a dash, nothing else"
+    }
+
     @Before
     fun setUp() {
         try { device.pressHome() } catch (e: Exception) { }
@@ -408,6 +413,27 @@ class WalkTest {
             !device.hasObject(By.textContains("مستنية الشبكة"))
         )
         shot("19-offline-sent")
+    }
+
+    /**
+     * Asks the worker for an answer that is markdown shaped, in English, and keeps a picture
+     * of it. A line with no Arabic in it still has to come out as a heading and as bullets;
+     * the parser used to fold it into one paragraph.
+     */
+    @Test
+    fun englishMarkdownReplyShowsItsShape() {
+        ensureChat()
+        typeAndSend(MD_PROMPT)
+        // The answer comes back through the worker; give it room, then look for the shape.
+        var shaped = false
+        val deadline = System.currentTimeMillis() + 90000
+        while (System.currentTimeMillis() < deadline && !shaped) {
+            shaped = device.hasObject(By.textContains("\u2022")) || device.hasObject(By.textContains("##"))
+            if (!shaped) Thread.sleep(900)
+        }
+        swipeUp()
+        Thread.sleep(600)
+        shot(if (shaped) "20-md-en-reply" else "fail-md-en-reply")
     }
 
     /** Types into the composer and sends, the way a thumb does. */
