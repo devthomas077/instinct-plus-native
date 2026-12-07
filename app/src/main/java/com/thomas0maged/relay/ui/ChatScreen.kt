@@ -1728,6 +1728,12 @@ private fun choiceOptions(body: String): List<String> {
     return if (opts.size in 2..3) opts else emptyList()
 }
 
+/** The same lines, minus the numbered answers: they are cards now, not text. */
+private fun withoutOptions(body: String): String {
+    val rx = Regex("^(?:[١-٩1-9]|[أ-جa-cA-C])[\\).\\-:]\\s*(.{2,60})$")
+    return body.lines().filterNot { rx.matches(it.trim()) }.joinToString("\n").trim()
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Message(
@@ -1776,11 +1782,13 @@ private fun Message(
                 FilePart(m = m, lang = lang, fileUrl = fileUrl(m.fileId!!))
                 if (m.body.isNotBlank()) Spacer(Modifier.height(6.dp))
             }
+            val choices = if (out) emptyList() else choiceOptions(m.body)
             if (m.body.isNotBlank()) {
+                val shown = if (choices.isEmpty()) m.body else withoutOptions(m.body)
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
-                    Text(text = markdown(stripOptions(shownBody(m.body, lang))), style = textStyle)
+                    Text(text = markdown(stripOptions(shownBody(shown, lang))), style = textStyle)
                 }
             }
             if (!out && m.body.isNotBlank()) {
@@ -1809,7 +1817,6 @@ private fun Message(
                     )
                 }
             }
-            val choices = if (out) emptyList() else choiceOptions(m.body)
             if (choices.isNotEmpty()) {
                 Column(modifier = Modifier.padding(top = 6.dp)) {
                     for (c in choices) {
