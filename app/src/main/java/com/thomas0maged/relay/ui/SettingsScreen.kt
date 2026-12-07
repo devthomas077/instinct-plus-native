@@ -124,6 +124,12 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     colors = fieldColors()
                 )
+                // The field keeps the exact id the provider needs; this line says it in words,
+                // so a raw "@cf/meta/..." never has to be read on its own.
+                val pretty = prettyModel(model)
+                if (pretty.isNotEmpty()) {
+                    Text(pretty, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+                }
 
                 var key by remember { mutableStateOf("") }
                 val hasKey = BrainFactory.hasKey(ctx, id)
@@ -312,3 +318,11 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedContainerColor = SurfaceCol,
     cursorColor = Accent
 )
+
+/** "@cf/meta/llama-3.1-8b-instruct" -> "Llama 3.1 8b Instruct": the same model, in words. */
+private fun prettyModel(id: String): String {
+    val s = id.trim().removePrefix("@cf/meta/")
+    if (s.isEmpty()) return ""
+    return s.split('-', '_', '/').filter { it.isNotBlank() }
+        .joinToString(" ") { w -> if (w.length <= 2) w.uppercase() else w.replaceFirstChar { it.uppercase() } }
+}

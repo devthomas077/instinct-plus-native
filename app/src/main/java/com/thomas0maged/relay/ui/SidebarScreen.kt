@@ -146,7 +146,10 @@ fun SidebarScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        c.title.ifBlank { if (lang == "ar") "بدون عنوان" else "Untitled" },
+                                        // The worker sometimes sends a title that is only dots; a row of
+                                        // "..." tells him nothing, so it gets a plain name instead.
+                                        c.title.takeIf { t -> t.any { it.isLetter() } }
+                                            ?: (if (lang == "ar") "بدون عنوان" else "Untitled"),
                                         color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
