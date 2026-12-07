@@ -322,6 +322,17 @@ def open_settings():
     return False
 
 
+def lang_landed(want_en):
+    """A language change is only real if text that is not the header changed with it."""
+    ns = nodes()
+    texts = [(n["text"] or "") for n in ns]
+    english = ("Sections" in texts or "Connected" in texts or "Chats" in texts
+               or "Choose a model" in texts or "Settings" in texts or "More" in texts)
+    arabic = ("الأقسام" in texts or "متصل" in texts or "المحادثات" in texts
+              or "الإعدادات" in texts or "المزيد" in texts)
+    return english if want_en else arabic
+
+
 def switch_lang():
     """The header button only exists on the chat screen, so the app comes to the front first."""
     for attempt in range(3):
@@ -330,21 +341,29 @@ def switch_lang():
         hit = find(ns, "English") or find(ns, "العربية")
         if hit:
             log("switching language with", hit["text"])
+            want_en = "English" in hit["text"]
             tap(hit)
             time.sleep(2.0)
-            return True
+            if lang_landed(want_en):
+                return True
+            log("tapped", hit["text"], "but the screen is still the other language")
+            continue
         if header_more():
             ns = nodes()
             hit = find(ns, "English") or find(ns, "العربية")
             if hit:
                 log("switching language from the header sheet with", hit["text"])
+                want_en = "English" in hit["text"]
                 tap(hit)
                 time.sleep(2.0)
-                return True
+                if lang_landed(want_en):
+                    return True
+                log("tapped", hit["text"], "from the header sheet but the screen is still the other language")
+                continue
         log("no language button in the header sheet, retry", attempt + 1)
         time.sleep(1.5)
     show(nodes(), "no language button")
-    return False
+    raise RuntimeError("the language never switched: the tap either never landed or did not change the screen")
 
 
 def edit_field(ns):
@@ -371,8 +390,8 @@ def bubble(ns):
     return best
 
 
-def long_press(n):
-    sh("input", "swipe", str(n["cx"]), str(n["cy"]), str(n["cx"]), str(n["cy"]), "900")
+def long_press(n, ms=900):
+    sh("input", "swipe", str(n["cx"]), str(n["cy"]), str(n["cx"]), str(n["cy"]), str(ms))
     time.sleep(1.6)
 
 
@@ -486,8 +505,12 @@ def main():
 
     def sidebar():
         ensure_app()
-        if tap_text("☰"):
+        if not tap_text("☰"):
+            raise RuntimeError("the drawer button is not in the header")
+        if True:
             shot("ar-02-sections")
+            if not find(nodes(), "الأقسام", "Sections"):
+                raise RuntimeError("the drawer did not open")
             swipe_up(2)
             shot("ar-03-sections-scrolled")
             ns2 = nodes()
@@ -705,7 +728,12 @@ def main():
         long_press(b)
         shot("ar-07-message-menu")
         if not any("نسخ" in n["text"] or "Copy" in n["text"] for n in nodes()):
-            log("menu did not open on the first press")
+            # One retry with a longer hold before calling it broken.
+            long_press(b, ms=1600)
+            time.sleep(0.8)
+            shot("ar-07-message-menu")
+            if not any("نسخ" in n["text"] or "Copy" in n["text"] for n in nodes()):
+                raise RuntimeError("the long press never opened the message menu")
         back()
     step(menu, "menu")
 
@@ -1125,7 +1153,8 @@ def main():
 
     def generating_block():
         to_chat()
-        wait_online()
+        if not wait_online():
+            raise RuntimeError("the app never said it was connected, so the send would be queued for the network")
         # The newest row has to be in view before the send. Otherwise the frame catches the list
         # animating down from an older long answer and his own message is still off screen.
         swipe_up(2)
@@ -1138,18 +1167,23 @@ def main():
         time.sleep(0.6)
         # A prompt that takes a while to produce its first token, so the block is still up when
         # the shutter fires.
-        sh("input", "text", "write%sa%slong%ssix%shundred%sword%ses say%sabout%sthe%shistory%sof%sAlexandria%swith%ssections")
+        want = "write a long six hundred word essay about the history of Alexandria with sections"
+        sh("input", "text", want.replace(" ", "%s"))
         time.sleep(0.8)
         # tap_text sleeps 1.4s after the tap, and that sleep is why the block was never caught:
         # the first token had already arrived. Find the button, tap it raw, shoot at once.
         # The text has to be in the field before the send is tapped, or the shot catches the
         # composer mid-typing (that is exactly what the vc93 run photographed).
-        for _ in range(10):
+        typed = ""
+        for _ in range(20):
             ns = nodes()
             f = edit_field(ns)
-            if f and (f["text"] or "").strip():
+            typed = (f["text"] or "") if f else ""
+            if len(typed) >= len(want) - 2:
                 break
             time.sleep(0.3)
+        if len(typed) < len(want) - 2:
+            raise RuntimeError("only %d of %d characters reached the composer, so the send would be short" % (len(typed), len(want)))
         send = find(nodes(), "↑", exact=True)
         if not send:
             raise RuntimeError("no send button")
