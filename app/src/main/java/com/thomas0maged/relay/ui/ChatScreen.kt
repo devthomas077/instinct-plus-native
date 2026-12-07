@@ -166,7 +166,7 @@ fun ChatScreen(
                         com.thomas0maged.relay.data.Vision.read(bytes, mime)
                     }
                     visionText = r.text
-                    if (lang == "ar") "خلص · " + r.model + " · " + r.ms + "ms" else "Done · " + r.model + " · " + r.ms + "ms"
+                    (if (lang == "ar") "خلص · " else "Done · ") + modelName(r.model) + " · " + r.ms + "ms"
                 } catch (e: Exception) {
                     (if (lang == "ar") "مقدرتش أقراها: " else "Could not read it: ") +
                         (e.message ?: e.javaClass.simpleName)
@@ -597,7 +597,12 @@ fun ChatScreen(
                             onPick = { vm.onDraft(it) }
                         )
                     }
-                    val rows = remember(messages, lang) { withDateSeparators(messages, lang) }
+                    // A change request is not a chat message: the worker mirrors it into the
+                    // list, and the internal id it carries is not something to show.
+                    val shown = remember(messages) {
+                        messages.filterNot { it.body.trimStart().startsWith("[طلب تغيير #") }
+                    }
+                    val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -633,7 +638,8 @@ fun ChatScreen(
                                         now = clock,
                                         onRetry = { if (m.pending) vm.retry(m.id) else vm.resend(m.body) },
                                         onLongPress = { vm.select(m) },
-                                        fileUrl = { id -> vm.fileUrl(id) }
+                                        fileUrl = { id -> vm.fileUrl(id) },
+                                        isLast = i == rows.lastIndex
                                     )
                                 }
                             }
@@ -1599,10 +1605,13 @@ private fun Message(
     now: Long,
     onRetry: () -> Unit,
     onLongPress: () -> Unit,
-    fileUrl: (String) -> String
+    fileUrl: (String) -> String,
+    isLast: Boolean = false
 ) {
     val out = m.isOut
-    val quiet = out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
+    // One line, under the newest message only: the same red note under every old row reads
+    // like the app is broken everywhere.
+    val quiet = isLast && out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
     // The bubble follows the language of its own words: Arabic starts on the right even when
     // the app around it is in English, and the other way round.
     val rtl = isArabicText(m.body)
@@ -1638,7 +1647,7 @@ private fun Message(
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
-                    Text(text = markdown(stripOptions(m.body)), style = textStyle)
+                    Text(text = markdown(stripOptions(shownBody(m.body, lang))), style = textStyle)
                 }
             }
             Row(
@@ -2647,6 +2656,16 @@ private fun timeLabel(iso: String?): String {
         if (d == null) "" else SimpleDateFormat("HH:mm", Locale.US).format(d)
     } catch (e: Exception) {
         ""
+    }
+}
+
+/** The worker answers an unreadable image with a canned English line; say it in our words. */
+private fun shownBody(body: String, lang: String): String {
+    val t = body.trim().trim('*', '(', ')').trim()
+    return if (t.equals("No text detected", true)) {
+        if (lang == "ar") "مقدرتش أقرا الصورة" else "I could not read the image"
+    } else {
+        body
     }
 }
 

@@ -158,8 +158,8 @@ fun SidebarScreen(
                             }
                         }
                         Text(
-                            if (lang == "ar") "فتح محادثة قديمة مش متاح من السيرفر (مفيش endpoint)، فالسطور دي للعرض بس."
-                            else "Opening an old conversation has no server endpoint, so these rows are read only.",
+                            if (lang == "ar") "محادثاتك القديمة — بتتقرا هنا."
+                            else "Your older conversations - read here.",
                             color = TextDim, fontSize = 11.sp
                         )
                     }

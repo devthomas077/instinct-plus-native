@@ -65,13 +65,16 @@ class UiConfigTest {
     }
 
     @Test
-    fun languageKeysPickTheRightSideThenTheOtherThenTheDefault() {
+    fun aLabelOnlyComesInTheLanguageTheScreenIsWearing() {
         val ui = UiConfig.parse(
             """{"version":3,"data":{"quota_title_ar":"فاضل النهاردة","quota_title_en":"Left today","empty_title_en":"Start here"}}"""
         )!!
         assertEquals("فاضل النهاردة", ui.text("ar", "quota_title", "d"))
         assertEquals("Left today", ui.text("en", "quota_title", "d"))
-        assertEquals("Start here", ui.text("ar", "empty_title", "d"))
+        // A server label that exists only in English must not land inside an Arabic screen:
+        // the app's own Arabic string is what shows instead.
+        assertEquals("d", ui.text("ar", "empty_title", "d"))
+        assertEquals("Start here", ui.text("en", "empty_title", "d"))
         assertEquals("d", ui.text("ar", "app_title", "d"))
     }
 
