@@ -18,8 +18,8 @@ object Notify {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CH_SERVICE, "Connection", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Keeps Instinct+ connected so replies arrive"
+            NotificationChannel(CH_SERVICE, "الاتصال", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "بيخلّي I+ متصل عشان الردود توصلك"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
@@ -27,8 +27,8 @@ object Notify {
             }
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_MESSAGES, "Replies", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "A reply from Instinct"
+            NotificationChannel(CH_MESSAGES, "الردود", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "رد من Instinct"
             }
         )
     }
