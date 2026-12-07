@@ -63,7 +63,17 @@ fun SidebarScreen(
     var projs by remember { mutableStateOf<List<Project>?>(null) }
     var note by remember { mutableStateOf("") }
 
-    val keys = (if (order.isEmpty()) listOf("chat", "task", "projects", "recent") else order)
+    // Four sections, in the order api/ui gives: chats, projects, code, outputs. Older
+    // documents may still name them chat / recent / task; those names are mapped, not dropped.
+    val keys = (if (order.isEmpty()) listOf("chats", "projects", "code", "outputs") else order)
+        .map {
+            when (it) {
+                "chat" -> "chats"
+                "recent" -> "outputs"
+                else -> it
+            }
+        }
+        .distinct()
         .filter { it !in hidden }
 
     LaunchedEffect(keys) {
@@ -80,10 +90,11 @@ fun SidebarScreen(
     }
 
     fun label(key: String): String = when (key) {
-        "chat" -> if (lang == "ar") "المحادثات" else "Chats"
-        "task" -> if (lang == "ar") "المهام" else "Tasks"
+        "chats" -> if (lang == "ar") "المحادثات" else "Chats"
         "projects" -> if (lang == "ar") "المشاريع" else "Projects"
-        "recent" -> if (lang == "ar") "الأحدث" else "Recent"
+        "code" -> if (lang == "ar") "الكود" else "Code"
+        "outputs" -> if (lang == "ar") "المخرجات" else "Outputs"
+        "task" -> if (lang == "ar") "المهام" else "Tasks"
         else -> key
     }
 
@@ -113,7 +124,7 @@ fun SidebarScreen(
                     modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
                 )
                 when (key) {
-                    "chat" -> {
+                    "chats" -> {
                         val list = convs
                         if (list == null) {
                             Text(if (lang == "ar") "بيجيب…" else "Loading…", color = TextDim, fontSize = 12.sp)
@@ -192,6 +203,61 @@ fun SidebarScreen(
                         }
                     }
 
+                    "code" -> {
+                        val snippets = messages.filter { looksLikeCode(it.body) }.takeLast(8).reversed()
+                        if (snippets.isEmpty()) {
+                            Text(
+                                if (lang == "ar") "مفيش كود في المحادثة دي لسه" else "No code in this chat yet",
+                                color = TextDim, fontSize = 12.sp
+                            )
+                        }
+                        for (m in snippets) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp)
+                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                    .clickable { onPickMessage(m) }
+                                    .padding(12.dp)
+                            ) {
+                                Text(
+                                    firstCodeLine(m.body),
+                                    color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    "outputs" -> {
+                        val made = messages
+                            .filter { !it.fileId.isNullOrBlank() || !it.fileName.isNullOrBlank() }
+                            .takeLast(8).reversed()
+                        if (made.isEmpty()) {
+                            Text(
+                                if (lang == "ar") "مفيش ملفات طلعت من المحادثة دي لسه" else "No files came out of this chat yet",
+                                color = TextDim, fontSize = 12.sp
+                            )
+                        }
+                        for (m in made) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp)
+                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                    .clickable { onPickMessage(m) }
+                                    .padding(12.dp)
+                            ) {
+                                Text(
+                                    m.fileName?.takeIf { it.isNotBlank() }
+                                        ?: (if (lang == "ar") "ملف" else "File"),
+                                    color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
+                            }
+                        }
+                    }
+
                     "recent" -> {
                         val tail = messages.takeLast(6).reversed()
                         if (tail.isEmpty()) {
@@ -227,4 +293,25 @@ fun SidebarScreen(
             Spacer(Modifier.height(20.dp))
         }
     }
+}
+
+/** A fenced block, or a line that starts the way code starts. */
+private fun looksLikeCode(body: String): Boolean {
+    if (body.contains("```")) return true
+    val codeStarts = listOf("fun ", "class ", "def ", "import ", "SELECT ", "curl ", "const ", "function ")
+    return body.lineSequence().any { line -> codeStarts.any { line.trimStart().startsWith(it) } }
+}
+
+/** The first line that reads like code, so the row says what the snippet is. */
+private fun firstCodeLine(body: String): String {
+    val codeStarts = listOf("fun ", "class ", "def ", "import ", "SELECT ", "curl ", "const ", "function ")
+    val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && it != "```" }
+    val hit = lines.firstOrNull { l -> codeStarts.any { l.startsWith(it) } } ?: lines.firstOrNull() ?: ""
+    return hit.take(80)
+}
+
+/** HH:mm from whatever the server sent, without failing on an odd string. */
+private fun timeOf(stamp: String?): String {
+    if (stamp.isNullOrBlank()) return ""
+    return if (stamp.length >= 16) stamp.substring(11, 16) else stamp
 }

@@ -347,6 +347,23 @@ class WalkTest {
     }
 
     @Test
+    fun messageMenuOffersTheActions() {
+        ensureChat()
+        val w = device.displayWidth
+        val h = device.displayHeight
+        // A long press on the conversation itself, the way a thumb does it.
+        pressHoldDrag(w / 2f, (h * 0.45f), w / 2f, (h * 0.45f))
+        Thread.sleep(1200)
+        if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
+            shot("15-message-menu")
+        } else {
+            shot("fail-message-menu")
+            throw AssertionError("the message menu did not open")
+        }
+        device.pressBack()
+    }
+
+    @Test
     fun widgetShowsTheLastAnswer() {
         ensureChat()
         val w = device.displayWidth

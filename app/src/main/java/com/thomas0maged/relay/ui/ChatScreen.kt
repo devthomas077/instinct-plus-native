@@ -1178,6 +1178,16 @@ fun ChatScreen(
                         }
                     }
                     SheetRow(if (lang == "ar") "شارك" else "Share", false) { shareText(ctx, target.body); vm.select(null) }
+                    // His own mail app and his own Drive: the text goes there as a draft, and
+                    // nothing is sent or uploaded until he says so inside that app.
+                    SheetRow(if (lang == "ar") "مسودة في Gmail" else "Draft in Gmail", false) {
+                        vm.select(null)
+                        mailDraft(ctx, target.body)
+                    }
+                    SheetRow(if (lang == "ar") "افتح في Docs" else "Open in Docs", false) {
+                        vm.select(null)
+                        docsDraft(ctx, target.body)
+                    }
                     SheetRow(if (lang == "ar") "فرع في محادثة جديدة" else "Branch in a new chat", false) {
                         vm.select(null)
                         cscope.launch {
@@ -1460,6 +1470,34 @@ private fun ArcRow(m: com.thomas0maged.relay.data.ArcMsg, lang: String, showTopi
         }
         Text(who + " · " + m.ts.take(16), color = TextDim, fontSize = 10.sp)
         Text(m.body, color = TextMain, fontSize = 14.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** Opens the phone's mail app with the text already in a new message; it is never sent here. */
+private fun mailDraft(ctx: android.content.Context, text: String) {
+    try {
+        val i = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+            data = android.net.Uri.parse("mailto:")
+            putExtra(android.content.Intent.EXTRA_SUBJECT, text.lineSequence().firstOrNull()?.take(70) ?: "")
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        ctx.startActivity(i)
+    } catch (e: Exception) {
+        shareText(ctx, text)
+    }
+}
+
+/** Hands the text to the Drive app so he can keep it as a doc; the chooser is the fallback. */
+private fun docsDraft(ctx: android.content.Context, text: String) {
+    try {
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+            setPackage("com.google.android.apps.docs")
+        }
+        ctx.startActivity(i)
+    } catch (e: Exception) {
+        shareText(ctx, text)
     }
 }
 
