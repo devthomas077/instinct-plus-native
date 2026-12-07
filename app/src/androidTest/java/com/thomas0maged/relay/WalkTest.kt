@@ -361,8 +361,23 @@ class WalkTest {
         shot("17-offline-open")
     }
 
+    /** The emulator in CI has a working network, so an offline test has to cut it itself;
+     * without this the "waiting for the network" row can never appear. */
+    private fun netOff() {
+        device.executeShellCommand("svc wifi disable")
+        device.executeShellCommand("svc data disable")
+        Thread.sleep(2000)
+    }
+
+    private fun netOn() {
+        device.executeShellCommand("svc wifi enable")
+        device.executeShellCommand("svc data enable")
+        Thread.sleep(2500)
+    }
+
     @Test
     fun offlineQueuesWhileTheNetworkIsOff() {
+        netOff()
         ensureChat()
         Thread.sleep(4000)
         typeAndSend("فحص أوفلاين ١")
@@ -374,6 +389,7 @@ class WalkTest {
         val waiting = device.findObjects(By.textContains("مستنية الشبكة"))
         assertTrue("expected two waiting rows, saw " + waiting.size, waiting.size >= 2)
         shot("18-offline-queued")
+        netOn()
     }
 
     @Test
