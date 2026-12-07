@@ -182,7 +182,9 @@ class WalkTest {
         shot("02-files")
         closeSheet("إضافة")
 
-        tap("🔍")
+        // The header carries the drawer, the title and ⋯ only; search is a row in that sheet.
+        openHeaderSheet()
+        tap("بحث")
         // The sheet's only ✕ is its close button; the title «بحث» also names the search chip.
         waitFor("search sheet", "✕")
         shot("03-search")
@@ -465,8 +467,9 @@ class WalkTest {
         box!!.click()
         Thread.sleep(500)
         assertTrue("the box did not take the slash", typeInto("/"))
-        val listed = device.wait(Until.hasObject(By.text("/image")), 8000) &&
-            device.hasObject(By.text("/voice"))
+        // The label carries an LTR isolate, so the node's text holds invisible marks around it.
+        val listed = device.wait(Until.hasObject(By.textContains("/image")), 8000) &&
+            device.hasObject(By.textContains("/voice"))
         shot(if (listed) "21-slash-list" else "fail-slash-list")
         // Leave the box empty so the next pass starts from the same place this one did.
         device.findObject(By.clazz("android.widget.EditText"))?.text = ""
