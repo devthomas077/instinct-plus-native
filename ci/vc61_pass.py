@@ -138,6 +138,16 @@ def swipe_up(times=1):
         time.sleep(1.0)
 
 
+def swipe_strip(forward=True):
+    """The mode strip scrolls sideways; a chip at the far end has to be dragged into reach."""
+    y = int(H * 0.235)
+    if forward:
+        sh("input", "swipe", str(int(W * 0.85)), str(y), str(int(W * 0.15)), str(y), "400")
+    else:
+        sh("input", "swipe", str(int(W * 0.15)), str(y), str(int(W * 0.85)), str(y), "400")
+    time.sleep(1.0)
+
+
 def back():
     """Leaves the current sheet/screen without ever backing out of the app itself."""
     ns = nodes()
@@ -354,6 +364,7 @@ def main():
 
         def en_assistant():
             ensure_app()
+            swipe_strip()
             if tap_text("Assistant"):
                 time.sleep(2.0)
                 shot("en-23-assistant")
@@ -476,6 +487,7 @@ def main():
 
     def agent_run():
         ensure_app()
+        swipe_strip(False)
         if not tap_text("وكيل", "Agent"):
             log("no agent chip")
             return

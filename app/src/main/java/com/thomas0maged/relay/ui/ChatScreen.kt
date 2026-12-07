@@ -2100,13 +2100,14 @@ private fun ModeRow(
 ) {
     val rtl = lang == "ar"
     Column(modifier = Modifier.fillMaxWidth().background(Bg)) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        // A fixed height: the fades below need a bounded box, or the strip swallows the chat.
+        Box(modifier = Modifier.fillMaxWidth().height(40.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 4.dp)
+                    .padding(start = 24.dp, end = 24.dp)
             ) {
                 for (isTask in listOf(false, true)) {
                     val on = taskMode == isTask
