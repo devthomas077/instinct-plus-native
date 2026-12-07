@@ -336,7 +336,7 @@ fun ChatScreen(
                 fetchConversations = { vm.conversations() },
                 fetchProjects = { vm.projects() },
                 fetchArchives = { vm.archives() },
-                onArchive = { key -> vm.archive(key) },
+                onArchive = { key -> vm.archive(key).also { branchNote = "" } },
                 onSend = { text -> vm.sendText(text) },
                 onProbeWeb = { vm.probeWeb() },
                 onWebSearch = { q -> vm.webSearch(q) },
@@ -390,7 +390,7 @@ fun ChatScreen(
                 loadConversations = { vm.conversations() },
                 loadProjects = { vm.projects() },
                 onPickTask = { id -> TaskStore.setCurrent(ctx, id); task = TaskStore.current(ctx); showSidebar = false },
-                onPickMessage = { m -> vm.select(m); showSidebar = false },
+                onPickMessage = { m -> vm.select(m); branchNote = ""; showSidebar = false },
                 onOpenMore = { showSidebar = false; showMore = true },
                 onOpenRequests = { showSidebar = false; showRequest = true },
                 onBack = { showSidebar = false }
@@ -414,6 +414,23 @@ fun ChatScreen(
                     onSettings = { showSettings = true },
                     onSearch = { if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.SEARCH)) showSearch = true }
                 )
+                if (branchNote.isNotBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .background(Surface2, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(branchNote, color = TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            if (lang == "ar") "شيل الشريط" else "Hide",
+                            color = Accent, fontSize = 11.sp,
+                            modifier = Modifier.clickable { branchNote = "" }
+                        )
+                    }
+                }
                 hit?.let { h ->
                     Column(
                         modifier = Modifier
@@ -769,6 +786,7 @@ fun ChatScreen(
                     },
                     onAttach = { if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.ATTACH)) showAttach = !showAttach },
                     onSend = {
+                        branchNote = ""
                         if (agentMode && draft.isNotBlank()) {
                             val q = draft
                             vm.onDraft("")
@@ -1237,8 +1255,12 @@ fun ChatScreen(
                         cscope.launch {
                             val r = vm.archive(null)
                             vm.onDraft(target.body)
-                            // The branch already put the text in the box; a note would only
-                            // sit on top of every screen afterwards.
+                            // The branch puts the text in the box, so the strip says where it came
+                            // from until the first message is sent or the strip is dismissed.
+                            branchNote = if (lang == "ar")
+                                "فرع من محادثة تانية — الكلام اللي في الخانة جاي من هناك"
+                            else
+                                "Branched from another chat — the text in the box came from there"
                             r
                         }
                     }

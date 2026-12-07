@@ -340,6 +340,7 @@ def main():
         if tap_text("فرع في محادثة جديدة", "Branch into a new chat", "فرع"):
             time.sleep(1.5)
             shot("ar-08-after-branch")
+            tap_text("شيل الشريط", "Hide")
             ns5 = nodes()
             for n in ns5:
                 if "Branched" in n["text"] or "تأرشفت" in n["text"]:
