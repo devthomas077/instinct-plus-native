@@ -1076,6 +1076,41 @@ def main():
         time.sleep(0.6)
     step(attach_sheet, "plus sheet and the six tools")
 
+    # --- vc96: one image from one prompt, drawn inside the app ---
+    def draw_image():
+        to_chat()
+        if not tap_text("+", exact=True):
+            raise RuntimeError("the plus button is not in the composer")
+        time.sleep(1.2)
+        if not tap_text("صورة من وصف", "Image from a prompt"):
+            raise RuntimeError("the image row is missing from the plus sheet")
+        time.sleep(1.0)
+        shot("ar-44b-draw-prompt")
+        field = edit_field(nodes())
+        if not field:
+            raise RuntimeError("no prompt field for the image")
+        tap(field)
+        time.sleep(0.6)
+        sh("input", "text", "a%ssmall%sblue%sboat%son%scalm%swater")
+        time.sleep(0.9)
+        shot("ar-44c-draw-typed")
+        if not tap_text("ارسم", "Draw", exact=True):
+            raise RuntimeError("the draw button is missing")
+        shot("ar-44d-drawing")
+        landed = False
+        for _ in range(25):
+            ns = nodes()
+            if any(("رسمة" in (n["text"] or "")) or ("Drawing:" in (n["text"] or "")) for n in ns):
+                landed = True
+                break
+            time.sleep(3)
+        time.sleep(2.0)
+        shot("ar-44e-drawn")
+        log("image message landed:", landed)
+        if not landed:
+            raise RuntimeError("no image message in the thread after the draw")
+    step(draw_image, "image from a prompt")
+
     def wait_online():
         """The offline step earlier in the walk cuts the network. A send fired before wifi is
         back fails once and the row is marked waiting for the network, which is not the state
