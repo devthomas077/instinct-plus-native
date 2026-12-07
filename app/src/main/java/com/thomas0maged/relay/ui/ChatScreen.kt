@@ -2766,6 +2766,7 @@ private fun Composer(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
+        VoiceStates(vs, lang)
         if (speaking) {
             Row(
                 modifier = Modifier
@@ -3768,4 +3769,70 @@ private fun checkFailedLabel(iso: String, lang: String): String {
     }
     val base = if (lang == "ar") "آخر فحص فشل" else "last check failed"
     return if (hhmm.isBlank()) base else base + " · " + hhmm
+}
+
+/**
+ * The two voice states the composer had no way to show: the turn where the phone has the words
+ * and is waiting for the answer, and a failure he can read instead of a mic that just stops.
+ * A voice error stays in the state until the next listen, so the bar hides itself after a few
+ * seconds; tapping it clears it right away.
+ */
+@Composable
+private fun VoiceStates(vs: com.thomas0maged.relay.voice.Voice.State, lang: String) {
+    var gone by remember { mutableStateOf("") }
+    val err = vs.error
+    LaunchedEffect(err) {
+        if (!err.isNullOrBlank()) {
+            kotlinx.coroutines.delay(6000)
+            gone = err
+        }
+    }
+    if (vs.mode == com.thomas0maged.relay.voice.Voice.Mode.THINKING) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Surface2)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (lang == "ar") "بيفكر…" else "thinking…",
+                color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+            )
+            val said = vs.heard.trim()
+            if (said.isNotBlank()) {
+                Text(
+                    text = said,
+                    color = TextDim, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
+            }
+        }
+    }
+    if (!err.isNullOrBlank() && err != gone) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Surface2)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = err,
+                color = Danger, fontSize = 12.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (lang == "ar") "تم" else "OK",
+                color = TextDim, fontSize = 12.sp,
+                modifier = Modifier.clickable { gone = err }.padding(6.dp)
+            )
+        }
+    }
 }
