@@ -396,11 +396,35 @@ def record(name, seconds, action):
     log("VIDEO", name, size, "bytes")
 
 
+FAILED_STEPS = []
+
+
+def tap_model_chip():
+    """The model chip is the first thing in the strip above the composer: the label and a
+    small triangle. Matching the triangle and the clickable flag keeps the header out."""
+    ns = nodes()
+    best = None
+    for n in ns:
+        txt = n["text"] or n["desc"]
+        if "\u25be" in txt and n["clickable"]:
+            if best is None or n["cy"] > best["cy"]:
+                best = n
+    if best is None:
+        log("MISS model chip")
+        show(ns, "seen")
+        return False
+    tap(best)
+    return True
+
+
 def step(fn, name):
+    # A step that could not find its screen used to be logged and forgotten, which is how a
+    # run of 17 pictures passed as a walk. It is remembered now and the run ends red.
     try:
         fn()
     except Exception as e:  # noqa: BLE001
         log("STEP FAILED", name, repr(e))
+        FAILED_STEPS.append(name)
 
 
 def main():
@@ -987,11 +1011,73 @@ def main():
         time.sleep(6)
     step(empty_state, "empty state")
 
+    # --- vc91: the four UI items, photographed on the real build ---
+    def model_sheet():
+        to_chat()
+        if not tap_model_chip():
+            raise RuntimeError("model chip not found")
+        time.sleep(1.4)
+        shot("ar-40-model-sheet")
+        if not tap_text("الجهد", "Effort"):
+            raise RuntimeError("the effort row is not in the sheet")
+        time.sleep(1.2)
+        shot("ar-41-effort-levels")
+        if not tap_text("عالي", "High", exact=True):
+            raise RuntimeError("the high level is not in the effort list")
+        time.sleep(1.0)
+        shot("ar-42-effort-high-picked")
+        if not tap_text("‹", "Back to the list"):
+            raise RuntimeError("no back arrow in the effort page")
+        time.sleep(1.0)
+        if not tap_text("موديلات أكتر", "More models"):
+            raise RuntimeError("the more-models row is missing")
+        time.sleep(1.6)
+        shot("ar-43-all-models")
+        tap_text("✕")
+        time.sleep(0.6)
+    step(model_sheet, "model sheet and effort levels")
+
+    def attach_sheet():
+        to_chat()
+        if not tap_text("+", exact=True):
+            raise RuntimeError("the plus button is not in the composer")
+        time.sleep(1.2)
+        shot("ar-44-attach-sheet")
+        if not tap_text("الأدوات", "Tools"):
+            raise RuntimeError("the tools row is missing")
+        time.sleep(1.2)
+        shot("ar-45-tools-six")
+        tap_text("‹")
+        time.sleep(0.8)
+        tap_text("✕")
+        time.sleep(0.6)
+    step(attach_sheet, "plus sheet and the six tools")
+
+    def generating_block():
+        to_chat()
+        ns = nodes()
+        field = edit_field(ns)
+        if not field:
+            raise RuntimeError("no composer to type into")
+        tap(field)
+        time.sleep(0.6)
+        sh("input", "text", "write%sa%sshort%ssentence")
+        time.sleep(0.8)
+        if not tap_text("↑", exact=True):
+            raise RuntimeError("no send button")
+        time.sleep(1.2)
+        shot("ar-46-generating-block")
+        time.sleep(2.0)
+        shot("ar-47-generating-block-later")
+    step(generating_block, "generating block with dots and the stop square")
+
     log("screenshots:", sorted(os.listdir(SHOTS)))
     # A folder with a handful of pictures in it is not a walk. If the steps did not get far
     # enough to take the screens they were written for, the run says so and goes red.
     made = len(set(SHOT_NAMES))
     log("distinct screens captured:", made)
+    if FAILED_STEPS:
+        raise SystemExit("walk failed steps: " + ", ".join(FAILED_STEPS))
     if made < 20:
         raise SystemExit("walk aborted: only " + str(made) + " distinct screens captured, expected 20 or more")
     log("videos:", [(v, os.path.getsize(os.path.join(VIDS, v))) for v in sorted(os.listdir(VIDS))])
