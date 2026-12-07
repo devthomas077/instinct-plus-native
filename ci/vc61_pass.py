@@ -1205,6 +1205,35 @@ def main():
         shot("ar-47-generating-block-later")
     step(generating_block, "generating block with dots and the stop square")
 
+    # --- vc100: code inside an Arabic reply must keep its order ---
+    def code_reply():
+        to_chat()
+        if not wait_online():
+            raise RuntimeError("offline, so the code reply cannot arrive")
+        field = edit_field(nodes())
+        if not field:
+            raise RuntimeError("no composer for the code question")
+        tap(field)
+        time.sleep(0.5)
+        sh("input", "text", "give%sme%sone%sshort%sexample:%sthe%sline%s1%s+%s2%sin%sJS%sand%sone%sSQL%sline%sselect%s1%s+%s2")
+        time.sleep(0.7)
+        send = find(nodes(), "↑", exact=True)
+        if not send:
+            raise RuntimeError("no send button for the code question")
+        sh("input", "tap", str(send["cx"]), str(send["cy"]))
+        landed = False
+        for _ in range(30):
+            time.sleep(3)
+            if any(("1 + 2" in (n["text"] or "")) or ("1+2" in (n["text"] or "")) for n in nodes()):
+                landed = True
+                break
+        time.sleep(1.0)
+        shot("ar-45b-code-reply")
+        log("code reply landed:", landed)
+        if not landed:
+            raise RuntimeError("the reply carried no code line to judge")
+    step(code_reply, "code inside an Arabic reply")
+
     # --- vc94: the states the screen doc asks for ---
     def skills_shot(name):
         """Scroll the More screen until the skills list is on it, then shoot."""
