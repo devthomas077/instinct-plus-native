@@ -579,7 +579,7 @@ fun ChatScreen(
                             onPick = { vm.onDraft(it) }
                         )
                     }
-                    val rows = remember(messages) { withDateSeparators(messages) }
+                    val rows = remember(messages, lang) { withDateSeparators(messages, lang) }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -2435,11 +2435,16 @@ else
     RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
 
 /** Groups the thread by calendar day so the list can show a date rule between days. */
-private fun withDateSeparators(messages: List<Msg>): List<Any> {
+private val AR_MONTHS = arrayOf(
+    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+)
+
+private fun withDateSeparators(messages: List<Msg>, lang: String): List<Any> {
     val out = ArrayList<Any>(messages.size + 4)
     var last = ""
     for (m in messages) {
-        val d = dayLabel(m.createdAt)
+        val d = dayLabel(m.createdAt, lang)
         if (d != last) {
             out.add(d)
             last = d
@@ -2449,13 +2454,36 @@ private fun withDateSeparators(messages: List<Msg>): List<Any> {
     return out
 }
 
-private fun dayLabel(iso: String?): String {
+/**
+ * "6 ديسمبر 2026", not "6 Dec 2026": a Latin month between two digits is read backwards in an
+ * Arabic line, and it came out as "Dec 2026 6" on the screen.
+ */
+private fun dayLabel(iso: String?, lang: String): String {
     if (iso == null || iso.length < 10) return ""
     return try {
         val inFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         inFmt.timeZone = TimeZone.getTimeZone("UTC")
         val d: Date? = inFmt.parse(iso.substring(0, 10))
-        if (d == null) "" else SimpleDateFormat("d MMM yyyy", Locale.US).format(d)
+        if (d == null) {
+            ""
+        } else if (lang != "ar") {
+            SimpleDateFormat("d MMM yyyy", Locale.US).format(d)
+        } else {
+            val c = java.util.Calendar.getInstance()
+            c.time = d
+            val today = java.util.Calendar.getInstance()
+            val sameDay = c.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) &&
+                c.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+            val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+            val wasYesterday = c.get(java.util.Calendar.YEAR) == yesterday.get(java.util.Calendar.YEAR) &&
+                c.get(java.util.Calendar.DAY_OF_YEAR) == yesterday.get(java.util.Calendar.DAY_OF_YEAR)
+            when {
+                sameDay -> "النهاردة"
+                wasYesterday -> "امبارح"
+                else -> "" + c.get(java.util.Calendar.DAY_OF_MONTH) + " " +
+                    AR_MONTHS[c.get(java.util.Calendar.MONTH)] + " " + c.get(java.util.Calendar.YEAR)
+            }
+        }
     } catch (e: Exception) {
         ""
     }

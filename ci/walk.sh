@@ -13,6 +13,11 @@ for i in $(seq 1 120); do
   sleep 2
 done
 adb shell input keyevent 82 || true
+# A loaded runner makes System UI and the launcher ANR, and their dialog covers the app.
+# The app is what is under test here, so the system's own error dialogs stay away.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+sleep 3
 
 echo "installing $APK"
 adb install -r -t "$APK"
