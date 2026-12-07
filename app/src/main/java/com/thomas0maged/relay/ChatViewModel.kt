@@ -22,6 +22,7 @@ import com.thomas0maged.relay.data.Prefs
 import com.thomas0maged.relay.data.Quota
 import com.thomas0maged.relay.data.Repo
 import com.thomas0maged.relay.data.TaskStore
+import com.thomas0maged.relay.voice.Recorder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -180,40 +181,18 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         }
     }
 
-    private var recorder: android.media.MediaRecorder? = null
-    private var recFile: java.io.File? = null
-
     /** First tap starts recording, second tap stops and uploads what was recorded. */
     fun recordVoice() {
-        val active = recorder
-        if (active == null) {
-            try {
-                val f = java.io.File(context.cacheDir, "voice-" + System.currentTimeMillis() + ".m4a")
-                val r = if (android.os.Build.VERSION.SDK_INT >= 31)
-                    android.media.MediaRecorder(context) else @Suppress("DEPRECATION") android.media.MediaRecorder()
-                r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
-                r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
-                r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
-                r.setOutputFile(f.absolutePath)
-                r.prepare()
-                r.start()
-                recorder = r
-                recFile = f
-                _uploadError.value = null
-            } catch (e: Exception) {
-                _uploadError.value = "record: " + (e.message ?: e.javaClass.simpleName)
-            }
+        if (!Recorder.state.value.active) {
+            if (Recorder.start(context)) _uploadError.value = null
+            else _uploadError.value = "record: " + (Recorder.state.value.error ?: "mic")
             return
         }
-        try {
-            active.stop()
-            active.release()
-        } catch (e: Exception) {
+        val f = Recorder.stopAndTake()
+        if (f == null) {
+            _uploadError.value = Recorder.state.value.error
+            return
         }
-        recorder = null
-        val f = recFile
-        recFile = null
-        if (f == null || !f.exists()) return
         viewModelScope.launch {
             val bytes = try { f.readBytes() } catch (e: Exception) { null }
             f.delete()

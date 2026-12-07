@@ -2762,6 +2762,7 @@ private fun Composer(
     val vs by com.thomas0maged.relay.voice.Voice.state.collectAsStateWithLifecycle()
     val listening = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.LISTENING
     val speaking = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.SPEAKING
+    val rec by com.thomas0maged.relay.voice.Recorder.state.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2787,6 +2788,55 @@ private fun Composer(
                     text = if (lang == "ar") "إيقاف الصوت" else "Stop the audio",
                     color = Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { com.thomas0maged.relay.voice.Voice.stopSpeaking() }.padding(6.dp)
+                )
+            }
+        }
+        if (rec.active) {
+            // The note as it is being recorded: the time that actually went in, the room as the
+            // microphone hears it, and the two things he can do to it before it is sent.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = rec.clock,
+                    color = if (rec.paused) TextDim else Danger,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rec.bars.forEach { v ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 0.5.dp)
+                                .height((22f * (0.12f + 0.88f * v)).dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (rec.paused) TextDim else Accent)
+                        )
+                    }
+                }
+                Text(
+                    text = if (rec.paused) (if (lang == "ar") "كمّل" else "Resume")
+                    else (if (lang == "ar") "وقفة" else "Pause"),
+                    color = TextDim, fontSize = 12.sp,
+                    modifier = Modifier.clickable {
+                        if (rec.paused) com.thomas0maged.relay.voice.Recorder.resume()
+                        else com.thomas0maged.relay.voice.Recorder.pause()
+                    }.padding(6.dp)
+                )
+                Text(
+                    text = if (lang == "ar") "إلغاء" else "Cancel",
+                    color = Danger, fontSize = 12.sp,
+                    modifier = Modifier.clickable { com.thomas0maged.relay.voice.Recorder.cancel() }.padding(6.dp)
                 )
             }
         }
