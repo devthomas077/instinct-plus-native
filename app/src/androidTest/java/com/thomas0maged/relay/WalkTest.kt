@@ -186,7 +186,7 @@ class WalkTest {
         shot("05-more")
 
         tap("المحكمة")
-        waitFor("court screen", "إبدأ المحاكمة")
+        waitFor("court screen", "آخر المحاكمات")
         shot("06-court")
         tap("رجوع")
 
@@ -278,10 +278,11 @@ class WalkTest {
     @Test
     fun themePickerShowsTheWorkersThemes() {
         openMore()
-        var tries = 0
-        while (tries < 10 && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
+        // The section only renders once the server's themes have arrived; give them time.
+        val deadline = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < deadline && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
             swipeUp()
-            tries++
+            Thread.sleep(400)
         }
         assertTrue("the theme section never came into view", device.hasObject(By.textStartsWith("ثيمات السيرفر")))
         swipeUp()
