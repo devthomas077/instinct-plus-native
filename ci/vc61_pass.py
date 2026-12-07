@@ -163,6 +163,8 @@ def ensure_arabic_ime():
         adb("shell", "settings", "put", "secure", "enabled_input_methods", (cur + ":" + want).lstrip(":"))
     sh("ime", "enable", "--user", "0", want)
     sh("ime", "set", "--user", "0", want)
+    adb("shell", "settings", "put", "secure", "default_input_method", want)
+    adb("shell", "settings", "put", "secure", "selected_input_method_subtype", "0")
     time.sleep(2.0)
     now = adb("shell", "ime", "list", "-s").stdout.split()
     log("imes now:", now)
@@ -478,9 +480,10 @@ def main():
         if not typed:
             sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
             time.sleep(0.8)
-        # Back closes the keyboard and is consumed by it; only a second one would leave.
-        sh("input", "keyevent", "4")
-        time.sleep(1.2)
+        # With ADBKeyBoard there is no keyboard on screen, so back would leave the screen.
+        if not AR_IME:
+            sh("input", "keyevent", "4")
+            time.sleep(1.2)
         if find(nodes(), "اكتب الموضوع الأول", "Write the topic first"):
             log("court refused: the topic did not land in the field")
         if not tap_text("ابدأ المحاكمة", "Start the session"):
@@ -493,9 +496,12 @@ def main():
             if tap_text("أعد الجلسة من الأول", "Start the session over"):
                 time.sleep(45)
         shot("ar-27-court-run")
-        sh("input", "keyevent", "4")  # a keyboard still up would hide the judge
+        if not AR_IME:
+            sh("input", "keyevent", "4")  # a keyboard still up would hide the judge
+            time.sleep(1.0)
+        ensure_app()
         time.sleep(1.0)
-        for _ in range(5):
+        for _ in range(6):
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28-court-judge")
