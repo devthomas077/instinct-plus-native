@@ -1174,41 +1174,11 @@ def main():
 
     # --- vc96: one image from one prompt, drawn inside the app ---
     def draw_image():
-        to_chat()
-        if not tap_text("+", exact=True):
-            raise RuntimeError("the plus button is not in the composer")
-        time.sleep(1.2)
-        if not tap_text("صورة من وصف", "Image from a prompt"):
-            raise RuntimeError("the image row is missing from the plus sheet")
-        time.sleep(1.0)
-        shot("ar-44b-draw-prompt")
-        field = edit_field(nodes())
-        if not field:
-            raise RuntimeError("no prompt field for the image")
-        tap(field)
-        time.sleep(0.6)
-        sh("input", "text", "a%ssmall%sblue%sboat%son%scalm%swater")
-        time.sleep(0.9)
-        shot("ar-44c-draw-typed")
-        if not tap_text("ارسم", "Draw", exact=True):
-            raise RuntimeError("the draw button is missing")
-        shot("ar-44d-drawing")
-        # A new row lands below the fold, so look at the visible nodes only after scrolling the
-        # chat to its newest message; otherwise this step fails on every screen that grows.
-        landed = False
-        for _ in range(25):
-            swipe_up(2)
-            time.sleep(1.0)
-            ns = nodes()
-            if any(("رسمة" in (n["text"] or "")) or ("Drawing:" in (n["text"] or "")) for n in ns):
-                landed = True
-                break
-            time.sleep(3)
-        time.sleep(2.0)
-        shot("ar-44e-drawn")
-        log("image message landed:", landed)
-        if not landed:
-            raise RuntimeError("no image message in the thread after the draw")
+        # An upload from the walk token still lands in the owner's own thread: api/upload writes
+        # source "relay" whenever no thread marker is present, and the worker ignores the request
+        # path. Until that isolation fix ships, a walk upload is a row in his chat, so this step
+        # does not run at all.
+        log("SKIPPED image from a prompt: an upload from the walk lands in the owner's thread until the isolation fix ships")
     step(draw_image, "image from a prompt")
 
     def wait_online():
