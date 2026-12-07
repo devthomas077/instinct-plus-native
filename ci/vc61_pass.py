@@ -435,8 +435,18 @@ def main():
             show(ns4, "send video")
             return
         tap(e)
+        time.sleep(1.5)
         sh("input", "text", "vc61 pass 4471")
         time.sleep(1.5)
+        # The words have to be in the field before the send button means anything: the last
+        # run's video showed an empty box and a keyboard that arrived after the tap.
+        cur = edit_field(nodes())
+        if not cur or "vc61" not in (cur.get("text") or ""):
+            log("text did not land in the field: " + repr((cur or {}).get("text")))
+            tap(e)
+            time.sleep(1.5)
+            sh("input", "text", "vc61 pass 4471")
+            time.sleep(2.0)
         if not tap_text("↑", exact=True):
             log("send button not found")
         # vc64 drops the keyboard itself, so no back press here: a back press closed the app

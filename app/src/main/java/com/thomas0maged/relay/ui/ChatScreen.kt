@@ -115,6 +115,13 @@ fun ChatScreen(
     onVoiceConsumed: () -> Unit = {}
 ) {
     val messages by vm.messages.collectAsStateWithLifecycle()
+    // The welcome card used to flash for a second on every cold start, before the first sync
+    // landed, so the app looked empty then filled itself. Nothing shows until it can be true.
+    var settle by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1500)
+        settle = true
+    }
     val net by vm.net.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val uploadPct by vm.uploadProgress.collectAsStateWithLifecycle()
@@ -589,7 +596,7 @@ fun ChatScreen(
                                 }
                             }
                         }
-                    } else if (messages.isEmpty()) {
+                    } else if (messages.isEmpty() && settle) {
                         EmptyState(
                             lang = lang,
                             title = ui.text(lang, "empty_title", Strings.t(lang, "empty")),
