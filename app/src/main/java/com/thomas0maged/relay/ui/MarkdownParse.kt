@@ -40,12 +40,28 @@ object Md {
     private val fence = Regex("^\\s*(`{3,}|~{3,})\\s*([A-Za-z0-9_+.#-]*)\\s*$")
     private val tableSep = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 
+    private const val LRI = '\u2066'
+    private const val PDI = '\u2069'
+
+    /**
+     * [isolateCode] wraps every line that carries no Arabic in LRI…PDI, so the bidi algorithm
+     * leaves it alone. The marks are invisible but they are characters, so "## Title" arrives as
+     * "\u2066## Title\u2069" and no pattern here matches. Match the line without them, and put
+     * them back on the text this block emits.
+     */
+    private fun unwrap(line: String): String =
+        if (line.length >= 2 && line.first() == LRI && line.last() == PDI) line.substring(1, line.length - 1) else line
+
+    private fun wrap(line: String, text: String): String =
+        if (line.length >= 2 && line.first() == LRI && line.last() == PDI) "" + LRI + text + PDI else text
+
     fun parse(src: String): List<MdBlock> {
         val lines = src.replace("\r\n", "\n").replace('\r', '\n').split("\n")
         val out = mutableListOf<MdBlock>()
         var i = 0
         while (i < lines.size) {
-            val line = lines[i]
+            val raw = lines[i]
+            val line = unwrap(raw)
             val trimmed = line.trim()
 
             if (trimmed.isEmpty()) { i++; continue }
@@ -58,7 +74,7 @@ object Md {
                 i++
                 var closed = false
                 while (i < lines.size) {
-                    val t = lines[i].trim()
+                    val t = unwrap(lines[i]).trim()
                     if (t.startsWith(marker.take(3)) && t.trimEnd().all { it == marker[0] || it == ' ' }) { closed = true; i++; break }
                     body.append(lines[i]); body.append('\n'); i++
                 }
@@ -70,14 +86,14 @@ object Md {
             if (rule.matches(line)) { out += MdBlock.Rule; i++; continue }
 
             val h = heading.find(line)
-            if (h != null) { out += MdBlock.Heading(h.groupValues[1].length, h.groupValues[2].trim()); i++; continue }
+            if (h != null) { out += MdBlock.Heading(h.groupValues[1].length, wrap(raw, h.groupValues[2].trim())); i++; continue }
 
-            if (trimmed.contains('|') && i + 1 < lines.size && tableSep.matches(lines[i + 1])) {
-                val header = cells(line)
+            if (trimmed.contains('|') && i + 1 < lines.size && tableSep.matches(unwrap(lines[i + 1]))) {
+                val header = cells(line).map { wrap(raw, it) }
                 val rows = mutableListOf<List<String>>()
                 i += 2
                 while (i < lines.size && lines[i].trim().isNotEmpty() && lines[i].contains('|')) {
-                    rows += cells(lines[i]); i++
+                    rows += cells(unwrap(lines[i])).map { wrap(lines[i], it) }; i++
                 }
                 out += MdBlock.Table(header, rows)
                 continue
@@ -88,19 +104,19 @@ object Md {
                 val body = StringBuilder(q.groupValues[1])
                 i++
                 while (i < lines.size) {
-                    val next = quote.find(lines[i]) ?: break
+                    val next = quote.find(unwrap(lines[i])) ?: break
                     body.append(' '); body.append(next.groupValues[1]); i++
                 }
-                out += MdBlock.Quote(body.toString().trim())
+                out += MdBlock.Quote(wrap(raw, body.toString().trim()))
                 continue
             }
 
             val b = bullet.find(line)
-            if (b != null) { out += MdBlock.Item("•", indentOf(b.groupValues[1]), b.groupValues[2].trim()); i++; continue }
+            if (b != null) { out += MdBlock.Item("•", indentOf(b.groupValues[1]), wrap(raw, b.groupValues[2].trim())); i++; continue }
 
             val o = ordered.find(line)
             if (o != null) {
-                out += MdBlock.Item(o.groupValues[2] + ".", indentOf(o.groupValues[1]), o.groupValues[3].trim())
+                out += MdBlock.Item(o.groupValues[2] + ".", indentOf(o.groupValues[1]), wrap(raw, o.groupValues[3].trim()))
                 i++
                 continue
             }
@@ -109,7 +125,7 @@ object Md {
             val body = StringBuilder(trimmed)
             i++
             while (i < lines.size) {
-                val next = lines[i]
+                val next = unwrap(lines[i])
                 val nt = next.trim()
                 if (nt.isEmpty()) break
                 if (fence.find(next) != null || heading.find(next) != null || bullet.find(next) != null ||
@@ -117,7 +133,7 @@ object Md {
                 ) break
                 body.append(' '); body.append(nt); i++
             }
-            out += MdBlock.Paragraph(body.toString())
+            out += MdBlock.Paragraph(wrap(raw, body.toString()))
         }
         return out
     }
