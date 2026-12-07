@@ -77,6 +77,20 @@ class WalkTest {
         fail("$what never appeared (looked for «$text»)")
     }
 
+    /**
+     * The chat is where every walk starts. If the app is not in front (a previous test left it
+     * elsewhere), bring it back rather than blaming a missing button.
+     */
+    private fun ensureChat() {
+        if (device.findObject(By.text("☰")) != null) return
+        try {
+            scenario?.close()
+        } catch (e: Exception) {
+        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("chat header", "☰", 60000)
+    }
+
     private fun tap(text: String) {
         val node = device.wait(Until.findObject(By.text(text)), 20000)
         assertTrue("nothing on screen to tap: «$text»", node != null)
@@ -143,6 +157,7 @@ class WalkTest {
 
     @Test
     fun everyScreenOpens() {
+        ensureChat()
         shot("01-chat")
 
         tap("📎")
@@ -214,6 +229,7 @@ class WalkTest {
 
     /** Sidebar, then More, then scroll down to the skills list. */
     private fun openSkills() {
+        ensureChat()
         tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
         tapContaining("More")
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
@@ -242,6 +258,7 @@ class WalkTest {
 
     @Test
     fun themePickerShowsTheWorkersThemes() {
+        ensureChat()
         tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
         tapContaining("More")
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
