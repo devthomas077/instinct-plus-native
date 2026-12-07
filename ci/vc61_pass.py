@@ -139,8 +139,14 @@ def swipe_up(times=1):
 
 
 def back():
-    sh("input", "keyevent", "4")
-    time.sleep(1.4)
+    """Leaves the current sheet/screen without ever backing out of the app itself."""
+    ns = nodes()
+    hit = find(ns, "رجوع", "Back", "إخفاء", "Dismiss")
+    if hit:
+        tap(hit)
+    else:
+        sh("input", "keyevent", "4")
+        time.sleep(1.4)
 
 
 def launch():
@@ -175,6 +181,19 @@ def ensure_app():
         launch()
         dismiss_dialogs()
     return
+
+
+def switch_lang():
+    ns = nodes()
+    hit = find(ns, "English") or find(ns, "العربية")
+    if not hit:
+        log("no language button on the header")
+        show(ns, "no language button")
+        return False
+    log("switching language with", hit["text"])
+    tap(hit)
+    time.sleep(2.0)
+    return True
 
 
 def edit_field(ns):
@@ -279,7 +298,13 @@ def main():
 
     def settings():
         ensure_app()
-        if tap_text("الإعدادات", "Settings"):
+        opened = tap_text("⚙", "الإعدادات", "Settings")
+        if not opened:
+            ensure_app()
+            opened = tap_text("☰")
+            if opened:
+                opened = tap_text("كل الأدوات في المزيد", "All tools in More", "الإعدادات", "Settings")
+        if opened:
             shot("ar-05-settings")
             swipe_up(2)
             shot("ar-06-settings-scrolled")
@@ -301,8 +326,25 @@ def main():
         back()
     step(menu, "menu")
 
+    def branch():
+        ensure_app()
+        b = bubble(nodes())
+        if not b:
+            log("no message to branch")
+            return
+        long_press(b)
+        if tap_text("فرع في محادثة جديدة", "Branch into a new chat", "فرع"):
+            time.sleep(1.5)
+            shot("ar-08-after-branch")
+            ns5 = nodes()
+            for n in ns5:
+                if "Branched" in n["text"] or "تأرشفت" in n["text"]:
+                    log("BANNER AFTER BRANCH:", n["text"][:160])
+            back()
+    step(branch, "branch")
+
     # The same screens in English.
-    if tap_text("English"):
+    if switch_lang():
         shot("en-01-chat")
 
         def en_sidebar():
@@ -314,7 +356,7 @@ def main():
 
         def en_settings():
             ensure_app()
-            if tap_text("Settings", "الإعدادات"):
+            if tap_text("⚙", "Settings", "الإعدادات"):
                 shot("en-03-settings")
                 swipe_up(2)
                 shot("en-04-settings-scrolled")
@@ -328,7 +370,7 @@ def main():
                 shot("en-05-message-menu")
                 back()
         step(en_menu, "en menu")
-        tap_text("العربية")
+        switch_lang()
 
     # Videos: short, one motion each, cut to stay under WhatsApp's 15 MB.
     def v_open():
@@ -358,15 +400,15 @@ def main():
 
     def v_lang():
         ensure_app()
-        tap_text("English")
+        switch_lang()
         time.sleep(5)
-        tap_text("العربية")
+        switch_lang()
         time.sleep(5)
     step(lambda: record("٣-قلب-اللغة", 14, v_lang), "video lang")
 
     def v_settings():
         ensure_app()
-        if tap_text("الإعدادات", "Settings"):
+        if tap_text("⚙", "الإعدادات", "Settings"):
             time.sleep(1.5)
             swipe_up(1)
             time.sleep(1.2)
@@ -392,7 +434,8 @@ def main():
         if b:
             long_press(b)
             time.sleep(5)
-            back()
+            if not tap_text("إخفاء", "Dismiss"):
+                back()
     step(lambda: record("٦-قائمة-الرسالة", 14, v_menu), "video menu")
 
     log("screenshots:", sorted(os.listdir(SHOTS)))
