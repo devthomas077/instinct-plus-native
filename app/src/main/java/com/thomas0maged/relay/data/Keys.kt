@@ -57,10 +57,19 @@ object Keys {
             val body = (if (code in 200..299) c.inputStream else c.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             c.disconnect()
-            if (code in 200..299) "متصل · HTTP " + code + " · " + body.length + " حرف"
-            else "مش متصل · HTTP " + code + " · " + body.take(120)
+            if (code in 200..299) {
+                "متصل · HTTP " + code
+            } else {
+                // What went wrong in words, not the provider's raw body on the screen.
+                when (code) {
+                    401, 403 -> "المفتاح مرفوض (كود " + code + ")"
+                    404 -> "مش لاقي الحساب — راجع الـAccount ID (كود 404)"
+                    429 -> "المزوّد بيقول استنى شوية (كود 429)"
+                    else -> "مش متصل (كود " + code + ")"
+                }
+            }
         } catch (e: Exception) {
-            "مش متصل · " + (e.message ?: e.javaClass.simpleName)
+            "مفيش اتصال بالنت"
         }
     }
 }

@@ -148,12 +148,27 @@ fun RequestScreen(
                 ) {
                     Text(r.body, color = TextMain, fontSize = 13.sp, maxLines = 4)
                     Text(
-                        text = statusLabel(r.status, ar) + (if (r.createdAt.isNotBlank()) " · " + r.createdAt.take(16).replace("T", " ") else ""),
+                        text = statusLabel(r.status, ar) + (if (whenLabel(r.createdAt).isNotBlank()) " · " + whenLabel(r.createdAt) else ""),
                         color = Accent, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
         }
+    }
+}
+
+/** "2026-12-07T06:24:14+00:00" -> "7 ديسمبر · 08:24" in his own clock, not a raw ISO slice. */
+private fun whenLabel(iso: String): String {
+    if (iso.length < 19) return ""
+    return try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+        f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val d = f.parse(iso.substring(0, 19)) ?: return ""
+        val out = java.text.SimpleDateFormat("d MMMM · HH:mm", java.util.Locale("ar", "EG"))
+        out.timeZone = java.util.TimeZone.getDefault()
+        out.format(d)
+    } catch (e: Exception) {
+        ""
     }
 }
 

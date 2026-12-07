@@ -2144,6 +2144,7 @@ private fun Composer(
     onVoice: () -> Unit = {}
 ) {
     val vctx = androidx.compose.ui.platform.LocalContext.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val vs by com.thomas0maged.relay.voice.Voice.state.collectAsStateWithLifecycle()
     val listening = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.LISTENING
     val speaking = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.SPEAKING
@@ -2242,7 +2243,11 @@ private fun Composer(
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(if (draft.isBlank()) Surface2 else Accent)
-                    .clickable(enabled = draft.isNotBlank()) { onSend() },
+                    .clickable(enabled = draft.isNotBlank()) {
+                        // The answer lands under the newest message; a raised keyboard hides it.
+                        kb?.hide()
+                        onSend()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -2355,12 +2360,15 @@ private fun ModelRow(m: Model, lang: String, selected: Boolean, onClick: () -> U
 /** Quota bars: what is left, the cap, and when it resets — amber from 60%, red from 90%. */
 @Composable
 private fun QuotaBox(q: Quota, ui: UiConfig, lang: String) {
+    // A provider with no cap has nothing to show but "فاضل 0 من 0", so it is left out.
+    val shown = q.providers.filter { it.cap > 0 }
+    if (shown.isEmpty()) return
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
         Text(
             ui.text(lang, "quota_title", "فاضل من الكوتة النهاردة"),
             color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
         )
-        for (p in q.providers) {
+        for (p in shown) {
             val pct = quotaPercent(p.used, p.cap)
             val mid = ui.num("quota_mid_pct", 60)
             val low = ui.num("quota_low_pct", 90)
@@ -2661,7 +2669,9 @@ private fun timeLabel(iso: String?): String {
 
 /** The worker answers an unreadable image with a canned English line; say it in our words. */
 private fun shownBody(body: String, lang: String): String {
-    val t = body.trim().trim('*', '(', ')').trim()
+    // The worker wraps its canned line in stars and brackets: "*[No text detected]*".
+    // Compare the letters only, so every wrapping still lands on the same words.
+    val t = body.filter { it.isLetter() || it == ' ' }.trim().replace(Regex("\\s+"), " ")
     return if (t.equals("No text detected", true)) {
         if (lang == "ar") "مقدرتش أقرا الصورة" else "I could not read the image"
     } else {

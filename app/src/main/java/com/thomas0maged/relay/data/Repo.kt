@@ -32,6 +32,8 @@ class Repo(context: Context) {
     private val api = RelayApi(BuildConfig.RELAY_BASE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val flushing = AtomicBoolean(false)
+    /** Rows being delivered right now, so a send and a queue flush can never post the same words. */
+    private val inFlight = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private val _messages = MutableStateFlow<List<Msg>>(emptyList())
     val messages: StateFlow<List<Msg>> = _messages
@@ -135,7 +137,10 @@ class Repo(context: Context) {
             direction = "out",
             body = body,
             createdAt = nowIso(),
-            state = "queued",
+            // "sending", not "queued": the network callback flushes every queued row, and a row
+            // that is on its way right now would go out a second time. A crash mid-send puts it
+            // back in the queue through requeueStuck().
+            state = "sending",
             pending = true,
             quoteId = quoteId
         )
@@ -169,6 +174,8 @@ class Repo(context: Context) {
     }
 
     private suspend fun deliver(m: Msg, onStage: ((String) -> Unit)? = null) {
+        if (!inFlight.add(m.id)) return
+        try {
         withContext(Dispatchers.IO) { store.claimed(m.id) }
         try {
             val r = api.send(m.body, null, m.quoteId)
@@ -184,6 +191,15 @@ class Repo(context: Context) {
             onStage?.invoke("اتسجل")
         } catch (e: Exception) {
             val offline = isNetworkError(e)
+            // A timeout can mean the server took the message and only the answer was lost.
+            // Sending the same words again would put two identical replies in the chat.
+            if (offline && alreadyOnServer(m.body)) {
+                withContext(Dispatchers.IO) {
+                    store.delete(m.id)
+                    publish()
+                }
+                return
+            }
             onStage?.invoke("وقف: " + describe(e).take(80))
             withContext(Dispatchers.IO) {
                 if (offline) store.markQueued(m.id, describe(e)) else store.markFailed(m.id, describe(e))
@@ -194,6 +210,9 @@ class Repo(context: Context) {
                     _net.value.copy(online = true, error = describe(e))
                 }
             }
+        }
+        } finally {
+            inFlight.remove(m.id)
         }
     }
 
@@ -212,6 +231,18 @@ class Repo(context: Context) {
                 else -> true
             }
         }
+
+    /** Did these exact words already land? Asked before a timed-out send is repeated. */
+    private suspend fun alreadyOnServer(body: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            api.messages().any {
+                it.isOut && it.body.trim() == body.trim() &&
+                    ageMs(it.createdAt, System.currentTimeMillis()) < 300_000L
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     private fun describe(e: Exception): String {
         val msg = e.message ?: ""

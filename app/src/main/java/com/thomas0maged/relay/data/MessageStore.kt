@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 3) {
+class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -26,7 +26,8 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                 "error TEXT," +
                 "file_kind TEXT," +
                 "file_name TEXT," +
-                "file_size INTEGER NOT NULL DEFAULT 0" +
+                "file_size INTEGER NOT NULL DEFAULT 0," +
+                "model TEXT" +
                 ")"
         )
     }
@@ -38,6 +39,8 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
             db.execSQL("ALTER TABLE messages ADD COLUMN file_name TEXT")
             db.execSQL("ALTER TABLE messages ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0")
         }
+        // meta.model from the worker: the reply keeps the name of the model that wrote it.
+        if (oldVersion < 4) db.execSQL("ALTER TABLE messages ADD COLUMN model TEXT")
     }
 
     fun all(): List<Msg> = read("SELECT * FROM messages ORDER BY created_at ASC, rowid ASC", null)
@@ -83,7 +86,8 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                         error = if (c.isNull(12)) null else c.getString(12),
                         fileKind = if (c.isNull(13)) null else c.getString(13),
                         fileName = if (c.isNull(14)) null else c.getString(14),
-                        fileSize = c.getLong(15)
+                        fileSize = c.getLong(15),
+                        model = if (c.isNull(16)) null else c.getString(16)
                     )
                 )
             }
@@ -144,5 +148,6 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         put("file_kind", m.fileKind)
         put("file_name", m.fileName)
         put("file_size", m.fileSize)
+        put("model", m.model)
     }
 }
