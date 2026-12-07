@@ -1,6 +1,7 @@
 package com.thomas0maged.relay.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,9 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             Text(Strings.t(lang, "settings"), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+
+        // ---- الحساب: the providers this phone talks to, and the keys it keeps for them ----
+        GroupTitle(if (lang == "ar") "الحساب" else "Account")
 
         for (id in order) {
             Column(
@@ -148,7 +153,135 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 }
             }
         }
+
+        var confirmErase by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { confirmErase = true }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (lang == "ar") "امسح المفاتيح من الجهاز" else "Erase the keys from this phone",
+                color = Color(0xFFE5484D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // ---- التطبيق: how it opens and what it is allowed to do ----
+        GroupTitle(if (lang == "ar") "التطبيق" else "App")
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (lang == "ar") "التاب الافتراضي" else "Default tab",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            for ((value, label) in listOf(
+                "chat" to (if (lang == "ar") "محادثة" else "Chat"),
+                "task" to (if (lang == "ar") "مهمة" else "Task")
+            )) {
+                val on = Prefs.get(ctx, "mode", "chat") == value
+                var tick by remember { mutableStateOf(0) }
+                Text(
+                    label,
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable {
+                            Prefs.put(ctx, "mode", value)
+                            tick++
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        Text(
+            if (lang == "ar") "التطبيق بيفتح على التاب ده في المرة الجاية."
+            else "The app opens on this tab next time.",
+            color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp)
+        )
+
+        // ---- المظهر: light, dark, or whatever the phone is doing ----
+        GroupTitle(if (lang == "ar") "المظهر" else "Appearance")
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((value, label) in listOf(
+                "light" to (if (lang == "ar") "فاتح" else "Light"),
+                "dark" to (if (lang == "ar") "داكن" else "Dark"),
+                "system" to (if (lang == "ar") "النظام" else "System")
+            )) {
+                val on = Prefs.get(ctx, "theme.mode", "dark") == value
+                var tick by remember { mutableStateOf(0) }
+                Text(
+                    label,
+                    color = if (on) Accent else TextDim,
+                    fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier
+                        .padding(end = 14.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            Prefs.put(ctx, "theme.mode", value)
+                            tick++
+                        }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                )
+            }
+        }
+        Text(
+            if (lang == "ar") "الثيم نفسه وثيمات السيرفر في «المزيد» ← المظهر."
+            else "The theme and the server themes are in More → Appearance.",
+            color = TextDim, fontSize = 11.sp
+        )
+
+        if (confirmErase) {
+            val names = order.joinToString("، ") { labels[it] ?: it }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmErase = false },
+                title = {
+                    Text(
+                        if (lang == "ar") "امسح المفاتيح من الجهاز" else "Erase the keys from this phone",
+                        color = Color(0xFFE5484D), fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Text(
+                        text = if (lang == "ar")
+                            "هيتمسح: مفاتيح المزوّدين المحفوظة على التليفون (" + names + ").\n\n" +
+                                "مش هيتمسح: المحادثة، المهام، الملفات، ولا أي حاجة على السيرفر. بعد المسح التطبيق مش هيقدر يبعت لمزوّد من دول لحد ما تحط المفتاح تاني."
+                        else
+                            "Deleted: the provider keys saved on this phone (" + names + ").\n\n" +
+                                "Not deleted: the conversation, tasks, files, or anything on the server. After this the app cannot reach those providers until you put the key back.",
+                        color = TextDim, fontSize = 13.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        for (id in order) Prefs.put(ctx, "key." + id, "")
+                        confirmErase = false
+                    }) { Text(if (lang == "ar") "امسح" else "Erase", color = Color(0xFFE5484D), fontSize = 13.sp) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmErase = false }) {
+                        Text(if (lang == "ar") "سيبها" else "Keep them", color = TextDim, fontSize = 13.sp)
+                    }
+                },
+                containerColor = SurfaceCol
+            )
+        }
     }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Text(
+        text,
+        color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 20.dp, bottom = 6.dp)
+    )
 }
 
 @Composable

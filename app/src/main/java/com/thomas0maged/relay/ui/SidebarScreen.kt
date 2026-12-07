@@ -291,7 +291,7 @@ fun SidebarScreen(
 
             Spacer(Modifier.height(20.dp))
             TextButton(onClick = onOpenMore) {
-                Text(if (lang == "ar") "كل الأدوات في More" else "All tools in More", color = Accent, fontSize = 13.sp)
+                Text(if (lang == "ar") "كل الأدوات في المزيد" else "All tools in More", color = Accent, fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
         }

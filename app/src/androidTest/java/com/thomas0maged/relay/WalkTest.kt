@@ -347,6 +347,26 @@ class WalkTest {
     }
 
     @Test
+    fun settingsHasTheThreeGroups() {
+        openMore()
+        val deadline = System.currentTimeMillis() + 60000
+        while (System.currentTimeMillis() < deadline &&
+            device.findObject(By.textContains("إعدادات التطبيق")) == null
+        ) {
+            smallSwipeUp()
+            Thread.sleep(300)
+        }
+        val card = device.findObject(By.textContains("إعدادات التطبيق"))
+        assertTrue("the settings card never came into view", card != null)
+        card!!.click()
+        Thread.sleep(1500)
+        for (group in listOf("الحساب", "التطبيق", "المظهر")) {
+            assertTrue("$group is missing from settings", device.wait(Until.hasObject(By.text(group)), 8000))
+        }
+        shot("16-settings")
+    }
+
+    @Test
     fun messageMenuOffersTheActions() {
         ensureChat()
         val w = device.displayWidth
