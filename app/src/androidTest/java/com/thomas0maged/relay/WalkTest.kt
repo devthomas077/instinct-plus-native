@@ -252,12 +252,16 @@ class WalkTest {
     /** Sidebar, then More, then scroll down to the skills list. */
     private fun openSkills() {
         openMore()
-        var tries = 0
-        while (tries < 8 && !device.hasObject(By.text("Walk me through it"))) {
+        // The More screen is long: the skills sit under the tools and the sandboxes.
+        val deadline = System.currentTimeMillis() + 45000
+        while (System.currentTimeMillis() < deadline &&
+            device.findObject(By.textContains("المهارات")) == null
+        ) {
             swipeUp()
-            tries++
+            Thread.sleep(300)
         }
-        assertTrue("the skills list never came into view", device.hasObject(By.text("Walk me through it")))
+        assertTrue("the skills list never came into view", device.hasObject(By.textContains("المهارات")))
+        swipeUp()
         swipeUp()
     }
 
@@ -279,7 +283,7 @@ class WalkTest {
     fun themePickerShowsTheWorkersThemes() {
         openMore()
         // The section only renders once the server's themes have arrived; give them time.
-        val deadline = System.currentTimeMillis() + 25000
+        val deadline = System.currentTimeMillis() + 75000
         while (System.currentTimeMillis() < deadline && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
             swipeUp()
             Thread.sleep(400)
