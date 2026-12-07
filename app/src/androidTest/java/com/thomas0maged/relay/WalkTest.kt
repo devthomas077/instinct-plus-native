@@ -105,6 +105,11 @@ class WalkTest {
         val bmp = instr.uiAutomation.takeScreenshot()
         val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        try {
+            FileOutputStream(File(dir, "tree-$name.xml")).use {
+                device.dumpWindowHierarchy(it)
+            }
+        } catch (e: Exception) { }
         assertTrue("$name came out blank", drawn(bmp))
     }
 

@@ -1,7 +1,10 @@
 package com.thomas0maged.relay.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import com.thomas0maged.relay.data.Palette
@@ -94,5 +97,11 @@ fun RelayTheme(content: @Composable () -> Unit) {
         onSurfaceVariant = TextDim,
         error = Danger
     )
-    MaterialTheme(colorScheme = colors, typography = Typography(), content = content)
+    // Text reads from the start of the line everywhere; a centred paragraph is not a screen.
+    MaterialTheme(colorScheme = colors, typography = Typography(), content = {
+        CompositionLocalProvider(
+            LocalTextStyle provides LocalTextStyle.current.copy(textAlign = TextAlign.Start),
+            content = content
+        )
+    })
 }

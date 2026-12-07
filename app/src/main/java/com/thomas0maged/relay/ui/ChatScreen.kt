@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -1509,9 +1510,9 @@ private fun Message(
     val out = m.isOut
     val quiet = out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
     val textStyle = if (out)
-        TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain)
+        TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain, textAlign = TextAlign.Start)
     else
-        TextStyle(fontSize = 17.5.sp, lineHeight = 33.sp, color = TextMain)
+        TextStyle(fontSize = 17.5.sp, lineHeight = 33.sp, color = TextMain, textAlign = TextAlign.Start)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1536,7 +1537,7 @@ private fun Message(
                 FilePart(m = m, lang = lang, fileUrl = fileUrl(m.fileId!!))
                 if (m.body.isNotBlank()) Spacer(Modifier.height(6.dp))
             }
-            if (m.body.isNotBlank()) Text(text = stripOptions(m.body), style = textStyle)
+            if (m.body.isNotBlank()) Text(text = markdown(stripOptions(m.body)), style = textStyle)
             Row(
                 modifier = Modifier.padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1575,7 +1576,7 @@ private fun Message(
                     modifier = Modifier.padding(top = 2.dp).clickable { onRetry() }
                 )
             }
-            if (!m.error.isNullOrBlank()) {
+            if (!m.error.isNullOrBlank() && m.error.any { it.isLetter() }) {
                 Text(
                     text = m.error,
                     color = if (m.failed) Danger else TextDim,
