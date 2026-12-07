@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -243,6 +245,24 @@ fun ChatScreen(
         while (true) {
             kotlinx.coroutines.delay(5000)
             clock = System.currentTimeMillis()
+        }
+    }
+
+    // Voice mode: what the phone hears is sent as a message, and the answer is read out.
+    var voiceTurn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        com.thomas0maged.relay.voice.Voice.bindAudio(ctx)
+        com.thomas0maged.relay.voice.Voice.onFinal = { t ->
+            voiceTurn = true
+            com.thomas0maged.relay.voice.Voice.thinking()
+            cscope.launch { vm.sendText(t) }
+        }
+    }
+    LaunchedEffect(messages.lastOrNull()?.id) {
+        val last = messages.lastOrNull() ?: return@LaunchedEffect
+        if (voiceTurn && !last.isOut && !last.pending) {
+            voiceTurn = false
+            com.thomas0maged.relay.voice.Voice.speak(ctx, last.body)
         }
     }
 
@@ -703,6 +723,9 @@ fun ChatScreen(
                     lang = lang,
                     placeholder = ui.text(lang, "input_placeholder", Strings.t(lang, "placeholder")),
                     onDraft = { vm.onDraft(it) },
+                    onVoice = {
+                        if (hasAudio(ctx)) com.thomas0maged.relay.voice.Voice.listen(ctx) else askMic = true
+                    },
                     onAttach = { if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.ATTACH)) showAttach = !showAttach },
                     onSend = {
                         if (agentMode && draft.isNotBlank()) {
@@ -2011,8 +2034,13 @@ private fun Composer(
     placeholder: String,
     onDraft: (String) -> Unit,
     onAttach: () -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onVoice: () -> Unit = {}
 ) {
+    val vctx = androidx.compose.ui.platform.LocalContext.current
+    val vs by com.thomas0maged.relay.voice.Voice.state.collectAsStateWithLifecycle()
+    val listening = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.LISTENING
+    val speaking = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.SPEAKING
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2020,6 +2048,27 @@ private fun Composer(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
+        if (speaking) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (lang == "ar") "بيقرا الرد…" else "reading the answer…",
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = if (lang == "ar") "إيقاف الصوت" else "Stop the audio",
+                    color = Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { com.thomas0maged.relay.voice.Voice.stopSpeaking() }.padding(6.dp)
+                )
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2029,8 +2078,10 @@ private fun Composer(
             verticalAlignment = Alignment.Bottom
         ) {
             Box(modifier = Modifier.weight(1f).padding(bottom = 6.dp)) {
-                if (draft.isEmpty()) {
-                    Text(placeholder, color = TextDim, fontSize = 16.sp)
+                if (draft.isEmpty() && vs.partial.isNotBlank()) {
+                    Text(vs.partial, color = TextMain, fontSize = 16.sp, lineHeight = 22.sp)
+                } else if (draft.isEmpty()) {
+                    Text(if (listening) (if (lang == "ar") "بتكلم…" else "listening…") else placeholder, color = TextDim, fontSize = 16.sp)
                 }
                 BasicTextField(
                     value = draft,
@@ -2041,6 +2092,37 @@ private fun Composer(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (listening) Danger else Color.Transparent)
+                    .pointerInput(listening) {
+                        detectTapGestures(
+                            onPress = {
+                                if (listening) {
+                                    com.thomas0maged.relay.voice.Voice.cancel()
+                                    com.thomas0maged.relay.voice.Voice.setHandsFree(false)
+                                    com.thomas0maged.relay.voice.VoiceService.stop(vctx)
+                                    return@detectTapGestures
+                                }
+                                val started = System.currentTimeMillis()
+                                onVoice()
+                                val held = tryAwaitRelease()
+                                val long = System.currentTimeMillis() - started > 700
+                                if (long) {
+                                    // pushed to talk: the sentence ends when the finger lifts
+                                    com.thomas0maged.relay.voice.Voice.stopListening()
+                                } else if (held) {
+                                    // a tap keeps the microphone open and the answer spoken back
+                                    com.thomas0maged.relay.voice.Voice.setHandsFree(true)
+                                    com.thomas0maged.relay.voice.VoiceService.start(vctx)
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) { Text(if (listening) "■" else "🎙", color = if (listening) OnAccent else TextDim, fontSize = 16.sp) }
             Box(
                 modifier = Modifier
                     .size(40.dp)
