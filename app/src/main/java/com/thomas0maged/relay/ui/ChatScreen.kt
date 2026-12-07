@@ -2797,7 +2797,8 @@ private fun Composer(
                 listOf("/image" to { onAttach() }, "/voice" to { onVoice() })
                     .filter { (cmd, _) -> cmd.startsWith(draft.lowercase()) }
                     .forEach { (cmd, act) ->
-                        Text(cmd, Modifier.fillMaxWidth().clickable { onDraft(""); act() }
+                        // An LTR isolate keeps the leading slash on the left in an Arabic layout.
+                        Text("\u2066" + cmd + "\u2069", Modifier.fillMaxWidth().clickable { onDraft(""); act() }
                             .padding(vertical = 8.dp, horizontal = 4.dp), color = TextDim, fontSize = 14.sp)
                     }
             }
