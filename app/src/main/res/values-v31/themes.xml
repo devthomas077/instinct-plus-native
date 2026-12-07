@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The phone paints a splash before the app draws. Left to itself it is white, and the
+         app is dark, so every open began with a bright flash. -->
+    <style name="Theme.Relay" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#141518</item>
+        <item name="android:windowSplashScreenBackground">#141518</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>
