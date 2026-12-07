@@ -1105,6 +1105,10 @@ def main():
         # Instinct answers in about eight seconds, so most of a second still catches the wait.
         time.sleep(0.8)
         shot("ar-46-generating-block")
+        # Two and a half seconds later the reply still has not landed: his own bubble must still
+        # be on screen with the waiting line, not an empty thread.
+        time.sleep(2.5)
+        shot("ar-47-generating-block-later")
         time.sleep(2.0)
         shot("ar-47-generating-block-later")
     step(generating_block, "generating block with dots and the stop square")
