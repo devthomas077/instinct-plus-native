@@ -2087,26 +2087,31 @@ private fun shareText(ctx: android.content.Context, text: String) {
 
 /** The query kept visible inside a hit, so the match is where the eye lands. */
 private fun highlightQuery(text: String, q: String): androidx.compose.ui.text.AnnotatedString {
-    val needle = q.trim()
+    // Read both sides through the fold: the question is written without tashkeel and the answer
+    // often carries it, so a literal indexOf lights up nothing at all on an Arabic search.
+    val needle = foldArabicQuery(q).trim()
     if (needle.isEmpty()) return androidx.compose.ui.text.AnnotatedString(text)
+    val hay = foldArabic(text)
     return androidx.compose.ui.text.buildAnnotatedString {
-        val lower = text.lowercase()
-        val nl = needle.lowercase()
         var i = 0
+        var from = 0
         while (true) {
-            val at = lower.indexOf(nl, i)
-            if (at < 0) {
+            val hit = hay.text.indexOf(needle, from)
+            if (hit < 0) {
                 append(text.substring(i))
                 break
             }
-            append(text.substring(i, at))
+            val start = hay.at[hit]
+            val end = hay.at[hit + needle.length - 1] + 1
+            append(text.substring(i, start))
             withStyle(
                 androidx.compose.ui.text.SpanStyle(
                     background = Accent,
                     color = androidx.compose.ui.graphics.Color(0xFF0A0A0A)
                 )
-            ) { append(text.substring(at, at + nl.length)) }
-            i = at + nl.length
+            ) { append(text.substring(start, end)) }
+            i = end
+            from = hit + needle.length
         }
     }
 }
