@@ -409,6 +409,32 @@ def main():
     log("screen", W, H)
     log("installing", apk)
     log(adb("install", "-r", "-t", apk).stdout)
+    # A walk that installs one APK and photographs another is worse than no walk. The APK's
+    # own name says which build it is, so the installed versionCode has to match it or the run
+    # stops here with a red failure instead of a folder of pictures of the wrong app.
+    name = apk.replace("\\", "/").split("/")[-1]
+    digits = ""
+    for i in range(len(name) - 2):
+        if name[i] == "v" and name[i + 1] == "c" and name[i + 2].isdigit():
+            j = i + 2
+            while j < len(name) and name[j].isdigit():
+                j += 1
+            digits = name[i + 2:j]
+            break
+    if digits:
+        dump = adb("shell", "dumpsys", "package", "com.thomas0maged.relay")
+        got = ""
+        for line in (dump.stdout or "").splitlines():
+            if "versionCode=" in line:
+                got = line.split("versionCode=")[1].strip().split(" ")[0]
+                break
+        log("installed versionCode", got, "expected", digits, "from", name)
+        if got != digits:
+            raise SystemExit(
+                "walk aborted: installed versionCode " + got + " but the APK handed in was vc" + digits
+            )
+    else:
+        log("WARNING: no vcNN in the APK name, cannot assert the installed build:", name)
 
     launch()
     dismiss_dialogs()
