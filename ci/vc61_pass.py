@@ -1086,10 +1086,12 @@ def main():
         time.sleep(0.6)
         sh("input", "text", "write%sa%sshort%ssentence")
         time.sleep(0.8)
-        if not tap_text("↑", exact=True):
+        # tap_text sleeps 1.4s after the tap, and that sleep is why the block was never caught:
+        # the first token had already arrived. Find the button, tap it raw, shoot at once.
+        send = find(nodes(), "↑", exact=True)
+        if not send:
             raise RuntimeError("no send button")
-        # The first vc91 walk slept 1.2s and photographed a finished reply. The block has to be
-        # caught while it is up, so the first shot comes before any wait.
+        sh("input", "tap", str(send["cx"]), str(send["cy"]))
         shot("ar-46-generating-block")
         time.sleep(2.0)
         shot("ar-47-generating-block-later")
