@@ -826,6 +826,48 @@ fun ChatScreen(
                     ended = agentEnd,
                     onStop = { vm.stopAgent() }
                 )
+                // Typing "/" opens the same actions the + sheet has, filtered as you type. It never
+                // sends: the picker takes over and the command word leaves the box.
+                run {
+                    val slash = ComposerCommands.matches(draft, includeSkills = false)
+                    if (slash.isNotEmpty() && streaming == null && !agentRunning) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Surface2)
+                        ) {
+                            for (c in slash) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            vm.onDraft("")
+                                            when (c.action) {
+                                                ComposerAction.IMAGE -> imagePicker.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                )
+                                                ComposerAction.FILE -> filePicker.launch(arrayOf("*/*"))
+                                                ComposerAction.VISION -> visionPicker.launch(arrayOf("image/*"))
+                                                ComposerAction.VOICE -> if (hasAudio(ctx)) com.thomas0maged.relay.voice.Voice.listen(ctx) else askMic = true
+                                                ComposerAction.SKILLS -> showAttach = true
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (lang == "ar") c.labelAr else c.labelEn,
+                                        color = TextMain, fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text("/" + c.name, color = TextDim, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
                 Composer(
                     draft = draft,
                     lang = lang,
