@@ -313,7 +313,7 @@ fun MoreScreen(
         Card(clickable = true, onClick = { showTeam = true }) {
             Text("فريق · كاتب ومراجع وحاكم", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
-                "تلات أدوار في محادثة واحدة، كل دور بموديله، وكل خطوة ظاهرة. اللي كوتته خلصت بيتبلّغ مش بيتبدل.",
+                "تلات أدوار في محادثة واحدة، كل دور بموديله، وكل خطوة ظاهرة. اللي كوته خلص بيتبلّغ، مش بيتبدّل.",
                 color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
             )
         }
