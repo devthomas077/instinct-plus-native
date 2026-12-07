@@ -1195,6 +1195,13 @@ fun ChatScreen(
             selected?.let { m ->
                 val target = m
                 Sheet(onDismiss = { vm.select(null) }) {
+                    // Without a line at the top the sheet opens with a row floating under a gap
+                    // and reads as if part of it failed to draw.
+                    Text(
+                        text = if (lang == "ar") "الرسالة" else "Message",
+                        color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 2.dp)
+                    )
                     SheetRow(Strings.t(lang, "act.reply"), false) { vm.reply(target); vm.select(null) }
                     SheetRow(if (lang == "ar") "انسخ" else "Copy", false) { copyText(ctx, target.body); vm.select(null) }
                     if (arcTopic.isNotBlank()) {
@@ -2337,7 +2344,9 @@ private fun ModelRow(m: Model, lang: String, selected: Boolean, onClick: () -> U
             .clickable(enabled = usable) { onClick() }
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+            // weight(fill = false) keeps the name its own width, so the tick sits right beside
+            // it. With a filling weight the tick was thrown to the far edge and read as stray.
             Text(
                 m.label,
                 color = when {
@@ -2346,9 +2355,10 @@ private fun ModelRow(m: Model, lang: String, selected: Boolean, onClick: () -> U
                     else -> TextDim
                 },
                 fontSize = 15.sp,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (selected) {
+                Spacer(Modifier.width(6.dp))
                 Text("✓", color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }

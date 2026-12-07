@@ -304,7 +304,7 @@ fun MoreScreen(
         Card(clickable = true, onClick = { showRoom = true }) {
             Text(if (lang == "ar") "الغرفة · Hyv" else "The room · Hyv", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
-                if (lang == "ar") "الغرفة المشتركة: بتقرا كل ٥ ثواني، وتلزق رد Hyv هنا فيتسجل باسمه."
+                if (lang == "ar") "الغرفة المشتركة: بتراقب المحادثة كل ٥ ثواني، ولما Hyv يرد بيتسجّل هنا باسمه."
                 else "The shared room: reads every 5 seconds, and you paste Hyv's reply here so it is filed under its name.",
                 color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
             )
@@ -574,7 +574,7 @@ fun MoreScreen(
         Card {
             Text("التنبيهات المعلّقة", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
-                "من السيرفر (api/scheduled). دي اللي بتوصل حتى لو التليفون مقفول.",
+                "بتوصل حتى لو التليفون مقفول.",
                 color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
             )
             TextButton(onClick = {
@@ -1442,7 +1442,7 @@ private fun SiteCard(site: Site) {
             Text(site.desc, color = TextDim, fontSize = 11.sp)
         }
         Text(
-            if (state == "متصل") "متصل · " + ms + "ms" else state,
+            state,
             color = if (state == "متصل") Accent else Danger,
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 3.dp)

@@ -506,7 +506,7 @@ def main():
             return
         tap(e)
         time.sleep(1.5)
-        sh("input", "text", "فحص الكتابة")
+        sh("input", "text", "typing check 123")
         time.sleep(1.5)
         shot("ar-15-typing")
         for _ in range(16):
@@ -523,7 +523,7 @@ def main():
         if e:
             tap(e)
             time.sleep(1.2)
-            sh("input", "text", "فحص من غير نت")
+            sh("input", "text", "offline check 123")
             time.sleep(1.5)
             tap_text("↑", exact=True)
             time.sleep(9)

@@ -115,21 +115,35 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 }
 
                 var model by remember { mutableStateOf(BrainFactory.model(ctx, id)) }
+                // The name a person reads comes first; the exact id the provider needs is a
+                // small field under it, for the rare case he wants to change it.
+                val pretty = prettyModel(model)
+                if (pretty.isNotEmpty()) {
+                    Text(
+                        pretty,
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = model,
                     onValueChange = { model = it; Prefs.put(ctx, "model." + id, it) },
-                    label = { Text(Strings.t(lang, "settings.model"), color = TextDim, fontSize = 12.sp) },
+                    label = {
+                        Text(
+                            if (lang == "ar") "المعرّف التقني" else "Technical id",
+                            color = TextDim, fontSize = 11.sp
+                        )
+                    },
+                    // A model id is Latin; in an Arabic field the leading "@" jumps to the end.
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                        fontSize = 12.sp
+                    ),
                     singleLine = false,
                     maxLines = 2,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     colors = fieldColors()
                 )
-                // The field keeps the exact id the provider needs; this line says it in words,
-                // so a raw "@cf/meta/..." never has to be read on its own.
-                val pretty = prettyModel(model)
-                if (pretty.isNotEmpty()) {
-                    Text(pretty, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
-                }
 
                 var key by remember { mutableStateOf("") }
                 val hasKey = BrainFactory.hasKey(ctx, id)
