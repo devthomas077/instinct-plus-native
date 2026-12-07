@@ -599,14 +599,28 @@ def main():
             time.sleep(1.0)
         # No ensure_app() here: restarting the app wiped the court and the "judge" picture
         # came out as the empty chat screen. Scroll the court itself instead.
-        for _ in range(6):
+        #
+        # In the vc90 walk both judge pictures came out as the message list: the court screen
+        # had closed itself by the time the swipes ran, so the swipes scrolled the chat and the
+        # shot proved nothing. Look for the role before believing the picture, and say so loudly
+        # when it is not there.
+        judge_seen = False
+        for _ in range(8):
+            ns = nodes()
+            if find(ns, "القاضي", "Judge"):
+                judge_seen = True
+                break
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28-court-judge")
+        if not judge_seen:
+            log("the judge role was never on screen; the court had closed")
         for _ in range(4):
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28b-court-judge")
+        if not judge_seen:
+            raise RuntimeError("no judge role on screen after the court run")
         # The model chip under a role: open the list the server sent, pick one.
         chip = False
         for _ in range(6):
