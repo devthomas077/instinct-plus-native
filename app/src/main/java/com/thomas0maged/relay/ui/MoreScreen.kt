@@ -190,6 +190,7 @@ fun MoreScreen(
     onOpenModels: () -> Unit = {},
     onNotif: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenRequests: () -> Unit = {},
     models: List<com.thomas0maged.relay.data.Model> = emptyList(),
     quota: com.thomas0maged.relay.data.Quota? = null,
     onAskModel: suspend (String, String) -> String = { _, _ -> "" },
@@ -943,6 +944,14 @@ fun MoreScreen(
                 "models" -> Card(clickable = true, onClick = onOpenModels) {
                     Text(label, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(if (lang == "ar") "اختار الموديل" else "Pick the model", color = TextDim, fontSize = 12.sp)
+                }
+                "requests" -> Card(clickable = true, onClick = onOpenRequests) {
+                    Text(label, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (lang == "ar") "بيروح للمساعد اللي بيطوّر التطبيق، مش للموديل."
+                        else "Goes to the assistant that builds the app, not to the model.",
+                        color = TextDim, fontSize = 12.sp
+                    )
                 }
                 "settings" -> Card(clickable = true, onClick = onOpenSettings) {
                     Text(label, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)

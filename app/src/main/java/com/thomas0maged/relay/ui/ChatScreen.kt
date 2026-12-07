@@ -137,6 +137,7 @@ fun ChatScreen(
     var showAttach by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
+    var showRequest by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val results by vm.results.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -287,6 +288,7 @@ fun ChatScreen(
         }
     }
     LaunchedEffect(Unit) { vm.loadModels() }
+    LaunchedEffect(models) { ModelNames.remember(models) }
     LaunchedEffect(Unit) {
         val fresh = vm.archiveTopics()
         if (fresh.isNotEmpty()) {
@@ -343,6 +345,7 @@ fun ChatScreen(
                 onOpenModels = { showMore = false; showModels = true },
                 onNotif = { showMore = false; askNotif = true },
                 onOpenSettings = { showMore = false; showSettings = true },
+                onOpenRequests = { showMore = false; showRequest = true },
                 models = models,
                 quota = quota,
                 onAskModel = { id, p -> vm.askModel(id, p) },
@@ -360,6 +363,15 @@ fun ChatScreen(
             SettingsScreen(lang = lang, onBack = { showSettings = false })
             return@CompositionLocalProvider
         }
+        if (showRequest) {
+            RequestScreen(
+                lang = lang,
+                onBack = { showRequest = false },
+                loadRequests = { vm.changeRequests() },
+                sendRequest = { body -> vm.requestChange(body) }
+            )
+            return@CompositionLocalProvider
+        }
         if (showSidebar) {
             SidebarScreen(
                 lang = lang,
@@ -373,6 +385,7 @@ fun ChatScreen(
                 onPickTask = { id -> TaskStore.setCurrent(ctx, id); task = TaskStore.current(ctx); showSidebar = false },
                 onPickMessage = { m -> vm.select(m); showSidebar = false },
                 onOpenMore = { showSidebar = false; showMore = true },
+                onOpenRequests = { showSidebar = false; showRequest = true },
                 onBack = { showSidebar = false }
             )
             return@CompositionLocalProvider
@@ -384,13 +397,6 @@ fun ChatScreen(
                     .statusBarsPadding()
                     .imePadding()
             ) {
-                if (branchNote.isNotBlank()) {
-                    Text(
-                        branchNote,
-                        color = TextDim, fontSize = 11.sp,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
-                    )
-                }
                 Header(
                     online = net.online,
                     lang = lang,
@@ -468,6 +474,8 @@ fun ChatScreen(
                             if (lang == "ar") "الكل" else "All",
                             color = if (arcTopic.isBlank()) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
                             fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier
                                 .padding(end = 6.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -481,6 +489,8 @@ fun ChatScreen(
                                 t.name + " " + t.count,
                                 color = if (on) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
                                 fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .clip(RoundedCornerShape(12.dp))
@@ -636,7 +646,14 @@ fun ChatScreen(
                         }
                     }
                 }
-                ModelChip(lang = lang, label = labelOf(models, model), onClick = { showModels = true })
+                // The chip names the model that answers. While the pick is "Instinct" the
+                // worker decides, so the name of the one that actually replied goes beside it.
+                val workingModel = messages.lastOrNull { !it.model.isNullOrBlank() }?.model
+                var chip = (if (lang == "ar") "الموديل: " else "Model: ") + labelOf(models, model)
+                if (model == "instinct" && !workingModel.isNullOrBlank() && workingModel != "instinct") {
+                    chip += (if (lang == "ar") " · بيرد بـ " else " · replying with ") + modelName(workingModel)
+                }
+                ModelChip(lang = lang, label = chip, onClick = { showModels = true })
                 if (showAttach) {
                     AttachRow(
                         ctx = ctx,
@@ -707,8 +724,11 @@ fun ChatScreen(
                     lang = lang,
                     effort = effort,
                     model = model,
-                    labels = ui.textList(lang, "effort_labels", emptyList()),
-                    searchLabel = ui.text(lang, "search_chip", if (lang == "ar") "بحث" else "Search"),
+                    labels = ui.textList(
+                        lang, "effort_labels",
+                        if (lang == "ar") listOf("عادي", "متوازن", "عميق") else listOf("Normal", "Balanced", "Deep")
+                    ),
+                    searchLabel = ui.text(lang, "search_chip", if (lang == "ar") "بحث في الويب" else "Web search"),
                     agentOn = agentMode,
                     onAgent = {
                         agentMode = !agentMode
@@ -1195,7 +1215,9 @@ fun ChatScreen(
                         cscope.launch {
                             val r = vm.archive(null)
                             vm.onDraft(target.body)
-                            branchNote = if (lang == "ar") "فرع: " + r + " · الرسالة في الخانة" else "Branched: " + r + " · the message is in the box"
+                            // The branch already put the text in the box; a note would only
+                            // sit on top of every screen afterwards.
+                            r
                         }
                     }
                     SheetRow(Strings.t(lang, "act.pin"), target.pinned) { vm.pin(target) }
@@ -1424,8 +1446,8 @@ private fun ModelChip(lang: String, label: String, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
-                text = label,
-                color = TextMain,
+                text = label + "  ▾",
+                color = Accent,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1581,6 +1603,9 @@ private fun Message(
 ) {
     val out = m.isOut
     val quiet = out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
+    // The bubble follows the language of its own words: Arabic starts on the right even when
+    // the app around it is in English, and the other way round.
+    val rtl = isArabicText(m.body)
     val textStyle = if (out)
         TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain, textAlign = TextAlign.Start)
     else
@@ -1609,7 +1634,13 @@ private fun Message(
                 FilePart(m = m, lang = lang, fileUrl = fileUrl(m.fileId!!))
                 if (m.body.isNotBlank()) Spacer(Modifier.height(6.dp))
             }
-            if (m.body.isNotBlank()) Text(text = markdown(stripOptions(m.body)), style = textStyle)
+            if (m.body.isNotBlank()) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                ) {
+                    Text(text = markdown(stripOptions(m.body)), style = textStyle)
+                }
+            }
             Row(
                 modifier = Modifier.padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1646,6 +1677,14 @@ private fun Message(
                     text = if (lang == "ar") "الرد فشل — دوس تعيد" else "the reply failed - tap to retry",
                     color = Danger, fontSize = 11.sp,
                     modifier = Modifier.padding(top = 2.dp).clickable { onRetry() }
+                )
+            }
+            if (!out && !m.model.isNullOrBlank()) {
+                Text(
+                    text = (if (lang == "ar") "نموذج ذكاء، مش Instinct: " else "AI model, not Instinct: ") +
+                        modelName(m.model),
+                    color = TextDim, fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 3.dp)
                 )
             }
             if (!m.error.isNullOrBlank() && m.error.any { it.isLetter() }) {
@@ -2028,13 +2067,18 @@ private fun EffortRow(
     onAgent: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
             for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP).withIndex()) {
                 val on = effort == lvl
                 Text(
                     text = if (labels.size == 3) labels[i] else effortLabel(lvl, lang),
                     color = if (on) Color(0xFF0A0A0A) else TextDim,
                     fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .padding(end = 6.dp)
                         .clip(RoundedCornerShape(14.dp))
@@ -2048,6 +2092,8 @@ private fun EffortRow(
                     text = if (lang == "ar") "وكيل" else "Agent",
                     color = if (agentOn) Color(0xFF0A0A0A) else TextDim,
                     fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .padding(end = 6.dp)
                         .clip(RoundedCornerShape(14.dp))
@@ -2061,6 +2107,8 @@ private fun EffortRow(
                     text = if (searchLabel.isNotEmpty()) searchLabel else if (lang == "ar") "بحث" else "Search",
                     color = Accent,
                     fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(Surface2)
@@ -2256,20 +2304,37 @@ private fun TierHeader(label: String) {
 @Composable
 private fun ModelRow(m: Model, lang: String, selected: Boolean, onClick: () -> Unit) {
     val desc = modelDescription(m, lang)
+    // A model the server is skipping, or one with no key, is shown with its reason and cannot
+    // be picked: choosing it would only produce a send that fails.
+    val usable = m.state.isEmpty() || m.state == "ok" || m.state == "default"
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(enabled = usable) { onClick() }
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
-        Text(m.label, color = if (selected) Accent else TextMain, fontSize = 15.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                m.label,
+                color = when {
+                    selected -> Accent
+                    usable -> TextMain
+                    else -> TextDim
+                },
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Text("✓", color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         if (desc.isNotEmpty()) {
             Text(desc, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        if (m.state.isNotEmpty() && m.state != "ok" && m.state != "default") {
+        if (!usable) {
             val wait = if (m.skipLeftS > 0) " · " + (m.skipLeftS / 60 + 1) + (if (lang == "ar") " دقيقة" else " min") else ""
             Text(
-                text = (if (lang == "ar") "السيرفر مش بيستخدمه دلوقتي (" + m.state + ")" else "The server is skipping it (" + m.state + ")") + wait,
+                text = (if (lang == "ar") "مش متاح دلوقتي (" + m.state + ") — مش هينفع تختاره" else "Not available right now (" + m.state + ") - cannot be picked") + wait,
                 color = Color(0xFFE0A030),
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 2.dp)
@@ -2584,3 +2649,28 @@ private fun timeLabel(iso: String?): String {
         ""
     }
 }
+
+/** True when the first letter with a direction is Arabic or Hebrew. */
+private fun isArabicText(body: String): Boolean {
+    for (ch in body) {
+        when {
+            ch in '\u0600'..'\u06FF' || ch in '\u0750'..'\u077F' || ch in '\uFB50'..'\uFDFF' || ch in '\uFE70'..'\uFEFF' -> return true
+            ch in '\u0590'..'\u05FF' -> return true
+            ch.isLetter() -> return false
+        }
+    }
+    return false
+}
+
+/** api/models labels by id, so a reply can say which model wrote it instead of a raw id. */
+private object ModelNames {
+    @Volatile private var labels: Map<String, String> = emptyMap()
+
+    fun remember(models: List<com.thomas0maged.relay.data.Model>) {
+        labels = models.associate { it.id to it.label }
+    }
+
+    fun of(id: String): String = labels[id] ?: id
+}
+
+private fun modelName(id: String): String = ModelNames.of(id)

@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ fun SidebarScreen(
     onPickTask: (String) -> Unit,
     onPickMessage: (Msg) -> Unit,
     onOpenMore: () -> Unit,
+    onOpenRequests: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -289,6 +291,25 @@ fun SidebarScreen(
                 }
             }
 
+            Spacer(Modifier.height(20.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Surface2)
+                    .clickable { onOpenRequests() }
+                    .padding(12.dp)
+            ) {
+                Text(
+                    if (lang == "ar") "طلب تغيير" else "Request a change",
+                    color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    if (lang == "ar") "بيروح للمساعد اللي بيطوّر التطبيق، مش للموديل."
+                    else "It goes to the assistant that builds the app, not to the model.",
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
+                )
+            }
             Spacer(Modifier.height(20.dp))
             TextButton(onClick = onOpenMore) {
                 Text(if (lang == "ar") "كل الأدوات في المزيد" else "All tools in More", color = Accent, fontSize = 13.sp)

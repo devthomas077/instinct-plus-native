@@ -62,6 +62,24 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             Text(Strings.t(lang, "settings"), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+                .background(SurfaceCol, RoundedCornerShape(14.dp))
+                .padding(12.dp)
+        ) {
+            Text(
+                if (lang == "ar") "المحادثة نفسها بتستخدم مفاتيح السيرفر، مش المفاتيح اللي هنا."
+                else "The chat itself uses the server's keys, not the keys on this screen.",
+                color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                if (lang == "ar") "المفاتيح اللي تحت دي لزرار «اختبر» بس، عشان تعرف مفتاحك شغال قبل ما تحطه على السيرفر."
+                else "The keys below are only for the Test button, so you can check your own key before putting it on the server.",
+                color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+            )
+        }
 
         // ---- الحساب: the providers this phone talks to, and the keys it keeps for them ----
         GroupTitle(if (lang == "ar") "الحساب" else "Account")

@@ -265,6 +265,32 @@ class RelayApi(private val base: String) {
         }
     }
 
+    /** One request the person sent from the app, with where it stands. */
+    data class ChangeRequest(val body: String, val status: String, val createdAt: String)
+
+    /** The change requests, newest last. Empty when the worker has none or cannot be reached. */
+    fun changeRequests(): List<ChangeRequest> {
+        val out = mutableListOf<ChangeRequest>()
+        try {
+            val arr = getJson("api/requests").optJSONArray("requests") ?: return out
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(ChangeRequest(o.optString("body"), o.optString("status"), o.optString("created_at")))
+            }
+        } catch (e: Exception) {
+            // A screen that cannot read the list still has to show the box.
+        }
+        return out
+    }
+
+    /** Null when the worker took the request, otherwise what went wrong. */
+    fun requestChange(body: String): String? = try {
+        postJson("api/request", JSONObject().put("body", body))
+        null
+    } catch (e: Exception) {
+        e.message ?: e.javaClass.simpleName
+    }
+
     /** The live chrome document. Null when the worker has none or the body does not parse. */
     fun uiDoc(): UiConfig? = try {
         UiConfig.parse(getJson("api/ui").toString())
@@ -474,7 +500,8 @@ class RelayApi(private val base: String) {
             fileName = o.optJSONObject("file_meta")?.optString("name"),
             fileSize = o.optJSONObject("file_meta")?.optLong("size", 0L) ?: 0L,
             failed = serverFailed(o),
-            error = (o.optString("error", "") + o.optString("error_message", "")).ifBlank { null }
+            error = (o.optString("error", "") + o.optString("error_message", "")).ifBlank { null },
+            model = o.optJSONObject("meta")?.optString("model")?.ifBlank { null }
         )
     }
 }

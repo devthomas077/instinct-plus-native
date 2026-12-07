@@ -146,10 +146,17 @@ class Repo(context: Context) {
         deliver(local, onStage)
     }
 
-    /** A dead network keeps the row queued; a real HTTP rejection ends it as failed. */
+    /**
+     * A dead network keeps the row queued; a real HTTP rejection ends it as failed.
+     * A server that is briefly out of room (5xx) or asking to slow down (429, 408) has not
+     * rejected anything, so that row waits for the network and goes on its own too.
+     */
     private fun isNetworkError(e: Exception): Boolean {
         val m = e.message ?: ""
-        if (m.startsWith("HTTP ")) return false
+        if (m.startsWith("HTTP ")) {
+            val code = m.removePrefix("HTTP ").trim().takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+            return code >= 500 || code == 429 || code == 408
+        }
         var c: Throwable? = e
         while (c != null) {
             if (c is java.net.UnknownHostException || c is java.net.ConnectException ||
@@ -189,6 +196,13 @@ class Repo(context: Context) {
             }
         }
     }
+
+    /** The change requests, and a new one. Both go through the worker the app already talks to. */
+    suspend fun changeRequests(): List<RelayApi.ChangeRequest> =
+        withContext(Dispatchers.IO) { api.changeRequests() }
+
+    suspend fun requestChange(body: String): String? =
+        withContext(Dispatchers.IO) { api.requestChange(body) }
 
     /** True when the body has at least one character a person can see (not just spaces or RTL marks). */
     private fun visibleText(body: String): Boolean =

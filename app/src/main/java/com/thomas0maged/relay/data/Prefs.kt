@@ -7,11 +7,11 @@ object Prefs {
     private const val FILE = "relay.prefs"
     private const val LANG = "lang"
 
-    /** UI language follows the phone's language until the user picks one. */
+    /** Arabic until he picks otherwise: this is his app, and one language everywhere. */
     fun lang(context: Context): String {
         val saved = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(LANG, null)
         if (saved == "ar" || saved == "en") return saved
-        return if (Locale.getDefault().language == "ar") "ar" else "en"
+        return "ar"
     }
 
     fun get(context: Context, key: String, fallback: String): String =

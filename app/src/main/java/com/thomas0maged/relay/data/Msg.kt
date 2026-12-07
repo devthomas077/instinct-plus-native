@@ -16,7 +16,9 @@ data class Msg(
     val fileKind: String? = null,
     val fileName: String? = null,
     val fileSize: Long = 0L,
-    val error: String? = null
+    val error: String? = null,
+    /** meta.model from the worker: which model actually wrote this reply. */
+    val model: String? = null
 ) {
     val isOut: Boolean get() = direction == "out"
 }

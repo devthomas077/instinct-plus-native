@@ -35,16 +35,19 @@ data class UiConfig(
     fun list(key: String, fallback: List<String>): List<String> =
         lists[key]?.takeIf { it.isNotEmpty() } ?: fallback
 
-    /** base_ar / base_en: current language first, the other language second, then the built-in default. */
+    /**
+     * base_ar / base_en, and only ever in the language the screen is wearing. A server label
+     * with no value in that language falls through to the app's own string, because an English
+     * label inside an Arabic screen is the mix-up that was complained about.
+     */
     fun text(lang: String, base: String, fallback: String): String {
         str(base + "_" + lang, "").let { if (it.isNotEmpty()) return it }
-        str(base + "_" + (if (lang == "ar") "en" else "ar"), "").let { if (it.isNotEmpty()) return it }
-        return str(base, fallback)
+        str(base, "").let { if (it.isNotEmpty() && base.endsWith("_" + lang)) return it }
+        return fallback
     }
 
     fun textList(lang: String, base: String, fallback: List<String>): List<String> {
         list(base + "_" + lang, emptyList()).let { if (it.isNotEmpty()) return it }
-        list(base + "_" + (if (lang == "ar") "en" else "ar"), emptyList()).let { if (it.isNotEmpty()) return it }
         return list(base, fallback)
     }
 

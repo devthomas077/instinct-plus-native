@@ -261,6 +261,10 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     /** Used by the plan screen: sends one line of an approved plan. */
     suspend fun sendText(text: String) = repo.send(withEffort(text, _effort.value))
 
+    suspend fun changeRequests(): List<com.thomas0maged.relay.data.RelayApi.ChangeRequest> = repo.changeRequests()
+
+    suspend fun requestChange(body: String): String? = repo.requestChange(body)
+
     suspend fun conversations(): List<com.thomas0maged.relay.data.Conv> = repo.conversations()
     suspend fun projects(): List<com.thomas0maged.relay.data.Project> = repo.projects()
 
