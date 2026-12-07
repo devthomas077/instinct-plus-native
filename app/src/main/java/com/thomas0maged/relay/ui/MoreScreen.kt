@@ -997,7 +997,11 @@ fun MoreScreen(
         SectionTitle(if (lang == "ar") "المظهر" else "Appearance")
         SectionTitle("الثيم")
         Card {
-            Text("الثيم الحالي: " + theme, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            // The stored value is a theme id; show the theme's own name, never the id.
+            Text(
+                "الثيم الحالي: " + (themeLabels[theme] ?: theme),
+                color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium
+            )
             Row {
                 TextButton(onClick = {
                     theme = THEME_OLED
