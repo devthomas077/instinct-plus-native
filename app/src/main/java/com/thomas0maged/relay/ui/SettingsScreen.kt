@@ -47,6 +47,8 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val results = remember { mutableStateMapOf<String, String>() }
     var order by remember { mutableStateOf(BrainFactory.order(ctx)) }
+    // Declared here because the confirm dialog sits above the row that opens it.
+    var confirmErase by remember { mutableStateOf(false) }
     val labels = BrainFactory.labels()
 
     Column(
@@ -192,22 +194,6 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             }
         }
 
-        var confirmErase by remember { mutableStateOf(false) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 18.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { confirmErase = true }
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                if (lang == "ar") "امسح المفاتيح من الجهاز" else "Erase the keys from this phone",
-                color = Color(0xFFE5484D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-            )
-        }
-
         // ---- التطبيق: how it opens and what it is allowed to do ----
         GroupTitle(if (lang == "ar") "التطبيق" else "App")
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -243,8 +229,12 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp)
         )
 
-        // ---- المظهر: light, dark, or whatever the phone is doing ----
-        GroupTitle(if (lang == "ar") "المظهر" else "Appearance")
+        // ---- appearance stays inside التطبيق, so there are exactly three groups ----
+        Text(
+            if (lang == "ar") "المظهر" else "Appearance",
+            color = TextMain, fontSize = 15.sp,
+            modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+        )
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             for ((value, label) in listOf(
                 "light" to (if (lang == "ar") "فاتح" else "Light"),
@@ -273,6 +263,34 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             if (lang == "ar") "الثيم نفسه وثيمات السيرفر في «المزيد» ← المظهر."
             else "The theme and the server themes are in More → Appearance.",
             color = TextDim, fontSize = 11.sp
+        )
+
+        // ---- البيانات والخصوصية: anything that touches his data ----
+        GroupTitle(if (lang == "ar") "البيانات والخصوصية" else "Data and privacy")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { openNotifSettings(ctx) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (lang == "ar") "الإشعارات" else "Notifications",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            Text(if (lang == "ar") "إعدادات النظام" else "System settings", color = Accent, fontSize = 12.sp)
+        }
+        Text(
+            if (lang == "ar") "المحادثة محفوظة على التليفون وبتتقرا من غير نت."
+            else "The conversation is kept on the phone and reads with no network.",
+            color = TextDim, fontSize = 11.sp
+        )
+        Text(
+            if (lang == "ar") "النسخة الاحتياطية في «المزيد» ← نسخة احتياطية ← صدّر كل حاجة."
+            else "Backup is in More → Backup → Export everything.",
+            color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
         )
 
         if (confirmErase) {
@@ -308,6 +326,21 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                     }
                 },
                 containerColor = SurfaceCol
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { confirmErase = true }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (lang == "ar") "امسح المفاتيح من الجهاز" else "Erase the keys from this phone",
+                color = Color(0xFFE5484D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold
             )
         }
     }

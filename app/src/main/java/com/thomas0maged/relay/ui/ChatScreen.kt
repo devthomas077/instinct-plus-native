@@ -2458,7 +2458,7 @@ private fun Composer(
  * Android stops showing its own permission dialog after a refusal, so the
  * second time the app opens the system notification settings for itself.
  */
-private fun openNotifSettings(ctx: android.content.Context) {
+internal fun openNotifSettings(ctx: android.content.Context) {
     try {
         ctx.startActivity(
             Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
