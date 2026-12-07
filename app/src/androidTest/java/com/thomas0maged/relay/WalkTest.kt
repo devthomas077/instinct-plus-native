@@ -370,10 +370,20 @@ class WalkTest {
                 }
                 val card = device.findObject(By.textContains("Instinct"))
                 if (card != null) {
-                    val b = card.visibleBounds
-                    device.drag(b.centerX(), b.centerY(), w / 2, (h * 0.45).toInt(), 60)
-                    Thread.sleep(2500)
-                    if (device.hasObject(By.text("Instinct+"))) shot("14-widget-home")
+                    card.click()
+                    Thread.sleep(1500)
+                    // The preview is hosted in an AppWidgetHostView; press it, hold, then drag
+                    // it onto the home screen in one gesture, the way a finger would.
+                    val preview = device.findObject(By.clazz("android.appwidget.AppWidgetHostView"))
+                    if (preview != null) {
+                        val b = preview.visibleBounds
+                        val start = android.graphics.Point(b.centerX(), b.centerY())
+                        val hold = Array(8) { start }
+                        val end = android.graphics.Point(w / 2, (h * 0.45).toInt())
+                        device.swipe(hold + end, 20)
+                        Thread.sleep(3000)
+                        if (device.hasObject(By.text("Instinct+"))) shot("14-widget-home")
+                    }
                 }
             }
         } catch (e: Exception) {

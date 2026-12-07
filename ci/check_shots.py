@@ -19,6 +19,10 @@ EXPECTED = [
 # lands under 0.01.
 MIN_BYTES_PER_PIXEL = 0.02
 
+# 13-widget is the widget itself, drawn at widget size, not a phone screen.
+MIN_SIZE = {"13-widget": (400, 200)}
+PHONE_MIN = (400, 800)
+
 
 def png_size(path):
     """Width and height from the IHDR chunk, without decoding the image."""
@@ -55,8 +59,9 @@ def main(folder):
         except ValueError as e:
             problems.append(f"{name}: {e}")
             continue
-        if w < 400 or h < 800:
-            problems.append(f"{name}: {w}x{h} is too small for a phone screen")
+        min_w, min_h = MIN_SIZE.get(name, PHONE_MIN)
+        if w < min_w or h < min_h:
+            problems.append(f"{name}: {w}x{h} is smaller than {min_w}x{min_h}")
             continue
         per_pixel = size / float(w * h)
         if per_pixel < MIN_BYTES_PER_PIXEL:
