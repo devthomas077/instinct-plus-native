@@ -1,6 +1,7 @@
 package com.thomas0maged.relay.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +48,26 @@ import kotlinx.coroutines.launch
  * محكمة ناقصة كأنها خلصت.
  */
 @Composable
-fun CourtScreen(lang: String, onBack: () -> Unit) {
+fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = emptyList(), onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // One model per role, saved on the phone. "" means "the model the app is already on".
+    var roleModels by remember {
+        mutableStateOf(loadRoleModels(ctx))
+    }
+    var pickRole by remember { mutableStateOf<String?>(null) }
+    fun saveRoleModels(next: Map<String, String>) {
+        roleModels = next
+        saveRoleModelsTo(ctx, next)
+    }
+    fun labelFor(role: String): String {
+        val id = roleModels[role].orEmpty()
+        if (id.isBlank()) return if (lang == "ar") "زي الموديل الحالي" else "Same as now"
+        // A model that left the list falls back quietly instead of showing a dead name.
+        val m = models.firstOrNull { it.id == id }
+            ?: return if (lang == "ar") "زي الموديل الحالي" else "Same as now"
+        return modelLabel(m, lang)
+    }
     var topic by remember { mutableStateOf("") }
     var context by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
@@ -78,7 +97,7 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
         run = null
         scope.launch {
             try {
-                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Court.start(t, c) }
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Court.start(t, c, roleModels) }
                 run = r
                 loadHistory()
             } catch (e: CourtRoleFailed) {
@@ -140,6 +159,22 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
                 if (running) Text(if (lang == "ar") "بيستنى الرد" else "waiting for the reply", color = TextDim, fontSize = 11.sp)
             }
 
+            // One tap: every role on the same model, or back to the app's own model.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (lang == "ar") "كل الأدوار بنفس الموديل" else "All roles, one model",
+                    color = Accent, fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Surface2)
+                        .clickable { pickRole = ALL_ROLES }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+
             if (failure.isNotBlank()) {
                 Column(
                     modifier = Modifier
@@ -158,6 +193,7 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
             if (running) {
                 for (r in listOf(Court.PROSECUTOR, Court.DEFENSE, Court.JUDGE)) {
                     StagePanel(lang, r, null, waiting = true)
+                    RoleChip(lang, labelFor(r)) { pickRole = r }
                 }
             }
 
@@ -170,6 +206,7 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
                 for (role in listOf(Court.PROSECUTOR, Court.DEFENSE, Court.JUDGE)) {
                     val round = r.round(role)
                     StagePanel(lang, role, round?.text, waiting = false)
+                    RoleChip(lang, labelFor(role)) { pickRole = role }
                 }
             }
 
@@ -197,6 +234,110 @@ fun CourtScreen(lang: String, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(24.dp))
         }
+
+        pickRole?.let { target ->
+            val isAll = target == ALL_ROLES
+            val current = if (isAll) {
+                val ids = listOf(Court.PROSECUTOR, Court.DEFENSE, Court.JUDGE).map { roleModels[it].orEmpty() }.distinct()
+                if (ids.size == 1) ids.first() else "?"
+            } else roleModels[target].orEmpty()
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pickRole = null },
+                title = {
+                    Text(
+                        if (isAll) (if (lang == "ar") "موديل لكل الأدوار" else "One model for every role")
+                        else roleLabel(target, lang) + (if (lang == "ar") " — مين يرد؟" else " — who answers?"),
+                        color = TextMain, fontSize = 15.sp
+                    )
+                },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        val rows = ArrayList<Pair<String, String>>()
+                        rows.add("" to (if (lang == "ar") "زي الموديل الحالي" else "Same as now"))
+                        for (m in models) rows.add(m.id to modelLabel(m, lang))
+                        for ((id, label) in rows) {
+                            val on = id == current
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (on) Surface2 else SurfaceCol)
+                                    .clickable {
+                                        val next = HashMap(roleModels)
+                                        if (isAll) {
+                                            for (r in listOf(Court.PROSECUTOR, Court.DEFENSE, Court.JUDGE)) {
+                                                if (id.isBlank()) next.remove(r) else next[r] = id
+                                            }
+                                        } else {
+                                            if (id.isBlank()) next.remove(target) else next[target] = id
+                                        }
+                                        saveRoleModels(next)
+                                        pickRole = null
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(if (on) "✓ " else "", color = Accent, fontSize = 12.sp)
+                                Text(label, color = TextMain, fontSize = 13.sp)
+                            }
+                        }
+                        if (models.isEmpty()) {
+                            Text(
+                                if (lang == "ar") "قايمة الموديلات لسه مجتش من السيرفر" else "The model list has not arrived yet",
+                                color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { pickRole = null }) {
+                        Text(if (lang == "ar") "إلغاء" else "Cancel", color = Accent, fontSize = 13.sp)
+                    }
+                }
+            )
+        }
+    }
+}
+
+private const val ALL_ROLES = "all"
+
+/** The saved per-role models, kept on the phone so they survive a restart. */
+private fun loadRoleModels(ctx: android.content.Context): Map<String, String> {
+    val raw = com.thomas0maged.relay.data.Prefs.get(ctx, "court.models", "")
+    if (raw.isBlank()) return emptyMap()
+    return try {
+        val o = org.json.JSONObject(raw)
+        val out = HashMap<String, String>()
+        for (k in o.keys()) out[k] = o.optString(k, "")
+        out
+    } catch (e: Exception) {
+        emptyMap()
+    }
+}
+
+private fun saveRoleModelsTo(ctx: android.content.Context, map: Map<String, String>) {
+    val o = org.json.JSONObject()
+    for ((k, v) in map) if (v.isNotBlank()) o.put(k, v)
+    com.thomas0maged.relay.data.Prefs.put(ctx, "court.models", o.toString())
+}
+
+/** The name the picker shows for a model: the human label, never the raw id. */
+private fun modelLabel(m: com.thomas0maged.relay.data.Model, lang: String): String =
+    m.label.takeIf { it.isNotBlank() } ?: m.id
+
+@Composable
+private fun RoleChip(lang: String, label: String, onClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(
+            label + "  ▾",
+            color = Accent, fontSize = 11.sp, maxLines = 1,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Surface2)
+                .clickable { onClick() }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        )
     }
 }
 

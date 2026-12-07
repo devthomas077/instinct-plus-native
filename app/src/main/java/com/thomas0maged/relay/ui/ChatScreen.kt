@@ -1592,9 +1592,53 @@ private fun ArcRow(m: com.thomas0maged.relay.data.ArcMsg, lang: String, showTopi
                 modifier = Modifier.padding(bottom = 2.dp)
             )
         }
-        Text(who + " · " + m.ts.take(16), color = TextDim, fontSize = 10.sp)
+        Text(who + " · " + arcStamp(m.ts, lang), color = TextDim, fontSize = 10.sp)
         Text(m.body, color = TextMain, fontSize = 14.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 2.dp))
     }
+}
+
+/**
+ * The archive stores an ISO stamp. Printing it raw gives "2026-12-06T13:24", which Arabic
+ * bidi reorders into "06T13:24-12-2026" and nobody can read. This says the day and the hour
+ * the way a person says it: "النهاردة · 1:24 م", "امبارح · 9:05 ص", "7 ديسمبر · 1:24 م".
+ */
+private fun arcStamp(ts: String, lang: String): String {
+    if (ts.length < 16) return ""
+    val parse = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US)
+    parse.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    val date = try { parse.parse(ts.substring(0, 16)) } catch (e: Exception) { null } ?: return ""
+    val then = java.util.Calendar.getInstance().apply { time = date }
+    val now = java.util.Calendar.getInstance()
+    fun sameDay(a: java.util.Calendar, b: java.util.Calendar) =
+        a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+            a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+    val yesterday = java.util.Calendar.getInstance().apply {
+        time = date
+        add(java.util.Calendar.DAY_OF_YEAR, 1)
+    }
+    val hour = then.get(java.util.Calendar.HOUR_OF_DAY)
+    val minute = then.get(java.util.Calendar.MINUTE)
+    val h12 = if (hour % 12 == 0) 12 else hour % 12
+    val clock = if (lang == "ar")
+        h12.toString() + ":" + String.format(java.util.Locale.US, "%02d", minute) + (if (hour < 12) " ص" else " م")
+    else
+        h12.toString() + ":" + String.format(java.util.Locale.US, "%02d", minute) + (if (hour < 12) " AM" else " PM")
+    val day = when {
+        sameDay(then, now) -> if (lang == "ar") "النهاردة" else "Today"
+        sameDay(yesterday, now) -> if (lang == "ar") "امبارح" else "Yesterday"
+        else -> {
+            val d = then.get(java.util.Calendar.DAY_OF_MONTH)
+            val m = then.get(java.util.Calendar.MONTH)
+            if (lang == "ar")
+                d.toString() + " " + listOf(
+                    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+                )[m]
+            else
+                listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[m] + " " + d
+        }
+    }
+    return day + " · " + clock
 }
 
 /** Opens the phone's mail app with the text already in a new message; it is never sent here. */

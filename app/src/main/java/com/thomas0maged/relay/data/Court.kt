@@ -33,9 +33,17 @@ object Court {
     const val DEFENSE = "defense"
     const val JUDGE = "judge"
 
-    fun start(topic: String, context: String): CourtRun {
+    fun start(topic: String, context: String, models: Map<String, String> = emptyMap()): CourtRun {
         val body = JSONObject().put("topic", topic)
         if (context.isNotBlank()) body.put("context", context)
+        // The worker takes "model" for one model across the run and "models" per role. Both are
+        // sent when they apply, so a worker that knows only one of them still gets a valid call.
+        val chosen = models.filterValues { it.isNotBlank() }
+        if (chosen.isNotEmpty()) {
+            val distinct = chosen.values.distinct()
+            if (distinct.size == 1) body.put("model", distinct.first())
+            body.put("models", JSONObject(chosen as Map<*, *>))
+        }
         val raw = post(BASE + "/court", body.toString())
         val o = JSONObject(raw)
         if (!o.optBoolean("ok", false)) {

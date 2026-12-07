@@ -243,7 +243,7 @@ fun MoreScreen(
     var showRoom by remember { mutableStateOf(false) }
     var showCourt by remember { mutableStateOf(false) }
     if (showCourt) {
-        CourtScreen(lang = lang, onBack = { showCourt = false })
+        CourtScreen(lang = lang, models = models, onBack = { showCourt = false })
         return
     }
     if (showRoom) {
