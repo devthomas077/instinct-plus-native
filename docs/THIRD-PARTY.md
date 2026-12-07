@@ -43,3 +43,16 @@ names as a wave-one item but does not list as a project with a repo and commit.
 Where the commit is not a tag, the honest options are: build the artifact from the clone
 (`./gradlew publishToMavenLocal`), or pin the nearest published version and record that the
 audit copy is not byte-identical to the binary. Decide per library; do not mix silently.
+
+## Decisions recorded (owner, 2026-12-07)
+
+- **sherpa-onnx**: the build pins **1.13.x (v1.13.8, commit `11afbd009a7f`)**, not the index
+  commit. The index commit `84325f304142` sits on 2.0.x (`v2.0.3-83`), and 2.0.3 fails on our
+  Arabic voice with `phoneme_codepoints is empty` because 2.0 dropped espeak-ng. The audit copy
+  on disk stays the 2.0.x commit the index names; the binary that ships is 1.13.8. The gap is
+  deliberate and recorded here.
+- **markdown-renderer and sqldelight**: pin the nearest published artifact and record the gap.
+  No `publishToMavenLocal` from the clone in a CI build: a locally published artifact makes the
+  build unreproducible elsewhere, which is worse than a documented version gap.
+- Everything else pins to the exact tag found at the commit: openai-kotlin `4.2.0`,
+  compose-richtext `1.0.0-alpha05`, highlights `1.2.0`.
