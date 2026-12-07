@@ -1076,8 +1076,23 @@ def main():
         time.sleep(0.6)
     step(attach_sheet, "plus sheet and the six tools")
 
+    def wait_online():
+        """The offline step earlier in the walk cuts the network. A send fired before wifi is
+        back fails once and the row is marked waiting for the network, which is not the state
+        this frame is for."""
+        for _ in range(20):
+            try:
+                if sh("ping", "-c", "1", "-W", "2", "8.8.8.8").returncode == 0:
+                    return True
+            except Exception as e:  # noqa: BLE001
+                log("ping failed", e)
+            time.sleep(1.5)
+        log("network never came back before the waiting-state shot")
+        return False
+
     def generating_block():
         to_chat()
+        wait_online()
         ns = nodes()
         field = edit_field(ns)
         if not field:
@@ -1103,12 +1118,18 @@ def main():
             raise RuntimeError("no send button")
         sh("input", "tap", str(send["cx"]), str(send["cy"]))
         # Instinct answers in about eight seconds, so most of a second still catches the wait.
-        time.sleep(0.8)
+        time.sleep(0.4)
         shot("ar-46-generating-block")
-        # Two and a half seconds later the reply still has not landed: his own bubble must still
-        # be on screen with the waiting line, not an empty thread.
-        time.sleep(2.5)
+        ns = nodes()
+        has_bubble = any("six hundred word es" in (n["text"] or "") for n in ns)
+        queued = any("مستنية الشبكة" in (n["text"] or "") for n in ns)
+        log("waiting frame: his bubble", has_bubble, "queued-for-network label", queued)
+        time.sleep(1.1)
         shot("ar-47-generating-block-later")
+        if not has_bubble:
+            raise RuntimeError("his own message was not on screen right after the tap")
+        if queued:
+            raise RuntimeError("the send was queued for the network, so the frame is not an in-flight send")
         time.sleep(2.0)
         shot("ar-47-generating-block-later")
     step(generating_block, "generating block with dots and the stop square")
@@ -1134,7 +1155,7 @@ def main():
             raise RuntimeError("no composer for the reopen test")
         tap(field)
         time.sleep(0.6)
-        sh("input", "text", "reopen%scheck%ssay%sone%sshort%ssentence%sabout%sthe%sweather")
+        sh("input", "text", "reopen%scheck%swrite%sfive%ssentences%sabout%sthe%ssea%sin%sAlexandria")
         for _ in range(10):
             f = edit_field(nodes())
             if f and (f["text"] or "").strip():
@@ -1146,13 +1167,23 @@ def main():
         sh("input", "tap", str(send["cx"]), str(send["cy"]))
         # Let the POST land, then kill the app before the answer comes back: the worker writes
         # the reply with nothing open, which is the state this shot is for.
-        time.sleep(3.5)
+        time.sleep(2.0)
         sh("am", "force-stop", PKG)
         time.sleep(12)
         ensure_app()
         time.sleep(9)
         shot("ar-48-reopen-reply")
     step(doc_reopen_fetch, "reply that landed while the app was closed")
+
+    def doc_skills_online():
+        to_chat()
+        if tap_text("☰"):
+            time.sleep(1.2)
+            if drawer_more():
+                time.sleep(1.5)
+                skills_shot("ar-50-skills-77")
+                back()
+    step(doc_skills_online, "the 77 skills in eleven groups")
 
     def doc_skills_offline():
         to_chat()
@@ -1169,16 +1200,6 @@ def main():
         sh("svc", "data", "enable")
         time.sleep(8)
     step(doc_skills_offline, "skills read from the phone copy with no network")
-
-    def doc_skills_online():
-        to_chat()
-        if tap_text("☰"):
-            time.sleep(1.2)
-            if drawer_more():
-                time.sleep(1.5)
-                skills_shot("ar-50-skills-77")
-                back()
-    step(doc_skills_online, "the 77 skills in eleven groups")
 
     # The same screens in English.
     if switch_lang():
