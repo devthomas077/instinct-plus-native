@@ -285,7 +285,10 @@ class WalkTest {
             swipeUp()
             tries++
         }
-        tapContaining("More")
+        val moreRow = device.findObject(By.text("كل الأدوات في المزيد"))
+            ?: device.findObject(By.text("All tools in More"))
+            ?: throw AssertionError("the More row never came into view")
+        moreRow.click()
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
     }
 
