@@ -91,6 +91,8 @@ object Fcm {
             .put("package", BuildConfig.APPLICATION_ID)
             // So the worker can name the device instead of showing two anonymous tokens:
             // his own phone reads "SM-… / samsung", a CI emulator reads "sdk_gphone64… / Google".
+            // The worker reads "model"; "device" is sent too so either name works.
+            .put("model", android.os.Build.MODEL)
             .put("device", android.os.Build.MODEL)
             .put("manufacturer", android.os.Build.MANUFACTURER)
             .toString()
