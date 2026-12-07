@@ -95,7 +95,11 @@ class MainActivity : ComponentActivity() {
         com.thomas0maged.relay.push.Fcm.start(this)
         setContent {
             RelayTheme {
-                var unlocked by remember { mutableStateOf(!Pin.has(this)) }
+                // After «قفل التطبيق» the PIN is gone on purpose: the flag is what keeps the
+                // app on the lock screen until he makes a new one.
+                var unlocked by remember {
+                    mutableStateOf(!Pin.has(this) && Prefs.get(this, "signedOut", "0") != "1")
+                }
                 // WebView shell is kept in the code but unreachable: Thomas asked for everything native.
                 var shellMode by remember { mutableStateOf(false) }
                 if (!unlocked) {

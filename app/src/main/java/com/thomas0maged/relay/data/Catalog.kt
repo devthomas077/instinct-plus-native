@@ -18,7 +18,9 @@ data class CatalogModel(
     /** Context window when the worker publishes one; null means it does not know. */
     val ctx: Int? = null,
     val rateMs: Int = 0,
-    val verifiedOk: Boolean = true
+    val verifiedOk: Boolean = true,
+    /** When the worker last checked it, ISO-8601 UTC. Empty when it never has. */
+    val lastVerified: String = ""
 )
 
 data class CatalogProvider(
@@ -58,7 +60,8 @@ object CatalogParse {
                     keyless = m.optBoolean("keyless", false),
                     ctx = if (m.isNull("ctx")) null else m.optInt("ctx"),
                     rateMs = m.optInt("rate_ms", 0),
-                    verifiedOk = m.optBoolean("verified_ok", true)
+                    verifiedOk = m.optBoolean("verified_ok", true),
+                    lastVerified = m.optString("last_verified", "")
                 )
             )
         }

@@ -104,7 +104,7 @@ object Strings {
         "search.title" -> "بحث"
         "search.hint" -> "دوّر في المحادثة"
         "search.none" -> "مفيش نتايج"
-        "loadOlder" -> "حمّل رسايل أقدم"
+        "loadOlder" -> "عرض الرسائل الأقدم"
         "waiting" -> "مستنية الشبكة"
         "attach.skills" -> "مهارات"
         "more.title" -> "مهارات وأدوات"

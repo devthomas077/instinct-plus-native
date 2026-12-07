@@ -29,6 +29,33 @@ class RelayApi(private val base: String) {
     }
 
     /**
+     * One image from one prompt. The worker owns the model call (Workers AI) and answers with the
+     * picture itself, so the phone holds no provider key and no third-party branding lands in his
+     * thread. Nothing here is a percentage: a single image has no real progress to report.
+     */
+    fun drawImage(prompt: String, side: Int = 1024): ByteArray {
+        val q = java.net.URLEncoder.encode(prompt.trim(), "UTF-8")
+        val c = java.net.URL(base + "api/image?prompt=" + q + "&size=" + side).openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "GET"
+        c.connectTimeout = 20000
+        c.readTimeout = 120000
+        try {
+            val code = c.responseCode
+            if (code !in 200..299) {
+                val err = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IOException("HTTP " + code + (if (err.isBlank()) "" else " " + err.take(160)))
+            }
+            val type = c.contentType.orEmpty()
+            if (!type.startsWith("image/")) throw IOException("مش صورة: " + type.take(40))
+            val bytes = c.inputStream.use { it.readBytes() }
+            if (bytes.size < 3000) throw IOException("الصورة صغيرة: " + bytes.size)
+            return bytes
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /**
      * SSE stream from api/chat_stream. The server saves the row itself, so the
      * caller only needs the message_id from the done event.
      */
@@ -334,9 +361,24 @@ class RelayApi(private val base: String) {
         e.message ?: e.javaClass.simpleName
     }
 
-    /** The live chrome document. Null when the worker has none or the body does not parse. */
+    /**
+     * The live chrome document. Null when nothing new arrived: either the worker answered
+     * 304 to our stored tag, or it has no document or the body does not parse. The tag is
+     * kept per process, so a fresh launch costs one full fetch and every later poll is a 304.
+     */
+    @Volatile
+    private var uiTag: String? = null
+
     fun uiDoc(): UiConfig? = try {
-        UiConfig.parse(getJson("api/ui").toString())
+        val b = Request.Builder().url(base + "api/ui").header("cache-control", "no-store")
+        uiTag?.let { b.header("If-None-Match", it) }
+        client.newCall(b.get().build()).execute().use { r ->
+            if (r.code == 304) return null
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            r.header("etag")?.takeIf { it.isNotBlank() }?.let { uiTag = it }
+            UiConfig.parse(text)
+        }
     } catch (e: Exception) {
         null
     }

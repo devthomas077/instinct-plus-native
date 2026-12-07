@@ -42,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -84,6 +86,7 @@ import com.thomas0maged.relay.ChatViewModel
 import com.thomas0maged.relay.R
 import com.thomas0maged.relay.data.Model
 import com.thomas0maged.relay.data.EFFORT_BALANCED
+import com.thomas0maged.relay.data.EFFORT_MAX
 import com.thomas0maged.relay.data.EFFORT_DEEP
 import com.thomas0maged.relay.data.EFFORT_NORMAL
 import com.thomas0maged.relay.data.AgentStep
@@ -129,6 +132,9 @@ fun ChatScreen(
     }
     val net by vm.net.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
+    val drawing by vm.drawing.collectAsStateWithLifecycle()
+    var drawOpen by remember { mutableStateOf(false) }
+    var drawPrompt by remember { mutableStateOf("") }
     val uploadPct by vm.uploadProgress.collectAsStateWithLifecycle()
     val streaming by vm.streaming.collectAsStateWithLifecycle()
     val streamError by vm.streamError.collectAsStateWithLifecycle()
@@ -148,6 +154,11 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     var showSettings by remember { mutableStateOf(false) }
     var showAttach by remember { mutableStateOf(false) }
+    // "فكر أعمق": effort goes to high for the next message only, then goes back.
+    var deeperOnce by remember { mutableStateOf(false) }
+    var deeperPrev by remember { mutableStateOf("") }
+    // Which page of the «+» sheet is open: the five rows, or the tools behind "الأدوات".
+    var attachPage by remember { mutableStateOf("main") }
     var showSearch by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var showRequest by remember { mutableStateOf(false) }
@@ -210,6 +221,13 @@ fun ChatScreen(
             applyTheme(Prefs.get(ctx, "theme", THEME_OLED))
         }
     }
+    // "فكر أعمق" lasts one message: as soon as his own message is on the list, the level goes back.
+    LaunchedEffect(messages.size) {
+        if (deeperOnce && messages.any { it.isOut }) {
+            vm.setEffort(deeperPrev.ifBlank { com.thomas0maged.relay.data.EFFORT_BALANCED })
+            deeperOnce = false
+        }
+    }
     LaunchedEffect(autoVoice) {
         if (autoVoice) {
             if (hasAudio(ctx)) vm.recordVoice() else askMic = true
@@ -232,7 +250,25 @@ fun ChatScreen(
         if (uri != null) vm.uploadFromUri(uri, "file")
         showAttach = false
     }
+    // The camera writes into the app's own cache and the FileProvider hands it over, so no
+    // storage permission is asked for and nothing lands in his gallery.
+    val camFile = remember { java.io.File(ctx.cacheDir, "shot.jpg") }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        showAttach = false
+        if (ok) {
+            try {
+                val u = androidx.core.content.FileProvider.getUriForFile(
+                    ctx, ctx.packageName + ".fileprovider", camFile
+                )
+                vm.uploadFromUri(u, "image")
+            } catch (e: Exception) {
+                vm.showUploadError("الكاميرا: " + (e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
     var showModels by remember { mutableStateOf(false) }
+    // Which page the model sheet shows: the short list, the effort levels, or everything.
+    var modelPage by remember { mutableStateOf("models") }
     var showSidebar by remember { mutableStateOf(false) }
     var branchNote by remember { mutableStateOf("") }
     var showAssistant by remember { mutableStateOf(false) }
@@ -291,7 +327,25 @@ fun ChatScreen(
     }
 
     LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+        if (messages.isEmpty()) return@LaunchedEffect
+        // His own send jumps straight to the bottom: watching the list glide down for a second
+        // to reach the message he just sent is what makes a long thread feel slow. A reply that
+        // arrives from the other side still glides, so the movement stays gentle.
+        //
+        // The index comes from the list itself, not from messages.size: the list also carries
+        // date separators, so counting messages landed short of the end and a picture he asked
+        // for could land below the fold where he never saw it.
+        kotlinx.coroutines.delay(90)
+        val info = listState.layoutInfo
+        val n = info.totalItemsCount
+        if (n <= 0) return@LaunchedEffect
+        val mine = messages.last().isOut
+        val nearBottom = info.visibleItemsInfo.isEmpty() ||
+            info.visibleItemsInfo.last().index >= n - 3
+        // A reply only pulls the view when he is already at the bottom; if he scrolled up to
+        // read something, the screen stays where he put it.
+        if (!mine && !nearBottom) return@LaunchedEffect
+        if (mine) listState.scrollToItem(n - 1) else listState.animateScrollToItem(n - 1)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
@@ -317,7 +371,7 @@ fun ChatScreen(
             }
         }
     }
-    LaunchedEffect(showModels) { if (showModels) { vm.loadQuota(); vm.loadCatalog() } }
+    LaunchedEffect(showModels) { if (showModels) { modelPage = "models"; vm.loadModels(); vm.loadQuota(); vm.loadCatalog() } }
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.length < 2) {
@@ -375,7 +429,23 @@ fun ChatScreen(
             return@CompositionLocalProvider
         }
         if (showSettings) {
-            SettingsScreen(lang = lang, onBack = { showSettings = false })
+            SettingsScreen(
+                lang = lang,
+                onBack = { showSettings = false },
+                onLock = {
+                    // The PIN goes, nothing else does. Restarting the activity is what puts the
+                    // lock screen in front instead of leaving a stale screen behind.
+                    com.thomas0maged.relay.data.Pin.clear(ctx)
+                    com.thomas0maged.relay.data.Prefs.put(ctx, "signedOut", "1")
+                    val i = android.content.Intent(ctx, com.thomas0maged.relay.MainActivity::class.java)
+                    i.addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    )
+                    ctx.startActivity(i)
+                    (ctx as? android.app.Activity)?.finish()
+                }
+            )
             return@CompositionLocalProvider
         }
         if (showRequest) {
@@ -560,13 +630,24 @@ fun ChatScreen(
                         }
                     }
                     val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
-                    if (arcTopic.isNotBlank()) {
+                    // Exactly one list is drawn. Two separate ifs could both be true, and that is
+                    // how the archive and the chat ended up painted on top of each other.
+                    when {
+                        arcTopic.isNotBlank() -> {
                         Column(modifier = Modifier.fillMaxSize()) {
                             if (arcLoading) {
                                 Text(
                                     if (lang == "ar") "بيجيب…" else "Loading…",
                                     color = TextDim, fontSize = 11.sp,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                                )
+                            }
+                            // An empty archive list is not allowed to draw as a black void.
+                            if (arcMsgs.isEmpty() && !arcLoading) {
+                                Text(
+                                    if (lang == "ar") "مفيش رسايل في الأرشيف" else "Nothing in the archive",
+                                    color = TextDim, fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
                             if (arcHasMore || !arcAllMode) {
@@ -619,7 +700,8 @@ fun ChatScreen(
                                 }
                             }
                         }
-                    } else if (shown.isEmpty() && settle) {
+                    }
+                        shown.isEmpty() && settle -> {
                         EmptyState(
                             lang = lang,
                             title = ui.text(lang, "empty_title", Strings.t(lang, "empty")),
@@ -647,11 +729,20 @@ fun ChatScreen(
                             archiveLabel = if (lang == "ar") "افتح الأرشيف" else "Open the archive"
                         )
                     }
-                    LazyColumn(
+                        shown.isEmpty() -> {
+                        // First launch before the first sync lands: never a black area.
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (lang == "ar") "بيجيب رسايلك…" else "Loading your messages…",
+                                color = TextDim, fontSize = 13.sp
+                            )
+                        }
+                    }
+                        else -> LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp
+                            start = 14.dp, end = 14.dp, top = 10.dp, bottom = 96.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -713,24 +804,12 @@ fun ChatScreen(
                             }
                         }
                     }
+                    }
                 }
                 // The chip names the model that answers. While the pick is "Instinct" the
                 // worker decides, so the name of the one that actually replied goes beside it.
                 // A short chip: the name only, and it rides in the same strip as the modes.
                 val chip = labelOf(models, model)
-                if (showAttach) {
-                    AttachRow(
-                        ctx = ctx,
-                        lang = lang,
-                        onImage = {
-                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        onFile = { filePicker.launch(arrayOf("*/*")) },
-                        onVoice = { if (hasAudio(ctx)) vm.recordVoice() else askMic = true; showAttach = false },
-                        onMore = { showMore = true; showAttach = false },
-                        onVision = { visionPicker.launch(arrayOf("image/*")) }
-                    )
-                }
                 streamError?.let { err ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
@@ -773,21 +852,76 @@ fun ChatScreen(
                         )
                     }
                 }
+                // One request, one image: a plain state, no percentage, because the provider
+                // does not stream real progress for a single picture.
+                if (drawing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (lang == "ar") "بترسم…" else "Drawing…",
+                            color = TextDim, fontSize = 11.sp
+                        )
+                    }
+                }
+                if (drawOpen) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicTextField(
+                            value = drawPrompt,
+                            onValueChange = { drawPrompt = it },
+                            textStyle = androidx.compose.ui.text.TextStyle(color = TextMain, fontSize = 13.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Surface2)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            decorationBox = { inner ->
+                                if (drawPrompt.isEmpty()) {
+                                    Text(
+                                        if (lang == "ar") "اوصف الصورة اللي عايزها…" else "Describe the image…",
+                                        color = TextDim, fontSize = 13.sp
+                                    )
+                                }
+                                inner()
+                            }
+                        )
+                        Text(
+                            if (lang == "ar") "ارسم" else "Draw",
+                            color = Accent, fontSize = 12.sp, maxLines = 1,
+                            modifier = Modifier.padding(start = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    val p = drawPrompt.trim()
+                                    if (p.isNotEmpty()) {
+                                        vm.drawImage(p)
+                                        drawOpen = false
+                                        drawPrompt = ""
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            "✕", color = TextDim, fontSize = 14.sp,
+                            modifier = Modifier.clickable { drawOpen = false }.padding(8.dp)
+                        )
+                    }
+                }
                 // The moment between sending and the first letter: without it the screen looks
                 // like the message went nowhere.
                 val waiting = streaming != null && streaming!!.isEmpty() && !agentRunning
                 if (waiting) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("●", color = Accent, fontSize = 9.sp)
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            if (lang == "ar") "بيفكر…" else "Thinking…",
-                            color = TextDim, fontSize = 12.sp
-                        )
-                    }
+                    // Waiting on Instinct is a normal "it is typing" state, not a long job: its
+                    // reply lands in seconds. A raw model streams, so that one says "finishing".
+                    GeneratingBlock(
+                        lang = lang,
+                        label = if (model.equals("instinct", true))
+                            (if (lang == "ar") "بيكتب…" else "Typing…")
+                        else (if (lang == "ar") "بيكمّل…" else "Finishing…")
+                    )
                 }
                 replyTo?.let { ReplyBar(lang = lang, m = it, onCancel = { vm.reply(null) }) }
                 ModeRow(
@@ -805,7 +939,7 @@ fun ChatScreen(
                     model = model,
                     labels = ui.textList(
                         lang, "effort_labels",
-                        if (lang == "ar") listOf("عادي", "متوازن", "عميق") else listOf("Normal", "Balanced", "Deep")
+                        if (lang == "ar") listOf("منخفض", "متوسط", "عالي", "أقصى") else listOf("Low", "Medium", "High", "Max")
                     ),
                     agentOn = agentMode,
                     onAgent = {
@@ -1198,8 +1332,218 @@ fun ChatScreen(
                 )
             }
 
+            // The «+» sheet: five rows, the last of them a switch, and «الأدوات» opens the
+            // six tools that actually run instead of an empty plugin store.
+            if (showAttach) {
+                Sheet(onDismiss = { showAttach = false }) {
+                    if (attachPage == "tools") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(start = 18.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "‹", color = Accent, fontSize = 24.sp,
+                                modifier = Modifier.clickable { attachPage = "main" }.padding(end = 12.dp)
+                            )
+                            Text(
+                                if (lang == "ar") "الأدوات" else "Tools", color = TextMain,
+                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "✕", color = TextDim, fontSize = 16.sp,
+                                modifier = Modifier.clickable { showAttach = false }.padding(10.dp)
+                            )
+                        }
+                        for ((name, label) in toolRows(lang)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 7.dp)
+                            ) {
+                                Text(label, color = TextMain, fontSize = 15.sp)
+                                Text(name, color = TextDim, fontSize = 11.sp)
+                            }
+                        }
+                        Text(
+                            if (lang == "ar") "دي الأدوات اللي بتشتغل فعلًا جوه التطبيق."
+                            else "These are the tools that actually run inside the app.",
+                            color = TextDim, fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(start = 18.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (lang == "ar") "إضافة" else "Add", color = TextMain,
+                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "✕", color = TextDim, fontSize = 16.sp,
+                                modifier = Modifier.clickable { showAttach = false }.padding(10.dp)
+                            )
+                        }
+                        AttachSheetRow("📷", if (lang == "ar") "الكاميرا" else "Camera") {
+                            showAttach = false
+                            try {
+                                cameraPicker.launch(
+                                    androidx.core.content.FileProvider.getUriForFile(
+                                        ctx, ctx.packageName + ".fileprovider", camFile
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                vm.showUploadError("الكاميرا: " + (e.message ?: e.javaClass.simpleName))
+                            }
+                        }
+                        AttachSheetRow("🖼", if (lang == "ar") "الصور" else "Photos") {
+                            showAttach = false
+                            imagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                        AttachSheetRow("📄", if (lang == "ar") "الملفات" else "Files") {
+                            showAttach = false
+                            filePicker.launch(arrayOf("*/*"))
+                        }
+                        AttachSheetRow("🎨", if (lang == "ar") "صورة من وصف" else "Image from a prompt") {
+                            showAttach = false
+                            drawOpen = true
+                        }
+                        // Modes are not effort: they live here, out of the effort row.
+                        AttachSheetRow("💬", (if (taskMode) "✓ " else "") + (if (lang == "ar") "محادثة" else "Chat")) {
+                            showAttach = false
+                            taskMode = false
+                            Prefs.put(ctx, "mode", "chat")
+                        }
+                        AttachSheetRow("✅", (if (taskMode) "✓ " else "") + (if (lang == "ar") "مهمة" else "Task")) {
+                            showAttach = false
+                            taskMode = true
+                            Prefs.put(ctx, "mode", "task")
+                        }
+                        AttachSheetRow("🔤", if (lang == "ar") "صورة لنص" else "Image to text") {
+                            showAttach = false
+                            visionPicker.launch(arrayOf("image/*"))
+                        }
+                        AttachSheetRow("🧰", if (lang == "ar") "الأدوات" else "Tools", arrow = true) {
+                            attachPage = "tools"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(56.dp)
+                                .padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🧠", fontSize = 18.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    if (lang == "ar") "فكر أعمق" else "Think deeper",
+                                    color = TextMain, fontSize = 15.sp
+                                )
+                                if (deeperOnce) {
+                                    Text(
+                                        if (lang == "ar") "الجهد: عالي — للرسالة الجاية"
+                                        else "Effort: high, for the next message",
+                                        color = Accent, fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = deeperOnce,
+                                onCheckedChange = { on ->
+                                    showAttach = false
+                                    if (on) {
+                                        deeperPrev = effort
+                                        vm.setEffort(com.thomas0maged.relay.data.EFFORT_DEEP)
+                                        deeperOnce = true
+                                    } else {
+                                        vm.setEffort(deeperPrev.ifBlank { com.thomas0maged.relay.data.EFFORT_BALANCED })
+                                        deeperOnce = false
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             if (showModels) {
                 Sheet(onDismiss = { showModels = false }) {
+                    // One sheet, three pages: the short list, the effort levels, and the full
+                    // catalogue behind "موديلات أكتر". Same sheet, its content swaps.
+                    val sheetTitle = when (modelPage) {
+                        "effort" -> if (lang == "ar") "الجهد" else "Effort"
+                        "all" -> if (lang == "ar") "كل الموديلات" else "Every model"
+                        else -> if (lang == "ar") "اختر الموديل" else "Choose a model"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(start = 18.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (modelPage != "models") {
+                            Text(
+                                "‹", color = Accent, fontSize = 24.sp,
+                                modifier = Modifier.clickable { modelPage = "models" }.padding(end = 12.dp)
+                            )
+                        }
+                        Text(
+                            sheetTitle, color = TextMain, fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "✕", color = TextDim, fontSize = 16.sp,
+                            modifier = Modifier.clickable { showModels = false }.padding(10.dp)
+                        )
+                    }
+                    if (modelPage == "models") {
+                        if (models.isEmpty()) {
+                            Text(
+                                Strings.t(lang, "models.empty"), color = TextDim, fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                            )
+                        }
+                        for (m in models.take(6)) {
+                            ModelSheetRow(m, lang, m.id == model) {
+                                vm.selectModel(m.id); showModels = false
+                            }
+                        }
+                        // Two rows under the group: the effort page, and the full list.
+                        val effortNow = com.thomas0maged.relay.data.effortLabel(effort, lang)
+                        ArrowRow(
+                            if (lang == "ar") "الجهد · " + effortNow else "Effort · " + effortNow
+                        ) { modelPage = "effort" }
+                        ArrowRow(if (lang == "ar") "موديلات أكتر" else "More models") { modelPage = "all" }
+                        Text(
+                            if (lang == "ar") "كل الموديلات هنا مجانية — مفيش بلان ولا حدود استخدام."
+                            else "Every model here is free. There is no plan and no usage cap.",
+                            color = TextDim, fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                    } else if (modelPage == "effort") {
+                        val levels = listOf(
+                            com.thomas0maged.relay.data.EFFORT_NORMAL to (if (lang == "ar") "منخفض" else "Low"),
+                            com.thomas0maged.relay.data.EFFORT_BALANCED to (if (lang == "ar") "متوسط" else "Medium"),
+                            com.thomas0maged.relay.data.EFFORT_DEEP to (if (lang == "ar") "عالي" else "High"),
+                            com.thomas0maged.relay.data.EFFORT_MAX to (if (lang == "ar") "أقصى" else "Max")
+                        )
+                        for ((id, label) in levels) {
+                            // The badge sits on متوسط only; there is no fifth level and no plan.
+                            EffortSheetRow(
+                                label, id == com.thomas0maged.relay.data.EFFORT_BALANCED,
+                                id == effort, lang
+                            ) { vm.setEffort(id) }
+                        }
+                        Text(
+                            if (lang == "ar") "الجهد الأعلى = رد أعمق، بس بياخد وقت أطول."
+                            else "More effort means a deeper answer, but it takes longer.",
+                            color = TextDim, fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                    } else {
                     Text(
                         text = Strings.t(lang, "models.title"),
                         color = TextMain,
@@ -1274,6 +1618,7 @@ fun ChatScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -1385,8 +1730,33 @@ fun ChatScreen(
 }
 
 private fun labelOf(models: List<Model>, id: String): String =
-    models.firstOrNull { it.id == id }?.label
+    models.firstOrNull { it.id == id }?.let { prettyModelLabel(it.label) }
         ?: if (id.equals("instinct", true)) "Instinct" else id
+
+/**
+ * The server labels a few models as "Provider · raw-id" ("Cohere · command-r-08-2024"), which
+ * reads like a database row in the middle of an Arabic list. The pattern is fixed up by rule,
+ * not by a string per model: the words are capitalised and the provider goes in brackets.
+ */
+internal fun prettyModelLabel(label: String): String {
+    if (!label.contains(" · ")) return label
+    val provider = label.substringBefore(" · ").trim()
+    val raw = label.substringAfter(" · ").trim()
+    // A label that already has a capital or a space is a name the server chose; leave it alone.
+    if (raw.isEmpty() || raw.contains(' ') || raw.any { it.isUpperCase() }) return label
+    val words = raw.split("-", "_").filter { it.isNotBlank() }.map { w ->
+        if (w.length <= 2 && w.all { c -> c.isLetter() }) w.uppercase()
+        else w.replaceFirstChar { c -> c.uppercase() }
+    }
+    val joined = StringBuilder()
+    for (w in words) {
+        if (joined.isNotEmpty()) {
+            joined.append(if (w.all { c -> c.isDigit() } && w.length == 4) "-" else " ")
+        }
+        joined.append(w)
+    }
+    return joined.toString() + " (" + provider + ")"
+}
 
 @Composable
 private fun Header(
@@ -1802,7 +2172,7 @@ private fun Message(
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
-                    Text(text = markdown(stripOptions(shownBody(shown, lang))), style = textStyle)
+                    Text(text = markdown(isolateCode(stripOptions(shownBody(shown, lang)))), style = textStyle)
                 }
             }
             if (!out && m.body.isNotBlank()) {
@@ -2266,38 +2636,10 @@ private fun ModeRow(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
-                for (isTask in listOf(false, true)) {
-                    val on = taskMode == isTask
-                    Text(
-                        text = if (isTask) (if (lang == "ar") "مهمة" else "Task")
-                        else (if (lang == "ar") "محادثة" else "Chat"),
-                        color = if (on) Color(0xFF0A0A0A) else TextDim,
-                        fontSize = 12.sp, maxLines = 1, softWrap = false,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (on) Accent else Surface2)
-                            .clickable { onMode(isTask) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-                if (taskMode) {
-                    Text(
-                        text = task?.title ?: (if (lang == "ar") "اختار مهمة" else "Pick a task"),
-                        color = if (task == null) Danger else TextMain,
-                        fontSize = 12.sp, maxLines = 1, softWrap = false,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Surface2)
-                            .clickable { onOpenTask() }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-                for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP).withIndex()) {
+                for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP, EFFORT_MAX).withIndex()) {
                     val on = effort == lvl
                     Text(
-                        text = if (labels.size == 3) labels[i] else effortLabel(lvl, lang),
+                        text = if (labels.size == 4) labels[i] else effortLabel(lvl, lang),
                         color = if (on) Color(0xFF0A0A0A) else TextDim,
                         fontSize = 12.sp, maxLines = 1, softWrap = false,
                         modifier = Modifier
@@ -2411,6 +2753,43 @@ private fun Composer(
                     color = Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { com.thomas0maged.relay.voice.Voice.stopSpeaking() }.padding(6.dp)
                 )
+            }
+        }
+        // «لصق»: a pill above the field when the clipboard holds text, with a preview and an X.
+        // Tapping it puts the text in the field the same way typing does; it never sends.
+        run {
+            val clip = LocalClipboardManager.current
+            var clipText by remember { mutableStateOf("") }
+            var clipClosed by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) {
+                clipText = try { clip.getText()?.text.orEmpty().trim() } catch (e: Exception) { "" }
+            }
+            if (clipText.isNotBlank() && clipText != clipClosed) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Surface2)
+                        .clickable { onDraft(clipText); clipClosed = clipText }
+                        .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (lang == "ar") "لصق" else "Paste",
+                        color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = clipText.lineSequence().first().take(60),
+                        color = TextDim, fontSize = 12.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "✕", color = TextDim, fontSize = 13.sp,
+                        modifier = Modifier.clickable { clipClosed = clipText }.padding(6.dp)
+                    )
+                }
             }
         }
         Row(
@@ -3044,7 +3423,13 @@ private fun CatalogBlock(cat: com.thomas0maged.relay.data.Catalog, lang: String,
                 ) {
                     Text(
                         m.label,
-                        color = if (m.id == selected) Accent else TextMain,
+                        // A model whose last check failed is dimmed: still pickable, never
+                        // dressed up as healthy.
+                        color = when {
+                            m.id == selected -> Accent
+                            !m.verifiedOk -> TextDim
+                            else -> TextMain
+                        },
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -3055,7 +3440,7 @@ private fun CatalogBlock(cat: com.thomas0maged.relay.data.Catalog, lang: String,
                         }
                         if (m.free) add(if (lang == "ar") "مجاني" else "free")
                         if (m.keyless) add(if (lang == "ar") "بدون مفتاح" else "keyless")
-                        if (!m.verifiedOk) add(if (lang == "ar") "مش متأكد" else "unverified")
+                        if (!m.verifiedOk) add(checkFailedLabel(m.lastVerified, lang))
                     }
                     for (f in flags) {
                         Text(
@@ -3074,4 +3459,196 @@ private fun CatalogBlock(cat: com.thomas0maged.relay.data.Catalog, lang: String,
             )
         }
     }
+}
+
+/** A row that opens another page of the sheet: the label and a chevron. */
+@Composable
+private fun ArrowRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(52.dp).clickable { onClick() }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text("\u203A", color = TextDim, fontSize = 18.sp)
+    }
+}
+
+/** One row of the model sheet: 64dp, the name, one muted line under it, a check when picked. */
+/**
+ * Models that have actually stopped answering, with the day they stopped and what replaced them.
+ * Empty on purpose: as of 2026-12-07 nothing in the catalogue has retired. The four entries whose
+ * last check failed (groq:gptoss120, gem:flashlite, ovh:llama70, pol:openai) are single failed
+ * probes, not retirements: verified_ok records only the last check, and each of those models is
+ * still listed and still offered. Fill this only with a model
+ * the worker no longer serves, or one whose provider has announced a date. A row here is a claim
+ * about the real picker, so an empty map is better than an invented date.
+ */
+private val retiredModels = emptyMap<String, Pair<String, String>>()
+
+private fun retiredNote(id: String, lang: String): String? {
+    val r = retiredModels[id.lowercase()] ?: return null
+    return if (lang == "ar") "متقاعد · آخر يوم " + r.first + " · بديله " + r.second
+    else "Retired · last day " + r.first + " · replaced by " + r.second
+}
+
+@Composable
+private fun ModelSheetRow(m: com.thomas0maged.relay.data.Model, lang: String, selected: Boolean, onClick: () -> Unit) {
+    val retired = retiredNote(m.id, lang)
+    val sub = com.thomas0maged.relay.data.modelDescription(m, lang).ifBlank {
+        // No description from the server: a line by family, never a claim about a plan.
+        val id = m.id.lowercase()
+        when {
+            // The default entry is the assistant itself, not a model behind it, so it says
+            // what it does instead of borrowing a family line.
+            id == "instinct" -> if (lang == "ar") "بيرد بنفسه ويختار الموديل المناسب"
+            else "Answers itself and picks the right model"
+            id.contains("reason") || id.contains("think") || id.contains("r1") ->
+                if (lang == "ar") "الأقوى في المهام المعقدة" else "Strongest on complex tasks"
+            id.contains("mini") || id.contains("flash") || id.contains("small") || id.contains("fast") ->
+                if (lang == "ar") "أسرع للردود القصيرة" else "Fastest for short replies"
+            else -> if (lang == "ar") "متوازن وسريع" else "Balanced and fast"
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().height(if (retired == null) 64.dp else 78.dp)
+            .clickable { onClick() }.padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                prettyModelLabel(m.label), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (retired != null) {
+                Text(
+                    if (lang == "ar") "متقاعد" else "Retired",
+                    color = Danger, fontSize = 11.sp,
+                    modifier = Modifier.padding(end = 8.dp)
+                        .background(Danger.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+            if (selected) Text("\u2713", color = Accent, fontSize = 20.sp)
+        }
+        Text(
+            retired ?: sub, color = if (retired == null) TextDim.copy(alpha = 0.6f) else Danger.copy(alpha = 0.8f),
+            fontSize = 12.sp,
+            maxLines = if (retired == null) 1 else 2, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** One effort level: the name, the "موصى به" badge on متوسط, and a check on the current one. */
+@Composable
+private fun EffortSheetRow(label: String, badge: Boolean, selected: Boolean, lang: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(64.dp).clickable { onClick() }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = TextMain, fontSize = 16.sp)
+        if (badge) {
+            Text(
+                if (lang == "ar") "موصى به" else "Recommended",
+                color = TextDim, fontSize = 11.sp,
+                modifier = Modifier.padding(start = 8.dp)
+                    .background(TextDim.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (selected) Text("\u2713", color = Accent, fontSize = 20.sp)
+    }
+}
+
+/** One row of the «+» sheet: icon, label, and a chevron on the rows that open something. */
+@Composable
+private fun AttachSheetRow(icon: String, label: String, arrow: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(56.dp).clickable { onClick() }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 18.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        if (arrow) Text("\u203A", color = TextDim, fontSize = 18.sp)
+    }
+}
+
+/** The six tools the agent loop really has, named the way the screen says them. */
+private fun toolRows(lang: String): List<Pair<String, String>> = if (lang == "ar") listOf(
+    "run_js" to "تشغيل كود",
+    "run_sql" to "استعلام SQL",
+    "read_file" to "قراءة ملف من المهمة",
+    "web_search" to "بحث في الويب",
+    "schedule" to "جدولة رسالة",
+    "save_memory" to "حفظ ملاحظة في المهمة"
+) else listOf(
+    "run_js" to "Run code",
+    "run_sql" to "SQL query",
+    "read_file" to "Read a task file",
+    "web_search" to "Search the web",
+    "schedule" to "Schedule a message",
+    "save_memory" to "Save a task note"
+)
+
+/**
+ * The block under his message while the answer is being built: the words, a moving dot grid,
+ * and nothing else. No number goes here unless the provider sends one, and the worker sends
+ * none, so there is no percentage and never a timer pretending to be one.
+ */
+@Composable
+private fun GeneratingBlock(lang: String, label: String = "") {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(360)
+            tick = (tick + 1) % 3
+        }
+    }
+    // Opaque and a little taller: the streaming reply's last line used to show through this
+    // row, which read as the indicator sitting on top of the text.
+    Row(
+        modifier = Modifier.fillMaxWidth().background(Bg)
+            .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label.ifBlank { if (lang == "ar") "بيكمّل…" else "Finishing…" },
+            color = TextDim, fontSize = 12.sp
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            for (row in 0 until 3) {
+                Row {
+                    for (col in 0 until 3) {
+                        val lit = (row * 3 + col) % 3 == tick
+                        Box(
+                            modifier = Modifier
+                                .padding(1.5.dp)
+                                .size(3.dp)
+                                .clip(CircleShape)
+                                .background(if (lit) Accent else TextDim.copy(alpha = 0.28f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** «آخر فحص فشل · 17:28»: the worker's check time in his own clock, from its ISO stamp. */
+private fun checkFailedLabel(iso: String, lang: String): String {
+    val hhmm = try {
+        val inF = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+        inF.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val d = inF.parse(iso.take(19))
+        if (d == null) "" else java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(d)
+    } catch (e: Exception) {
+        ""
+    }
+    val base = if (lang == "ar") "آخر فحص فشل" else "last check failed"
+    return if (hhmm.isBlank()) base else base + " · " + hhmm
 }

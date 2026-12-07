@@ -55,7 +55,7 @@ private val DIALECTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(lang: String, onBack: () -> Unit) {
+fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val results = remember { mutableStateMapOf<String, String>() }
@@ -397,6 +397,30 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 if (lang == "ar") "امسح المفاتيح من الجهاز" else "Erase the keys from this phone",
                 color = Color(0xFFE5484D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold
             )
+        }
+
+        // Not «تسجيل خروج»: the relay token lives in the APK, so there is nothing to sign out
+        // of. This locks the app and keeps every message. Named for what it does.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onLock() }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    if (lang == "ar") "قفل التطبيق" else "Lock the app",
+                    color = Color(0xFFE5484D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    if (lang == "ar") "بيمسح الـPIN ويفتح على شاشة القفل. رسايلك وإعداداتك زي ما هي."
+                    else "Clears the PIN and opens on the lock screen. Your messages and settings stay.",
+                    color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
+                )
+            }
         }
     }
 }

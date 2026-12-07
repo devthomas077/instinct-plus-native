@@ -95,6 +95,26 @@ fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = 
 
     LaunchedEffect(Unit) { loadHistory() }
 
+    /** What he reads when there is nothing to argue yet. One sentence, in one place. */
+    fun noTopic(): String = if (lang == "ar")
+        "مفيش موضوع. اكتب اللي عايز تتحاكم فيه في الخانة اللي فوق، وبعدها دوس ابدأ المحاكمة."
+    else "No topic yet. Write what you want argued in the field above, then tap start."
+
+    /** One sentence per failure the worker actually returns, instead of one generic line. */
+    fun why(e: Exception): String {
+        val m = e.message ?: ""
+        return when {
+            m.contains("429") || m.contains("rate_limited") ->
+                if (lang == "ar") "جرّبت كتير في الساعة اللي فاتت. المحكمة بتقبل ٤٠ محاكمة في الساعة، استنى شوية وجرّب تاني."
+                else "You have run a lot this past hour. The court takes 40 runs an hour, so wait a bit and try again."
+            m.contains("400") || m.contains("bad_request") -> noTopic()
+            m.contains("provider_failed") ->
+                if (lang == "ar") "الموديل اللي شغّال بيه رفض يرد. غيّر الموديل من «كل الأدوار بنفس الموديل» وجرّب تاني."
+                else "The model you picked refused. Change it from \"all roles, one model\" and try again."
+            else -> e.message ?: e.javaClass.simpleName
+        }
+    }
+
     fun judge(t: String, c: String) {
         if (running) return
         running = true
@@ -110,8 +130,7 @@ fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = 
                     roleLabel(e.role, lang) + (if (lang == "ar") " فشل" else " failed") +
                     (if (e.reason.isBlank()) "" else " (" + e.reason + ")")
             } catch (e: Exception) {
-                failure = (if (lang == "ar") "الجلسة ما اشتغلتش: " else "The run did not start: ") +
-                    (e.message ?: e.javaClass.simpleName)
+                failure = (if (lang == "ar") "الجلسة ما اشتغلتش: " else "The run did not start: ") + why(e)
             }
             running = false
         }
@@ -145,20 +164,26 @@ fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = 
             )
 
             FieldBox(lang, topic, { topic = it }, if (lang == "ar") "الموضوع اللي بيتحاكم" else "What is being judged")
+            // A hint he reads before he taps beats an error he reads after. The button stays
+            // disabled until there is something to argue, so the refusal path is never reached.
+            if (topic.isBlank()) {
+                Text(
+                    if (lang == "ar") "اكتب موضوع المحكمة الأول" else "Write the court topic first",
+                    color = TextDim, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp)
+                )
+            }
             FieldBox(lang, context, { context = it }, if (lang == "ar") "سياق إضافي (اختياري)" else "Extra context (optional)")
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
-                    if (topic.isBlank()) {
-                        failure = if (lang == "ar") "اكتب الموضوع الأول" else "Write the topic first"
-                    } else {
-                        judge(topic.trim(), context.trim())
-                    }
-                }, enabled = !running) {
+                TextButton(
+                    onClick = { judge(topic.trim(), context.trim()) },
+                    enabled = !running && topic.isNotBlank()
+                ) {
                     Text(
                         if (running) (if (lang == "ar") "الجلسة شغالة…" else "In session…")
                         else (if (lang == "ar") "ابدأ المحاكمة" else "Start the session"),
-                        color = Accent, fontSize = 13.sp
+                        color = if (!running && topic.isNotBlank()) Accent else TextDim, fontSize = 13.sp
                     )
                 }
                 if (running) Text(if (lang == "ar") "بيستنى الرد" else "waiting for the reply", color = TextDim, fontSize = 11.sp)

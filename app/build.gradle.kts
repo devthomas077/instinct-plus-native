@@ -19,14 +19,24 @@ android {
         // emulator). Without this the APK carried ~130 MB of unused native code.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
-        versionCode = 90
-        versionName = "1.61.27"
+        versionCode = 105
+        versionName = "1.61.42"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_KEY", "\"" + ((project.findProperty("geminiKey") as String?) ?: "") + "\"")
         buildConfigField("String", "GROQ_KEY", "\"" + ((project.findProperty("groqKey") as String?) ?: "") + "\"")
         buildConfigField("String", "CF_ACCOUNT", "\"" + ((project.findProperty("cfAccount") as String?) ?: "") + "\"")
         buildConfigField("String", "CF_TOKEN", "\"" + ((project.findProperty("cfToken") as String?) ?: "") + "\"")
-        buildConfigField("String", "RELAY_BASE", "\"https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN/\"")
+        // His own page token by default. The walk build passes -PrelayBase=<test token> so it
+        // writes to a thread of its own and never puts a row in his conversation.
+        val relayProp = project.findProperty("relayBase") as String?
+        val relayBase = when {
+            relayProp.isNullOrBlank() ->
+                "https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN/"
+            // A bare token is what the walk build passes; a full URL is taken as it comes.
+            relayProp.startsWith("http") -> relayProp
+            else -> "https://relay.thomas0maged.workers.dev/r/" + relayProp + "/"
+        }
+        buildConfigField("String", "RELAY_BASE", "\"$relayBase\"")
     }
 
     signingConfigs {

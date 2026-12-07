@@ -126,6 +126,39 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         }
     }
 
+    private val _drawing = MutableStateFlow(false)
+    val drawing: StateFlow<Boolean> = _drawing
+
+    /**
+     * Draws one image from his words and posts it into the thread the same way an upload lands:
+     * one request, one image, no percentage anywhere.
+     */
+    fun drawImage(prompt: String) {
+        if (_drawing.value) return
+        val p = prompt.trim()
+        if (p.isEmpty()) return
+        viewModelScope.launch {
+            _drawing.value = true
+            _uploadError.value = null
+            val bytes = try {
+                repo.draw(p)
+            } catch (e: Exception) {
+                _uploadError.value = "الرسم: " + (e.message ?: e.javaClass.simpleName)
+                null
+            }
+            if (bytes != null) {
+                _uploadError.value = repo.upload(
+                    "image",
+                    "draw-" + System.currentTimeMillis() + ".jpg",
+                    "image/jpeg",
+                    bytes,
+                    (if (_lang.value == "ar") "رسمة: " else "Drawing: ") + p
+                )
+            }
+            _drawing.value = false
+        }
+    }
+
     fun fileUrl(id: String): String = repo.fileUrl(id)
 
     /**
@@ -225,6 +258,10 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     private val _effort = MutableStateFlow(Prefs.get(context, "effort", EFFORT_NORMAL))
     val effort: StateFlow<String> = _effort
 
+    fun showUploadError(msg: String) {
+        _uploadError.value = msg
+    }
+
     fun setEffort(level: String) {
         _effort.value = level
         Prefs.put(context, "effort", level)
@@ -265,6 +302,8 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     fun delete(id: String) = viewModelScope.launch { repo.delete(id); _selected.value = null }
 
     init {
+        // The phone says what it is, once, so he is never asked for his model or his RAM.
+        com.thomas0maged.relay.data.Device.pingOnce(context)
         viewModelScope.launch {
             repo.messages.collect { list ->
                 val fresh = list.filter { !it.isOut && it.id.isNotBlank() && markedIds.add(it.id) }.map { it.id }
@@ -274,17 +313,22 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         refreshArchiveCutoff()
         viewModelScope.launch {
             repo.loadLocal()
+            // A reply the worker wrote while the app was closed is still on the server. Without
+            // this the phone keeps showing the question alone and the answer is thrown away.
+            repo.recoverAnswered()
             repo.flush()
             while (true) {
                 repo.refresh()
                 delay(4000)
             }
         }
-        // Incremental pull every 20 seconds: picks up edits and deletions, not just new rows.
+        // Incremental pull every 20 seconds: picks up edits and deletions, not just new rows,
+        // and picks up a reply that landed while the screen was showing nothing.
         viewModelScope.launch {
             delay(20000)
             while (true) {
                 repo.syncOnce()
+                repo.recoverAnswered()
                 delay(20000)
             }
         }

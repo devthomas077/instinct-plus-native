@@ -184,6 +184,14 @@ class Repo(context: Context) {
     ) = withContext(Dispatchers.IO) {
         val b = activeBranch()
         val fork = b != "main"
+        // "Instinct" is not a model behind the worker, it is the assistant itself. Sending it to
+        // chat_stream picked whichever raw provider came first, which is why the app called
+        // Instinct+ answered "I am not Instinct". Instinct's path is a message row and a reply
+        // that arrives when it answers, so it goes through api/send and is waited for here.
+        if (!fork && (model.isNullOrBlank() || model.equals("instinct", true))) {
+            instinctSend(text, onDelta, onDone, onError, onOpen)
+            return@withContext
+        }
         // A fork sends the branch's own turns as history; the main chat sends none and the
         // worker reads the thread itself.
         val hist = if (fork) branchHistory(b) else null
@@ -233,6 +241,88 @@ class Repo(context: Context) {
         } catch (e: Exception) {
             onError(describe(e))
         }
+    }
+
+    /**
+     * Sends to Instinct and waits for its answer. The row is written by the server, so a reply
+     * that lands after this wait is still in the thread on the next refresh instead of lost.
+     */
+    private suspend fun instinctSend(
+        text: String,
+        onDelta: (String) -> Unit,
+        onDone: (String) -> Unit,
+        onError: (String) -> Unit,
+        onOpen: () -> Unit
+    ) {
+        val started = System.currentTimeMillis()
+        // His own words go on screen the moment he sends. The server writes the row and only
+        // the reply brings it back, so waiting for that leaves the thread empty under a
+        // "typing" line for the whole wait, which reads as a message that went nowhere.
+        val local = Msg(
+            id = "local-" + UUID.randomUUID().toString(),
+            direction = "out",
+            body = text,
+            createdAt = nowIso(),
+            state = "sending",
+            pending = true
+        )
+        withContext(Dispatchers.IO) {
+            store.upsert(local)
+            publish()
+        }
+        val r = try {
+            api.send(text, "instinct", null)
+        } catch (e: Exception) {
+            withContext(Dispatchers.IO) {
+                if (isNetworkError(e)) store.markQueued(local.id, describe(e))
+                else store.markFailed(local.id, describe(e))
+                publish()
+            }
+            onError(describe(e))
+            return
+        }
+        // The server's own row takes the local one's place, so the two are never both on screen.
+        val msgObj = if (r.has("message") && !r.isNull("message")) r.optJSONObject("message") else null
+        withContext(Dispatchers.IO) {
+            if (msgObj != null) {
+                store.delete(local.id)
+                store.upsert(RelayApi.parse(msgObj))
+            }
+            publish()
+        }
+        val inline = r.optJSONObject("reply")?.optString("body").orEmpty()
+        val mid = msgObj?.optString("id").orEmpty()
+        if (inline.isNotBlank()) {
+            onOpen(); onDelta(inline); onDone(mid)
+            return
+        }
+        if (mid.isBlank()) {
+            onError(r.optString("error").ifBlank { "السيرفر مردش على الرسالة" })
+            return
+        }
+        onOpen()
+        while (System.currentTimeMillis() - started < INSTINCT_WAIT_MS) {
+            kotlinx.coroutines.delay(1500)
+            val st = try {
+                api.replyStatus(mid)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            if (st.optString("state") == "done") {
+                val body = st.optJSONObject("reply")?.optString("body").orEmpty()
+                if (body.isNotBlank()) {
+                    onDelta(body); onDone(mid)
+                    return
+                }
+            }
+        }
+        // Not an error he has to act on: the message is saved and the answer will land in the
+        // thread whenever Instinct gets to it, so say that instead of pretending it failed.
+        withContext(Dispatchers.IO) {
+            if (msgObj == null) store.upsert(local.copy(state = "sent", pending = false))
+            publish()
+        }
+        onError("استنيت Instinct دقيقتين ومردّش لسه. رسالتك محفوظة ووصلت، وردّه هينزل في المحادثة أول ما يجي.")
     }
 
     /** The turns a fork carries with it: its own rows, oldest first. */
@@ -408,13 +498,24 @@ class Repo(context: Context) {
     ): String? =
         withContext(Dispatchers.IO) {
             try {
-                api.upload(kind, name, caption, bytes, mime, onProgress)
+                val res = api.upload(kind, name, caption, bytes, mime, onProgress)
+                // The worker hands back the row it just created. Draw it now instead of waiting for
+                // the listing: api/messages has been measured not to return image rows at all, and a
+                // picture he cannot see is the whole bug.
+                res.optJSONObject("message")?.let { row ->
+                    val m = com.thomas0maged.relay.data.RelayApi.parse(row)
+                    if (m.id.isNotBlank()) store.upsert(m)
+                }
                 refresh()
+                publish()
                 null
             } catch (e: Exception) {
                 describe(e)
             }
         }
+
+    /** One image from one prompt, drawn by the worker and returned as bytes. */
+    suspend fun draw(prompt: String): ByteArray = withContext(Dispatchers.IO) { api.drawImage(prompt) }
 
     suspend fun exportAll(): String = withContext(Dispatchers.IO) { api.raw("api/export_all") }
 
@@ -661,3 +762,6 @@ fun isoMillis(stamp: String?): Long {
         0L
     }
 }
+
+/** How long the screen waits for Instinct before it stops holding the send open. */
+private const val INSTINCT_WAIT_MS = 120_000L

@@ -27,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -36,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +60,8 @@ import com.thomas0maged.relay.data.Pin
 import com.thomas0maged.relay.data.Prefs
 import com.thomas0maged.relay.data.Reminder
 import com.thomas0maged.relay.data.Sched
+import com.thomas0maged.relay.data.RemoteSkill
+import com.thomas0maged.relay.data.SkillBook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -233,6 +240,10 @@ fun MoreScreen(
     var flagSearch by remember { mutableStateOf(Flags.on(ctx, Flags.SEARCH)) }
     var flagAttach by remember { mutableStateOf(Flags.on(ctx, Flags.ATTACH)) }
     var flagSkills by remember { mutableStateOf(Flags.on(ctx, Flags.SKILLS)) }
+    // The 77 the worker publishes, with their own icons; the nine below are only what is left
+    // when the phone has never seen the list and has no network.
+    var remoteSkills by remember { mutableStateOf<List<RemoteSkill>>(emptyList()) }
+    LaunchedEffect(Unit) { remoteSkills = SkillBook.load(ctx) }
     var logText by remember { mutableStateOf("") }
     var planText by remember { mutableStateOf("") }
     var plan by remember { mutableStateOf<List<Step>?>(null) }
@@ -322,47 +333,93 @@ fun MoreScreen(
         SectionTitle("ساندبوكس JS")
         var jsCode by remember { mutableStateOf("1 + 2") }
         var jsOut by remember { mutableStateOf("") }
-        Box(modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
-            BasicTextField(
-                value = jsCode,
-                onValueChange = { jsCode = it },
-                textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
-                modifier = Modifier.fillMaxWidth()
-            )
+        // Code is left-to-right by definition. In an Arabic paragraph the neutral operators
+        // get reordered ("1 + 2" draws as "2 + 1"), so the field is laid out LTR explicitly.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                BasicTextField(
+                    value = jsCode,
+                    onValueChange = { jsCode = it },
+                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { jsOut = JsSandbox.run(jsCode) }) {
                 Text("شغّل", color = Accent, fontSize = 13.sp)
             }
-            Text(if (jsOut.isEmpty()) "Duktape · JavaScript" else jsOut, color = TextDim, fontSize = 12.sp)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(if (jsOut.isEmpty()) "Duktape · JavaScript" else jsOut, color = TextDim, fontSize = 12.sp)
+            }
         }
 
         SectionTitle("ساندبوكس SQL")
         var sqlCode by remember { mutableStateOf("select sqlite_version() as v") }
         var sqlOut by remember { mutableStateOf("") }
-        Box(modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
-            BasicTextField(
-                value = sqlCode,
-                onValueChange = { sqlCode = it },
-                textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
-                modifier = Modifier.fillMaxWidth()
-            )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                BasicTextField(
+                    value = sqlCode,
+                    onValueChange = { sqlCode = it },
+                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { sqlOut = SqlSandbox.run(sqlCode) }) {
                 Text("شغّل", color = Accent, fontSize = 13.sp)
             }
-            Text(if (sqlOut.isEmpty()) "SQLite · على التليفون" else sqlOut.take(600), color = TextDim, fontSize = 12.sp)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(if (sqlOut.isEmpty()) "SQLite · على التليفون" else sqlOut.take(600), color = TextDim, fontSize = 12.sp)
+            }
         }
 
         SectionTitle(Strings.t(lang, "more.skills"))
-        for (s in SKILLS) {
-            Card(clickable = true, onClick = { onUsePrompt(s.prompt) }) {
-                Text(if (lang == "ar") s.titleAr else s.title, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        if (remoteSkills.isEmpty()) {
+            for (s in SKILLS) {
+                Card(clickable = true, onClick = { onUsePrompt(s.prompt) }) {
+                    Text(if (lang == "ar") s.titleAr else s.title, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (lang == "ar") s.hintAr else s.hint,
+                        color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+        } else {
+            val iconFont = FontFamily(Font(com.thomas0maged.relay.R.font.lucide_skills))
+            Text(
+                if (lang == "ar") "${remoteSkills.size} مهارة، مقسومة على اللي بتعمله"
+                else "${remoteSkills.size} skills, grouped by what they do",
+                color = TextDim, fontSize = 12.sp
+            )
+            for ((cat, list) in SkillBook.grouped(remoteSkills)) {
                 Text(
-                    if (lang == "ar") s.hintAr else s.hint,
-                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                    SkillBook.categoryLabel(cat, lang),
+                    color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                 )
+                for (s in list) {
+                    Card(clickable = true, onClick = { onUsePrompt(s.prompt) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                SkillIcons.glyph(s.icon),
+                                fontFamily = iconFont, fontSize = 18.sp, color = Accent
+                            )
+                            Column(modifier = Modifier.padding(start = 10.dp)) {
+                                Text(
+                                    (if (lang == "ar") s.titleAr else s.title) + (if (s.isNew) " · جديد" else ""),
+                                    color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    if (lang == "ar") s.hintAr else s.hint,
+                                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1509,25 +1566,53 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String) {
 @Composable
 fun PinScreen(lang: String, onDone: () -> Unit) {
     val ctx = LocalContext.current
+    // No PIN stored means this is not an unlock, it is the first one (or the first after
+    // «قفل التطبيق»). Ask for it twice and save it; never show an unlock screen that cannot pass.
+    val creating = !Pin.has(ctx)
     var pin by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
     Column(
         modifier = Modifier.fillMaxSize().background(Bg).padding(28.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text("Instinct+", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("اكتب الـPIN", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
+        Text(
+            if (creating) "اعمل PIN جديد للتطبيق" else "اكتب الـPIN",
+            color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+        )
         Field(value = pin, onChange = { pin = it }, hint = "••••")
+        if (creating) {
+            Text("تاني مرة", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+            Field(value = again, onChange = { again = it }, hint = "••••")
+        }
         if (err.isNotBlank()) Text(err, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         TextButton(onClick = {
-            if (Pin.check(ctx, pin)) {
+            if (creating) {
+                when {
+                    pin.length < 4 -> err = "أربع أرقام على الأقل"
+                    pin != again -> err = "الرقمين مش زي بعض"
+                    else -> {
+                        Pin.set(ctx, pin)
+                        Prefs.put(ctx, "signedOut", "0")
+                        ActionLog.add(ctx, "pin set")
+                        onDone()
+                    }
+                }
+            } else if (Pin.check(ctx, pin)) {
                 ActionLog.add(ctx, "unlock ok")
                 onDone()
             } else {
                 err = "PIN غلط"
                 ActionLog.add(ctx, "unlock wrong")
             }
-        }) { Text("فتح", color = Accent, fontSize = 14.sp) }
+        }) { Text(if (creating) "احفظ" else "فتح", color = Accent, fontSize = 14.sp) }
+        if (creating) {
+            Text(
+                "قفل بأربع أرقام ضد اللي شايل التليفون، مش ضد حد مصمم يدخل.",
+                color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp)
+            )
+        }
     }
 }
 

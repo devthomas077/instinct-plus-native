@@ -137,6 +137,10 @@ object Fcm {
             .put("model", android.os.Build.MODEL)
             .put("device", android.os.Build.MODEL)
             .put("manufacturer", android.os.Build.MANUFACTURER)
+            // The same id the device ping sends, so the token row and the device row are one
+            // device instead of two strangers.
+            .put("install_id", com.thomas0maged.relay.data.Device.installId(ctx))
+            .put("id", com.thomas0maged.relay.data.Device.installId(ctx))
             .toString()
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
