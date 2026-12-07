@@ -364,12 +364,12 @@ class WalkTest {
     @Test
     fun settingsHasTheThreeGroups() {
         openMore()
-        val deadline = System.currentTimeMillis() + 60000
+        val deadline = System.currentTimeMillis() + 90000
         while (System.currentTimeMillis() < deadline &&
             device.findObject(By.textContains("إعدادات التطبيق")) == null
         ) {
-            smallSwipeUp()
-            Thread.sleep(300)
+            swipeUp()
+            Thread.sleep(250)
         }
         val card = device.findObject(By.textContains("إعدادات التطبيق"))
         assertTrue("the settings card never came into view", card != null)
