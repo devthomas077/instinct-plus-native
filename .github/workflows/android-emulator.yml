@@ -46,8 +46,32 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Robolectric fetches its android-all jar from Maven Central on the first run and keeps it
+      # under ~/.m2, which setup-gradle does not cache. Without this, every run downloads it again
+      # and a single network blip fails the job before the walk ever starts.
+      - name: Cache the Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
       - name: Unit tests
-        run: gradle testReleaseUnitTest --console=plain
+        run: |
+          # The unit tests need a jar that Robolectric downloads; a runner network blip must not
+          # cost us the whole walk. Two attempts, then the job fails for real.
+          for attempt in 1 2; do
+            echo "unit tests, attempt $attempt"
+            if gradle testReleaseUnitTest --console=plain; then
+              exit 0
+            fi
+            echo "attempt $attempt failed"
+            if [ "$attempt" = "2" ]; then
+              exit 1
+            fi
+            sleep 15
+          done
 
       - name: The speech loop, real Arabic through the worker
         run: python3 ci/speech_loop.py
