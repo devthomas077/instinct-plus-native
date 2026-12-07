@@ -5,3 +5,6 @@ local.properties
 *.iml
 .idea/
 screenshots/
+
+# Vendored open-source trees: audit copies on disk, not in git (they are re-clonable by SHA).
+third_party/
