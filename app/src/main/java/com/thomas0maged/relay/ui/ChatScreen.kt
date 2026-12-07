@@ -2425,7 +2425,7 @@ private fun Composer(
     val vs by com.thomas0maged.relay.voice.Voice.state.collectAsStateWithLifecycle()
     val listening = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.LISTENING
     val speaking = vs.mode == com.thomas0maged.relay.voice.Voice.Mode.SPEAKING
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Bg)
