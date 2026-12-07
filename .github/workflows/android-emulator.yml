@@ -87,7 +87,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-log
-          path: instrumentation.txt
+          path: |
+            instrumentation.txt
+            logcat.txt
+            activities.txt
+            windows.txt
           if-no-files-found: warn
 
       - name: Keep the APK

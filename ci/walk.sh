@@ -21,12 +21,16 @@ adb install -r -t "$TESTAPK"
 
 rm -rf screenshots && mkdir -p screenshots
 
+adb logcat -c || true
 set +e
 adb shell am instrument -w -r \
   -e class "$PKG.WalkTest" \
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
 set -e
 
+adb logcat -d > logcat.txt || true
+adb shell dumpsys activity activities > activities.txt || true
+adb shell dumpsys window windows > windows.txt || true
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true

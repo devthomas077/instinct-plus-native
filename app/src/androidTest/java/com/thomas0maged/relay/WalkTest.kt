@@ -38,6 +38,11 @@ class WalkTest {
         // Arabic, the way he reads it, and no first-run sheet standing in the way.
         prefs().edit().putString("lang", "ar").putString("notif.asked", "1").commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        try {
+            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+            FileOutputStream(File(dir, "tree-launch.xml")).use { device.dumpWindowHierarchy(it) }
+        } catch (e: Exception) {
+        }
         waitFor("chat header", "☰", 30000)
     }
 
@@ -49,7 +54,18 @@ class WalkTest {
     private fun prefs() = ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE)
 
     private fun waitFor(what: String, text: String, ms: Long = 20000) {
-        if (!device.wait(Until.hasObject(By.text(text)), ms)) fail("$what never appeared (looked for «$text»)")
+        if (device.wait(Until.hasObject(By.text(text)), ms)) return
+        // Keep the evidence: a picture of whatever is on screen, and the node tree.
+        try {
+            shot("fail-" + what.replace(' ', '-'))
+        } catch (e: Exception) {
+        }
+        try {
+            val f = File(File(ctx.getExternalFilesDir(null), "shots"), "tree-" + what.replace(' ', '-') + ".xml")
+            FileOutputStream(f).use { device.dumpWindowHierarchy(it) }
+        } catch (e: Exception) {
+        }
+        fail("$what never appeared (looked for «$text»)")
     }
 
     private fun tap(text: String) {
