@@ -1081,18 +1081,20 @@ def main():
         back fails once and the row is marked waiting for the network, which is not the state
         this frame is for."""
         for _ in range(20):
-            try:
-                if sh("ping", "-c", "1", "-W", "2", "8.8.8.8").returncode == 0:
-                    return True
-            except Exception as e:  # noqa: BLE001
-                log("ping failed", e)
-            time.sleep(1.5)
-        log("network never came back before the waiting-state shot")
+            ns = nodes()
+            if any((n["text"] or "") in ("متصل", "Connected") for n in ns):
+                return True
+            time.sleep(1.0)
+        log("the app never said it was connected before the waiting-state shot")
         return False
 
     def generating_block():
         to_chat()
         wait_online()
+        # The newest row has to be in view before the send. Otherwise the frame catches the list
+        # animating down from an older long answer and his own message is still off screen.
+        swipe_up(2)
+        time.sleep(1.2)
         ns = nodes()
         field = edit_field(ns)
         if not field:
@@ -1236,6 +1238,8 @@ def main():
 
         def en_generating():
             to_chat()
+            swipe_up(2)
+            time.sleep(1.2)
             field = edit_field(nodes())
             if not field:
                 raise RuntimeError("no composer in English")
