@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -318,6 +319,23 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
             )
             Text(if (lang == "ar") "إعدادات النظام" else "System settings", color = Accent, fontSize = 12.sp)
+        }
+        // Whether this phone is actually registered for push, read from the last attempt.
+        var pushOk by remember { mutableStateOf(com.thomas0maged.relay.push.Fcm.isRegistered(ctx)) }
+        var pushWhy by remember { mutableStateOf(com.thomas0maged.relay.push.Fcm.lastError(ctx)) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(2500)
+            pushOk = com.thomas0maged.relay.push.Fcm.isRegistered(ctx)
+            pushWhy = com.thomas0maged.relay.push.Fcm.lastError(ctx)
+        }
+        Text(
+            if (pushOk) (if (lang == "ar") "الإشعارات على التليفون ده: متسجلة ✓" else "Push on this phone: registered")
+            else (if (lang == "ar") "الإشعارات على التليفون ده: لسه مش متسجلة" else "Push on this phone: not registered yet"),
+            color = if (pushOk) Accent else Color(0xFFE5484D),
+            fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+        )
+        if (!pushOk && pushWhy.isNotBlank()) {
+            Text(pushWhy, color = TextDim, fontSize = 11.sp)
         }
         Text(
             if (lang == "ar") "المحادثة محفوظة على التليفون وبتتقرا من غير نت."

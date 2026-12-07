@@ -29,6 +29,26 @@ import java.util.concurrent.TimeUnit
 object Fcm {
     const val CH = "instinct"
     const val PREF_TOKEN = "fcm.token"
+    const val PREF_OK = "fcm.registered"
+    const val PREF_WHY = "fcm.lastError"
+    const val PREF_AT = "fcm.lastTry"
+
+    private fun prefs(ctx: Context) =
+        ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE)
+
+    /** True once the worker has answered 2xx for this token. Settings shows this line. */
+    fun isRegistered(ctx: Context): Boolean = prefs(ctx).getBoolean(PREF_OK, false)
+
+    /** The last reason registration did not land, for the settings line and the log. */
+    fun lastError(ctx: Context): String = prefs(ctx).getString(PREF_WHY, "").orEmpty()
+
+    private fun note(ctx: Context, ok: Boolean, why: String) {
+        prefs(ctx).edit()
+            .putBoolean(PREF_OK, ok)
+            .putString(PREF_WHY, if (ok) "" else why)
+            .putLong(PREF_AT, System.currentTimeMillis())
+            .apply()
+    }
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -53,9 +73,10 @@ object Fcm {
                     else "ok …" + token.takeLast(6))
                 )
                 if (!token.isNullOrBlank()) {
-                    ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE).edit()
-                        .putString(PREF_TOKEN, token).apply()
-                    Thread { send(ctx, token) }.start()
+                    prefs(ctx).edit().putString(PREF_TOKEN, token).apply()
+                    // The token is kept whether or not the send lands, so a later launch
+                    // retries with it instead of waiting for a refresh that may never come.
+                    Thread { register(ctx, token) }.start()
                 }
             }
         } catch (e: Exception) {
@@ -84,7 +105,28 @@ object Fcm {
         BuildConfig.RELAY_BASE.trimEnd('/') + "/devicetoken"
     )
 
-    fun send(ctx: Context, token: String) {
+    /**
+     * Sends the token, and when that fails keeps trying with a backoff while the app is
+     * alive. The token stays in prefs the whole time, so the next launch tries again too.
+     */
+    fun register(ctx: Context, token: String) {
+        val waits = longArrayOf(0, 30_000, 120_000, 300_000, 900_000)
+        var lastWhy = ""
+        for ((i, w) in waits.withIndex()) {
+            if (w > 0) try { Thread.sleep(w) } catch (e: InterruptedException) { return }
+            if (send(ctx, token)) return
+            lastWhy = lastError(ctx)
+            com.thomas0maged.relay.data.ActionLog.add(
+                ctx, "fcm retry " + (i + 1) + "/" + waits.size + " after: " + lastWhy
+            )
+            // A token the server refuses outright will not start working on its own.
+            if (lastWhy.startsWith("token rejected")) return
+        }
+        com.thomas0maged.relay.data.ActionLog.add(ctx, "fcm gave up this launch: " + lastWhy)
+    }
+
+    /** True when one of the two routes took the token. */
+    fun send(ctx: Context, token: String): Boolean {
         val body = JSONObject()
             .put("token", token)
             .put("platform", "android")
@@ -112,14 +154,20 @@ object Fcm {
                     com.thomas0maged.relay.data.ActionLog.add(
                         ctx, "devicetoken " + shape + " " + r.code + " " + resp
                     )
-                    if (r.isSuccessful) return
+                    if (r.isSuccessful) {
+                        note(ctx, true, "")
+                        return true
+                    }
+                    note(ctx, false, "HTTP " + r.code + " " + resp.take(60))
                 }
             } catch (e: Exception) {
+                note(ctx, false, "network: " + (e.message ?: "failed"))
                 com.thomas0maged.relay.data.ActionLog.add(
                     ctx, "devicetoken " + shape + " failed: " + (e.message ?: "")
                 )
             }
         }
+        return false
     }
 
     /** Tapping the notification lands on the chat. */
@@ -153,7 +201,7 @@ object Fcm {
 class FcmService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         getSharedPreferences("relay.prefs", MODE_PRIVATE).edit().putString(Fcm.PREF_TOKEN, token).apply()
-        Thread { Fcm.send(this, token) }.start()
+        Thread { Fcm.register(this, token) }.start()
     }
 
     override fun onMessageReceived(m: RemoteMessage) {

@@ -99,7 +99,12 @@ class MainActivity : ComponentActivity() {
                 // WebView shell is kept in the code but unreachable: Thomas asked for everything native.
                 var shellMode by remember { mutableStateOf(false) }
                 if (!unlocked) {
-                    PinScreen(lang = Prefs.lang(this), onDone = { unlocked = true })
+                    PinScreen(lang = Prefs.lang(this), onDone = {
+                        unlocked = true
+                        // The unlock is this app's sign-in: the token is registered again here,
+                        // not only once at cold start, so a failed first try heals without a restart.
+                        com.thomas0maged.relay.push.Fcm.start(this)
+                    })
                 } else if (Prefs.get(this, "lock.device", "0") == "1" && !deviceUnlocked) {
                     Column(
                         modifier = Modifier.fillMaxSize().background(Bg).padding(28.dp),
