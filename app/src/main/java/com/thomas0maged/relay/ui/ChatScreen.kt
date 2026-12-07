@@ -260,6 +260,12 @@ fun ChatScreen(
     }
     LaunchedEffect(messages.lastOrNull()?.id) {
         val last = messages.lastOrNull() ?: return@LaunchedEffect
+        // The home-screen widget shows the newest answer, so it is written as answers land.
+        if (!last.isOut && !last.pending && last.body.isNotBlank()) {
+            com.thomas0maged.relay.widget.InstinctWidget.remember(
+                ctx, last.body, System.currentTimeMillis()
+            )
+        }
         if (voiceTurn && !last.isOut && !last.pending) {
             voiceTurn = false
             com.thomas0maged.relay.voice.Voice.speak(ctx, last.body)

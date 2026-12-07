@@ -16,8 +16,8 @@ android {
         applicationId = "com.thomas0maged.relay"
         minSdk = 24
         targetSdk = 35
-        versionCode = 60
-        versionName = "1.59.0"
+        versionCode = 61
+        versionName = "1.59.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_KEY", "\"" + ((project.findProperty("geminiKey") as String?) ?: "") + "\"")
         buildConfigField("String", "GROQ_KEY", "\"" + ((project.findProperty("groqKey") as String?) ?: "") + "\"")

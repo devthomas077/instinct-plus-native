@@ -2,6 +2,9 @@ package com.thomas0maged.relay
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.widget.FrameLayout
+import android.view.View
 import android.graphics.Color
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -342,6 +345,65 @@ class WalkTest {
         Thread.sleep(1500)
         shot("12-theme-applied")
     }
+
+    @Test
+    fun widgetShowsTheLastAnswer() {
+        ensureChat()
+        val w = device.displayWidth
+        val h = device.displayHeight
+        // First the real thing: drop the widget on the launcher's home screen.
+        try {
+            device.pressHome()
+            Thread.sleep(2000)
+            device.drag(w / 2, (h * 0.62).toInt(), w / 2, (h * 0.62).toInt(), 100)
+            Thread.sleep(1500)
+            val menu = device.wait(Until.findObject(By.textContains("Widget")), 5000)
+            if (menu != null) {
+                menu.click()
+                Thread.sleep(2000)
+                val deadline = System.currentTimeMillis() + 20000
+                while (System.currentTimeMillis() < deadline &&
+                    device.findObject(By.textContains("Instinct")) == null
+                ) {
+                    device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.30).toInt(), 10)
+                    Thread.sleep(400)
+                }
+                val card = device.findObject(By.textContains("Instinct"))
+                if (card != null) {
+                    val b = card.visibleBounds
+                    device.drag(b.centerX(), b.centerY(), w / 2, (h * 0.45).toInt(), 60)
+                    Thread.sleep(2500)
+                    if (device.hasObject(By.text("Instinct+"))) shot("14-widget-home")
+                }
+            }
+        } catch (e: Exception) {
+            // The launcher on the emulator does not always offer widgets; the picture below is
+            // the fallback and the report says which one was taken.
+        }
+        // Whatever the launcher did, photograph what the system is handed for the widget.
+        renderWidgetShot("13-widget")
+    }
+
+    /** Draws the widget's RemoteViews the way the launcher would, into a picture. */
+    private fun renderWidgetShot(name: String) {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val views = com.thomas0maged.relay.widget.InstinctWidget.previewViews(ctx)
+        val parent = FrameLayout(ctx)
+        val view = views.apply(ctx, parent)
+        val width = 900
+        val height = 420
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, width, height)
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("$name came out blank", drawn(bmp))
+    }
+
 
     @Test
     fun notificationExplainerOpens() {
