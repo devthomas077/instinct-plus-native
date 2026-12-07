@@ -93,6 +93,13 @@ class WalkTest {
 
     private fun tap(text: String) {
         val node = device.wait(Until.findObject(By.text(text)), 20000)
+        if (node == null) {
+            // Keep the evidence of what was on screen instead of the button that was expected.
+            try {
+                shot("fail-tap")
+            } catch (e: Exception) {
+            }
+        }
         assertTrue("nothing on screen to tap: «$text»", node != null)
         node!!.click()
         device.waitForIdle()
@@ -112,6 +119,7 @@ class WalkTest {
         x!!.click()
         device.waitForIdle()
         assertTrue("the sheet «$marker» would not close", device.wait(Until.gone(By.text(marker)), 10000))
+        ensureChat()
     }
 
     /** A tap that lands while a screen is still settling is retried once. */
