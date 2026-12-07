@@ -176,11 +176,11 @@ class WalkTest {
         ensureChat()
         shot("01-chat")
 
-        // The attach button on this composer is a plus; the paperclip left the app.
+        // The attach button on this composer is a plus, and the sheet it opens is «إضافة».
         tap("+")
-        waitFor("files sheet", "الملفات واللينكات")
+        waitFor("attach sheet", "إضافة")
         shot("02-files")
-        closeSheet("الملفات واللينكات")
+        closeSheet("إضافة")
 
         tap("🔍")
         // The sheet's only ✕ is its close button; the title «بحث» also names the search chip.
@@ -298,6 +298,23 @@ class WalkTest {
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
     }
 
+    /** The ⋯ on the header opens the sheet that carries Settings and the language row. */
+    private fun openHeaderSheet() {
+        val more = device.wait(Until.findObject(By.desc("المزيد")), 20000)
+        assertTrue("there is no ⋯ on the header", more != null)
+        more!!.click()
+        device.waitForIdle()
+        Thread.sleep(900)
+    }
+
+    /** The language row lives in the ⋯ sheet and is named after the language it switches to. */
+    private fun switchLanguage() {
+        openHeaderSheet()
+        tapAny("العربية", "English")
+        Thread.sleep(1800)
+        ensureChat()
+    }
+
     /** Sidebar, then More, then scroll down to the skills list. */
     private fun openSkills() {
         openMore()
@@ -320,9 +337,8 @@ class WalkTest {
         // Back to the chat, switch the language with the header button, and look again.
         repeat(8) { swipeDown() }
         tap("رجوع")
-        // The header button names the other language, so take whichever one is showing.
-        tapAny("العربية", "English")
-        Thread.sleep(1500)
+        // The row in the ⋯ sheet names the other language, so take whichever one is showing.
+        switchLanguage()
         openSkills()
         shot("10-skills-en")
     }
@@ -425,11 +441,7 @@ class WalkTest {
     fun englishMarkdownReplyShowsItsShape() {
         ensureChat()
         // The worker answers in the language the app is in, so ask from the English look.
-        val english = device.findObject(By.text("English"))
-        if (english != null) {
-            english.click()
-            Thread.sleep(1500)
-        }
+        switchLanguage()
         typeAndSend(MD_PROMPT)
         // The answer comes back through the worker; give it room, then look for the shape.
         var shaped = false
@@ -441,11 +453,7 @@ class WalkTest {
         swipeUp()
         Thread.sleep(600)
         shot(if (shaped) "20-md-en-reply" else "fail-md-en-reply")
-        val arabic = device.findObject(By.text("عربي"))
-        if (arabic != null) {
-            arabic.click()
-            Thread.sleep(1500)
-        }
+        switchLanguage()
     }
 
     /** Typing "/" has to list the two commands above the box, and a tap has to run one. */
@@ -507,9 +515,8 @@ class WalkTest {
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
-        val gear = device.wait(Until.findObject(By.desc("الإعدادات")), 20000)
-        assertTrue("there is no settings button on the header", gear != null)
-        gear!!.click()
+        openHeaderSheet()
+        tap("الإعدادات")
         Thread.sleep(1800)
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
             val deadline = System.currentTimeMillis() + 25000
