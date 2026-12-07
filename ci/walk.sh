@@ -33,22 +33,44 @@ adb shell am instrument -w -r \
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
 set -e
 
-# Offline phase: network off, app force-stopped, then one test that only has the phone to
-# read from. It runs on its own because force-stop would kill a runner living in the app.
+# Offline phase: network off, app killed, then the passes that only have the phone to read
+# from and write to. Each pass is its own instrumentation run because force-stop would kill
+# a runner living inside the app process.
 echo "offline phase"
 adb shell svc wifi disable || true
 adb shell svc data disable || true
 sleep 4
 adb shell am force-stop "$PKG"
 sleep 2
+
+run_one() {
+  adb shell am instrument -w -r \
+    -e class "$PKG.WalkTest#$1" \
+    "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
+}
+
 set +e
-adb shell am instrument -w -r \
-  -e class "$PKG.WalkTest#offlineStillShowsTheConversation" \
-  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
-set -e
+run_one offlineStillShowsTheConversation
+run_one offlineQueuesWhileTheNetworkIsOff
+# The app dies with the rows still queued; they have to survive that.
+adb shell am force-stop "$PKG"
+sleep 2
 adb shell svc wifi enable || true
 adb shell svc data enable || true
-sleep 2
+sleep 6
+run_one queuedMessagesGoOutWhenTheNetworkReturns
+set -e
+
+# The offline passes send real messages to the relay. They are found by their marker and
+# hard-deleted, then the list is read back to prove nothing of theirs is left.
+RELAY="https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN"
+if command -v curl > /dev/null; then
+  for id in $(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(' '.join(m['id'] for m in json.load(sys.stdin).get('messages',[]) if 'فحص أوفلاين' in (m.get('body') or '')))" 2>/dev/null); do
+    curl -s -X POST "$RELAY/api/delete" -H "content-type: application/json" -d "{\"id\":\"$id\"}" > /dev/null || true
+  done
+  left=$(curl -s "$RELAY/api/messages" | python3 -c "import sys,json;print(sum(1 for m in json.load(sys.stdin).get('messages',[]) if 'فحص أوفلاين' in (m.get('body') or '')))" 2>/dev/null || echo "?")
+  echo "offline test rows left on the relay: $left"
+fi
 
 adb logcat -d > logcat.txt || true
 adb shell dumpsys activity activities > activities.txt || true
@@ -58,7 +80,7 @@ adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true
 
 ok_lines=$(grep -cE "^OK \([0-9]+ test" instrumentation.txt || true)
-if [ "${ok_lines:-0}" -lt 2 ]; then
+if [ "${ok_lines:-0}" -lt 4 ]; then
   echo "the walk failed on the emulator - see instrumentation.txt"
   exit 1
 fi

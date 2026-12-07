@@ -362,6 +362,53 @@ class WalkTest {
     }
 
     @Test
+    fun offlineQueuesWhileTheNetworkIsOff() {
+        ensureChat()
+        Thread.sleep(4000)
+        typeAndSend("فحص أوفلاين ١")
+        typeAndSend("فحص أوفلاين ٢")
+        assertTrue(
+            "no row says it is waiting for the network",
+            device.wait(Until.hasObject(By.textContains("مستنية الشبكة")), 25000)
+        )
+        val waiting = device.findObjects(By.textContains("مستنية الشبكة"))
+        assertTrue("expected two waiting rows, saw " + waiting.size, waiting.size >= 2)
+        shot("18-offline-queued")
+    }
+
+    @Test
+    fun queuedMessagesGoOutWhenTheNetworkReturns() {
+        // The network came back and the app was killed in between: the queue has to empty
+        // itself, in the order it was written, without a tap.
+        ensureChat()
+        val deadline = System.currentTimeMillis() + 120000
+        while (System.currentTimeMillis() < deadline &&
+            device.hasObject(By.textContains("مستنية الشبكة"))
+        ) {
+            Thread.sleep(2500)
+        }
+        assertTrue(
+            "the queued rows never went out on their own",
+            !device.hasObject(By.textContains("مستنية الشبكة"))
+        )
+        shot("19-offline-sent")
+    }
+
+    /** Types into the composer and sends, the way a thumb does. */
+    private fun typeAndSend(text: String) {
+        val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
+        assertTrue("there is no box to type in", box != null)
+        box!!.click()
+        Thread.sleep(400)
+        box.text = text
+        Thread.sleep(600)
+        val send = device.wait(Until.findObject(By.text("↑")), 10000)
+        assertTrue("there is no send button", send != null)
+        send!!.click()
+        Thread.sleep(1200)
+    }
+
+    @Test
     fun settingsHasTheThreeGroups() {
         openMore()
         val deadline = System.currentTimeMillis() + 90000
