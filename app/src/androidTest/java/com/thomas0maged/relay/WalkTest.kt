@@ -179,11 +179,10 @@ class WalkTest {
         shot("03-search")
         closeSheet("✕")
 
-        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
+        tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         shot("04-sidebar")
 
-        tap("كل الأدوات في More")
-        waitFor("More screen", "مهارات وأدوات")
+        openMore()
         shot("05-more")
 
         tap("المحكمة")
@@ -235,12 +234,24 @@ class WalkTest {
         Thread.sleep(350)
     }
 
-    /** Sidebar, then More, then scroll down to the skills list. */
-    private fun openSkills() {
+    /** The sidebar is a long list; the More entry sits under everything else. */
+    private fun openMore() {
         ensureChat()
-        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
+        tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
+        var tries = 0
+        while (tries < 8 && device.findObject(By.text("كل الأدوات في More")) == null &&
+            device.findObject(By.text("All tools in More")) == null
+        ) {
+            swipeUp()
+            tries++
+        }
         tapContaining("More")
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
+    }
+
+    /** Sidebar, then More, then scroll down to the skills list. */
+    private fun openSkills() {
+        openMore()
         var tries = 0
         while (tries < 8 && !device.hasObject(By.text("Walk me through it"))) {
             swipeUp()
@@ -266,10 +277,7 @@ class WalkTest {
 
     @Test
     fun themePickerShowsTheWorkersThemes() {
-        ensureChat()
-        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
-        tapContaining("More")
-        waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
+        openMore()
         var tries = 0
         while (tries < 10 && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
             swipeUp()
