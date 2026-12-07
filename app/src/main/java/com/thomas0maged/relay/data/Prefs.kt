@@ -6,6 +6,7 @@ import java.util.Locale
 object Prefs {
     private const val FILE = "relay.prefs"
     private const val LANG = "lang"
+    private const val DIALECT = "dialect"
 
     /** Arabic until he picks otherwise: this is his app, and one language everywhere. */
     fun lang(context: Context): String {
@@ -19,6 +20,14 @@ object Prefs {
 
     fun put(context: Context, key: String, value: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(key, value).apply()
+    }
+
+    /** Which Arabic the assistant answers in. Empty means "let the server decide". */
+    fun dialect(context: Context): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(DIALECT, "") ?: ""
+
+    fun setDialect(context: Context, id: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(DIALECT, id).apply()
     }
 
     fun setLang(context: Context, lang: String) {

@@ -38,10 +38,26 @@ class RelayApi(private val base: String) {
         onDelta: (String) -> Unit,
         onDone: (org.json.JSONObject) -> Unit,
         onError: (String) -> Unit,
-        onOpen: () -> Unit = {}
+        onOpen: () -> Unit = {},
+        dialect: String? = null,
+        history: List<Pair<String, String>>? = null,
+        fork: Boolean = false,
+        onStart: (org.json.JSONObject) -> Unit = {}
     ) {
         val payload = JSONObject().put("text", text)
         if (!model.isNullOrBlank()) payload.put("model", model)
+        if (!dialect.isNullOrBlank()) payload.put("dialect", dialect)
+        // A fork sends the branch it is standing in; the plain chat sends nothing and the
+        // server reads the thread itself.
+        // A fork is generated but never stored: the server thread stays exactly as it was.
+        if (fork) payload.put("fork", true)
+        if (!history.isNullOrEmpty()) {
+            val arr = JSONArray()
+            for ((role, content) in history) {
+                arr.put(JSONObject().put("role", role).put("content", content))
+            }
+            payload.put("history", arr)
+        }
         val req = Request.Builder().url(base + "api/chat_stream")
             .header("Accept", "text/event-stream")
             .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
@@ -68,6 +84,9 @@ class RelayApi(private val base: String) {
                         try {
                             val o = JSONObject(data)
                             when (event) {
+                                // The server names the send before it starts, so a client that
+                                // loses the stream can ask api/reply_status about it later.
+                                "start" -> onStart(o)
                                 "delta" -> onDelta(o.optString("text"))
                                 "done" -> {
                                     onDone(o)
@@ -85,6 +104,13 @@ class RelayApi(private val base: String) {
             }
         }
     }
+
+    /**
+     * What a send that lost its stream became. The worker runs the generation as a job and
+     * writes the reply itself, so this answers "pending" or the reply, minutes later.
+     */
+    fun replyStatus(messageId: String): org.json.JSONObject =
+        getJson("api/reply_status?message_id=" + java.net.URLEncoder.encode(messageId, "UTF-8"))
 
     /** Server-side schedule: the worker sends it even when the phone is off. */
     fun schedule(body: String, atIso: String, model: String?): org.json.JSONObject {

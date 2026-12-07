@@ -18,7 +18,9 @@ data class Msg(
     val fileSize: Long = 0L,
     val error: String? = null,
     /** meta.model from the worker: which model actually wrote this reply. */
-    val model: String? = null
+    val model: String? = null,
+    /** "main", or the id of the fork this row belongs to. */
+    val branch: String = "main"
 ) {
     val isOut: Boolean get() = direction == "out"
 }

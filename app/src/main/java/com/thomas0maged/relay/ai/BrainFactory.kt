@@ -24,8 +24,17 @@ object BrainFactory {
     }
 
     fun key(ctx: Context, provider: String): String {
+        // Keys live in the Keystore-backed vault; a plaintext key from an older build is
+        // moved in once and removed. See lift/PROVENANCE.md.
+        val vault = com.thomas0maged.relay.security.KeyVault(ctx)
+        val sealed = vault.get(provider)
+        if (!sealed.isNullOrBlank()) return sealed
         val stored = Prefs.get(ctx, "key." + provider, "")
-        if (stored.isNotBlank()) return stored
+        if (stored.isNotBlank()) {
+            vault.save(provider, stored)
+            Prefs.put(ctx, "key." + provider, "")
+            return stored
+        }
         return when (provider) {
             GEMINI -> BuildConfig.GEMINI_KEY
             GROQ -> BuildConfig.GROQ_KEY

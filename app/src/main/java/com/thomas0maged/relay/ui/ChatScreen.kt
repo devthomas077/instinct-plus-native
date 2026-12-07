@@ -70,6 +70,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -117,6 +118,7 @@ fun ChatScreen(
     onVoiceConsumed: () -> Unit = {}
 ) {
     val messages by vm.messages.collectAsStateWithLifecycle()
+    val branch by vm.branch.collectAsStateWithLifecycle()
     val archiveCutoff by vm.archiveCutoff.collectAsStateWithLifecycle()
     // The welcome card used to flash for a second on every cold start, before the first sync
     // landed, so the app looked empty then filled itself. Nothing shows until it can be true.
@@ -652,6 +654,9 @@ fun ChatScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (branch != "main") {
+                            item { BranchBar(lang = lang, onBack = { vm.leaveBranch() }) }
+                        }
                         item {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -2951,3 +2956,30 @@ private object ModelNames {
 }
 
 private fun modelName(id: String): String = ModelNames.of(id)
+
+/** Shown while a fork is open, so the chat never looks like the main one by mistake. */
+@Composable
+private fun BranchBar(lang: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SurfaceCol)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (lang == "ar") "أنت في فرع" else "You are in a fork",
+            color = TextDim,
+            fontSize = 12.5.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = if (lang == "ar") "رجوع للأصل" else "Back to main",
+            color = Accent,
+            fontSize = 12.5.sp,
+            modifier = Modifier.clickable { onBack() }
+        )
+    }
+}

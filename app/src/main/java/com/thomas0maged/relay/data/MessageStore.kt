@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 4) {
+class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -27,7 +27,8 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                 "file_kind TEXT," +
                 "file_name TEXT," +
                 "file_size INTEGER NOT NULL DEFAULT 0," +
-                "model TEXT" +
+                "model TEXT," +
+                "branch TEXT NOT NULL DEFAULT 'main'" +
                 ")"
         )
     }
@@ -41,9 +42,45 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         }
         // meta.model from the worker: the reply keeps the name of the model that wrote it.
         if (oldVersion < 4) db.execSQL("ALTER TABLE messages ADD COLUMN model TEXT")
+        // A fork lives beside the chat it came from, in the same table, tagged with its branch.
+        if (oldVersion < 5) db.execSQL("ALTER TABLE messages ADD COLUMN branch TEXT NOT NULL DEFAULT 'main'")
     }
 
     fun all(): List<Msg> = read("SELECT * FROM messages ORDER BY created_at ASC, rowid ASC", null)
+
+    /** One branch, oldest first. A fork lives beside the chat it came from, never inside it. */
+    fun branch(id: String): List<Msg> =
+        read("SELECT * FROM messages WHERE branch = ? ORDER BY created_at ASC, rowid ASC", arrayOf(id))
+
+    /**
+     * Copies every row up to and including [fromId] into a new branch, so a "what if" can be
+     * tried without the main chat ever seeing the dead end. Pure copy: the source is untouched.
+     * Returns how many rows were copied, 0 when the message is not there.
+     */
+    fun fork(fromId: String, branch: String, from: String = "main"): Int {
+        val rows = branch(from)
+        val cut = rows.indexOfFirst { it.id == fromId }
+        if (cut < 0) return 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            var n = 0
+            for (m in rows.subList(0, cut + 1)) {
+                val v = values(m)
+                v.put("id", "fork-" + java.util.UUID.randomUUID().toString())
+                v.put("branch", branch)
+                v.put("pending", 0)
+                v.put("failed", 0)
+                v.put("state", "sent")
+                db.insert("messages", null, v)
+                n++
+            }
+            db.setTransactionSuccessful()
+            return n
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     fun queued(): List<Msg> =
         read("SELECT * FROM messages WHERE pending = 1 AND state = 'queued' AND attempts < 5 ORDER BY created_at ASC", null)
@@ -92,6 +129,9 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                         // size as the model ("ردّ بـ 0").
                         model = c.getColumnIndex("model").let { i ->
                             if (i < 0 || c.isNull(i)) null else c.getString(i)
+                        },
+                        branch = c.getColumnIndex("branch").let { i ->
+                            if (i < 0 || c.isNull(i)) "main" else c.getString(i)
                         }
                     )
                 )
@@ -154,5 +194,6 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         put("file_name", m.fileName)
         put("file_size", m.fileSize)
         put("model", m.model)
+        put("branch", m.branch)
     }
 }

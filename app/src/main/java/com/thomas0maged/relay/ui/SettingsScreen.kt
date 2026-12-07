@@ -41,11 +41,25 @@ import com.thomas0maged.relay.ai.Turn
 import com.thomas0maged.relay.data.Prefs
 import kotlinx.coroutines.launch
 
+private data class DialectChoice(val id: String, val ar: String, val en: String)
+
+private val DIALECTS = listOf(
+    DialectChoice("", "تلقائي", "Auto"),
+    DialectChoice("msa", "فصحى", "Fusha"),
+    DialectChoice("egyptian", "مصري", "Egyptian"),
+    DialectChoice("gulf", "خليجي", "Gulf"),
+    DialectChoice("levantine", "شامي", "Levantine"),
+    DialectChoice("maghrebi", "مغاربي", "Maghrebi"),
+    DialectChoice("algerian", "جزائري", "Algerian")
+)
+
 @Composable
 fun SettingsScreen(lang: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val results = remember { mutableStateMapOf<String, String>() }
+    val vault = remember { com.thomas0maged.relay.security.KeyVault(ctx) }
+    var dialect by remember { mutableStateOf(Prefs.dialect(ctx)) }
     var order by remember { mutableStateOf(BrainFactory.order(ctx)) }
     // Declared here because the confirm dialog sits above the row that opens it.
     var confirmErase by remember { mutableStateOf(false) }
@@ -64,6 +78,29 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
             Text(Strings.t(lang, "settings"), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+
+        // Arabic dialect: the prompt text comes from the server, the choice is kept on the phone.
+        Text(
+            if (lang == "ar") "اللهجة اللي أرد بيها" else "The Arabic I answer in",
+            color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            for (row in DIALECTS.chunked(4)) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    for (d in row) {
+                        TextButton(onClick = { Prefs.setDialect(ctx, d.id); dialect = d.id }) {
+                            Text(
+                                if (lang == "ar") d.ar else d.en,
+                                color = if (dialect == d.id) Accent else TextDim,
+                                fontSize = 13.sp,
+                                fontWeight = if (dialect == d.id) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -151,7 +188,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 val hasKey = BrainFactory.hasKey(ctx, id)
                 OutlinedTextField(
                     value = key,
-                    onValueChange = { key = it; Prefs.put(ctx, "key." + id, it) },
+                    onValueChange = { key = it; vault.save(id, it) },
                     label = {
                         Text(
                             if (hasKey) Strings.t(lang, "settings.keySet") else Strings.t(lang, "settings.key"),
@@ -316,7 +353,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit) {
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        for (id in order) Prefs.put(ctx, "key." + id, "")
+                        for (id in order) { vault.delete(id); Prefs.put(ctx, "key." + id, "") }
                         confirmErase = false
                     }) { Text(if (lang == "ar") "امسح" else "Erase", color = Color(0xFFE5484D), fontSize = 13.sp) }
                 },

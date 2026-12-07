@@ -57,9 +57,32 @@ class Repo(context: Context) {
     private fun publish() {
         // The worker keeps soft-deleted rows in api/messages with an empty body.
         // Rendering them produced empty bubbles, so they never reach the UI.
-        _messages.value = store.all().filter { m ->
+        // The chat shows one branch at a time: "main" unless a fork is open.
+        _messages.value = store.branch(activeBranch()).filter { m ->
             !m.deleted && (visibleText(m.body) || m.fileId != null)
         }
+    }
+
+    /** Which branch the chat is showing: "main" or a fork id. */
+    fun activeBranch(): String = Prefs.get(appCtx, "branch", "main")
+
+    suspend fun switchBranch(id: String) = withContext(Dispatchers.IO) {
+        Prefs.put(appCtx, "branch", if (id.isBlank()) "main" else id)
+        publish()
+    }
+
+    /**
+     * Copies the chat up to [messageId] into a new branch and opens it. The main
+     * chat keeps every message it had; the dead end lives only inside the branch.
+     */
+    suspend fun forkFrom(messageId: String): Int = withContext(Dispatchers.IO) {
+        val id = "fork-" + System.currentTimeMillis().toString(36)
+        val n = store.fork(messageId, id, activeBranch())
+        if (n > 0) {
+            Prefs.put(appCtx, "branch", id)
+            publish()
+        }
+        n
     }
 
     suspend fun loadLocal() = withContext(Dispatchers.IO) {
@@ -69,7 +92,8 @@ class Repo(context: Context) {
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
         try {
             val remote = api.messages()
-            val waiting = store.all().filter { it.pending }
+            // Only the main thread is reconciled with the server; a fork's rows are local.
+            val waiting = store.all().filter { it.pending && it.branch == "main" }
             for (m in remote) store.upsert(m)
             for (p in waiting) {
                 val landed = remote.any { r -> r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt) }
@@ -105,6 +129,43 @@ class Repo(context: Context) {
             for (m in stale) store.markFailed(m.id, "مفيش رد من السيرفر — دوس تعيد")
             publish()
         }
+    }
+
+    /**
+     * Sends the server finished while the app was closed. The worker writes the reply row
+     * itself, so nothing is lost; this only brings it into the phone's own database.
+     */
+    suspend fun recoverAnswered() = withContext(Dispatchers.IO) {
+        val all = store.all()
+        val answered = all.mapNotNull { it.quoteId }.toSet()
+        val now = System.currentTimeMillis()
+        val waiting = all.filter { m ->
+            m.direction == "out" && !m.deleted && !answered.contains(m.id) &&
+                ageMs(m.createdAt, now) > 20_000L
+        }
+        for (m in waiting.take(5)) {
+            val o = try {
+                api.replyStatus(m.id)
+            } catch (e: Exception) {
+                continue
+            }
+            if (o.optString("state") != "done") continue
+            val r = o.optJSONObject("reply") ?: continue
+            val id = r.optString("id")
+            if (id.isBlank()) continue
+            store.upsert(
+                Msg(
+                    id = id,
+                    direction = "in",
+                    body = r.optString("body"),
+                    createdAt = r.optString("created_at"),
+                    state = "sent",
+                    pending = false,
+                    quoteId = m.id
+                )
+            )
+        }
+        publish()
     }
 
     private fun ageMs(iso: String?, now: Long): Long {

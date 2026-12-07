@@ -221,6 +221,22 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         Prefs.put(context, "effort", level)
     }
 
+    private val _branch = MutableStateFlow(repo.activeBranch())
+    val branch: StateFlow<String> = _branch
+
+    /** Fork the chat at [m] into its own branch and open it. */
+    fun fork(m: Msg) = viewModelScope.launch {
+        repo.forkFrom(m.id)
+        _branch.value = repo.activeBranch()
+        _selected.value = null
+    }
+
+    /** Back to the chat the forks were cut from. */
+    fun leaveBranch() = viewModelScope.launch {
+        repo.switchBranch("main")
+        _branch.value = "main"
+    }
+
     fun selectModel(id: String) {
         _model.value = id
         Prefs.put(context, "model.current", id)
