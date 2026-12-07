@@ -1113,6 +1113,140 @@ def main():
         shot("ar-47-generating-block-later")
     step(generating_block, "generating block with dots and the stop square")
 
+    # --- vc94: the states the screen doc asks for ---
+    def skills_shot(name):
+        """Scroll the More screen until the skills list is on it, then shoot."""
+        for _ in range(10):
+            ns = nodes()
+            if any("مهارة" in (n["text"] or "") or "skills," in (n["text"] or "") for n in ns):
+                shot(name)
+                return True
+            swipe_up(1)
+            time.sleep(0.9)
+        log("skills list never came into view for", name)
+        shot(name)
+        return False
+
+    def doc_reopen_fetch():
+        to_chat()
+        field = edit_field(nodes())
+        if not field:
+            raise RuntimeError("no composer for the reopen test")
+        tap(field)
+        time.sleep(0.6)
+        sh("input", "text", "reopen%scheck%ssay%sone%sshort%ssentence%sabout%sthe%sweather")
+        for _ in range(10):
+            f = edit_field(nodes())
+            if f and (f["text"] or "").strip():
+                break
+            time.sleep(0.3)
+        send = find(nodes(), "↑", exact=True)
+        if not send:
+            raise RuntimeError("no send button for the reopen test")
+        sh("input", "tap", str(send["cx"]), str(send["cy"]))
+        # Let the POST land, then kill the app before the answer comes back: the worker writes
+        # the reply with nothing open, which is the state this shot is for.
+        time.sleep(3.5)
+        sh("am", "force-stop", PKG)
+        time.sleep(12)
+        ensure_app()
+        time.sleep(9)
+        shot("ar-48-reopen-reply")
+    step(doc_reopen_fetch, "reply that landed while the app was closed")
+
+    def doc_skills_offline():
+        to_chat()
+        sh("svc", "wifi", "disable")
+        sh("svc", "data", "disable")
+        time.sleep(1.5)
+        if tap_text("☰"):
+            time.sleep(1.2)
+            if drawer_more():
+                time.sleep(1.5)
+                skills_shot("ar-49-skills-offline")
+                back()
+        sh("svc", "wifi", "enable")
+        sh("svc", "data", "enable")
+        time.sleep(8)
+    step(doc_skills_offline, "skills read from the phone copy with no network")
+
+    def doc_skills_online():
+        to_chat()
+        if tap_text("☰"):
+            time.sleep(1.2)
+            if drawer_more():
+                time.sleep(1.5)
+                skills_shot("ar-50-skills-77")
+                back()
+    step(doc_skills_online, "the 77 skills in eleven groups")
+
+    # The same screens in English.
+    if switch_lang():
+        def en_model_sheet():
+            to_chat()
+            if not tap_model_chip():
+                raise RuntimeError("model chip not found in English")
+            time.sleep(1.4)
+            shot("en-40-model-sheet")
+            if tap_text("Effort"):
+                time.sleep(1.2)
+                shot("en-41-effort-levels")
+                tap_text("High", exact=True)
+                time.sleep(1.0)
+                tap_text("‹", "Back to the list")
+                time.sleep(0.8)
+            tap_text("✕")
+            time.sleep(0.6)
+        step(en_model_sheet, "en model sheet and effort levels")
+
+        def en_attach_sheet():
+            to_chat()
+            if tap_text("+", exact=True):
+                time.sleep(1.2)
+                shot("en-44-attach-sheet")
+                tap_text("Tools")
+                time.sleep(1.2)
+                shot("en-45-tools-six")
+                tap_text("‹")
+                time.sleep(0.8)
+                tap_text("✕")
+                time.sleep(0.6)
+        step(en_attach_sheet, "en plus sheet and tools")
+
+        def en_generating():
+            to_chat()
+            field = edit_field(nodes())
+            if not field:
+                raise RuntimeError("no composer in English")
+            tap(field)
+            time.sleep(0.6)
+            sh("input", "text", "write%sa%slong%ssix%shundred%sword%ses%ssay%sabout%sthe%shistory%sof%sAlexandria")
+            for _ in range(10):
+                f = edit_field(nodes())
+                if f and (f["text"] or "").strip():
+                    break
+                time.sleep(0.3)
+            send = find(nodes(), "↑", exact=True)
+            if not send:
+                raise RuntimeError("no send button in English")
+            sh("input", "tap", str(send["cx"]), str(send["cy"]))
+            time.sleep(0.8)
+            shot("en-46-generating-block")
+            time.sleep(2.5)
+            shot("en-47-generating-block-later")
+        step(en_generating, "en waiting state with his own bubble")
+
+        def en_skills():
+            to_chat()
+            if tap_text("☰"):
+                time.sleep(1.2)
+                if drawer_more():
+                    time.sleep(1.5)
+                    skills_shot("en-12-skills")
+                    back()
+        step(en_skills, "en skills list")
+        switch_lang()
+
     log("screenshots:", sorted(os.listdir(SHOTS)))
     # A folder with a handful of pictures in it is not a walk. If the steps did not get far
     # enough to take the screens they were written for, the run says so and goes red.
