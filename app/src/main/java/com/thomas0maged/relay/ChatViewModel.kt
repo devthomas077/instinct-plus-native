@@ -564,7 +564,9 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
             val loop = AgentLoop(
                 ask = { prompt -> askOnce(prompt) },
                 tools = tools,
-                descriptions = agentToolHelp.filterKeys { it in tools.keys }
+                descriptions = agentToolHelp.filterKeys { it in tools.keys },
+                // The answer comes back in the language the app is showing him.
+                replyLanguage = lang.value
             )
             val result = try {
                 loop.run(q, { agentStop }, { step -> _agentSteps.value = _agentSteps.value + step })

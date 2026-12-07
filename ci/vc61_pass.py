@@ -194,16 +194,20 @@ def ensure_app():
 
 
 def switch_lang():
-    ns = nodes()
-    hit = find(ns, "English") or find(ns, "العربية")
-    if not hit:
-        log("no language button on the header")
-        show(ns, "no language button")
-        return False
-    log("switching language with", hit["text"])
-    tap(hit)
-    time.sleep(2.0)
-    return True
+    """The header button only exists on the chat screen, so the app comes to the front first."""
+    for attempt in range(3):
+        ensure_app()
+        ns = nodes()
+        hit = find(ns, "English") or find(ns, "العربية")
+        if hit:
+            log("switching language with", hit["text"])
+            tap(hit)
+            time.sleep(2.0)
+            return True
+        log("no language button on the header, retry", attempt + 1)
+        time.sleep(1.5)
+    show(nodes(), "no language button")
+    return False
 
 
 def edit_field(ns):

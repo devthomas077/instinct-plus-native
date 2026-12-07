@@ -70,7 +70,7 @@ object AgentEnvelope {
         return if (input is String) Envelope.Call(tool, input) else Envelope.Invalid("\"input\" must be a string")
     }
 
-    fun systemPrompt(offered: Set<String>, descriptions: Map<String, String>): String {
+    fun systemPrompt(offered: Set<String>, descriptions: Map<String, String>, language: String = "ar"): String {
         val sb = StringBuilder()
         sb.append("You are Instinct, the assistant that lives on his phone. If he asks who you are, you are Instinct.\n")
         sb.append("You are an agent working for one person on his phone. Each reply must be exactly ONE JSON object and nothing else.\n")
@@ -79,7 +79,12 @@ object AgentEnvelope {
         sb.append("After a tool call you will get the observation and continue. Never invent an observation. Use a tool only when it helps; if you can answer, answer.\n")
         sb.append("Tools available (and no others):\n")
         for (t in offered.sorted()) sb.append("- ").append(t).append(": ").append(descriptions[t] ?: "").append('\n')
-        sb.append("Example: {\"tool\":\"run_js\",\"input\":\"6*7\"} then after the observation 42: {\"final\":\"6*7 is 42\"}")
+        sb.append("Example: {\"tool\":\"run_js\",\"input\":\"6*7\"} then after the observation 42: {\"final\":\"6*7 is 42\"}\n")
+        // The answer follows him, not the prompt: Arabic in, Arabic out.
+        sb.append(
+            if (language == "en") "Write the answer in English, the language the app is showing him.\n"
+            else "Write the answer in Arabic, the way he writes. Arabic in, Arabic out: never answer an Arabic message in English.\n"
+        )
         return sb.toString()
     }
 }
@@ -93,6 +98,7 @@ class AgentLoop(
     private val ask: suspend (String) -> String,
     private val tools: Map<String, suspend (String) -> String>,
     private val descriptions: Map<String, String>,
+    private val replyLanguage: String = "ar",
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val maxSteps: Int = 8,
     private val shown: Int = 400
@@ -104,7 +110,8 @@ class AgentLoop(
     ): AgentResult {
         val offered = tools.keys
         val transcript = StringBuilder()
-        transcript.append(AgentEnvelope.systemPrompt(offered, descriptions)).append("\n\nUser: ").append(question)
+        transcript.append(AgentEnvelope.systemPrompt(offered, descriptions, replyLanguage))
+            .append("\n\nUser: ").append(question)
         val steps = ArrayList<AgentStep>()
         var corrected = false
         while (true) {

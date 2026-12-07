@@ -286,7 +286,10 @@ class RelayApi(private val base: String) {
                         id = o.optString("id"),
                         body = o.optString("body"),
                         status = o.optString("status"),
-                        note = o.optString("note"),
+                        // The worker sends note as JSON null until someone answers, and optString
+                        // turns that into the four letters "null". A request with no answer yet
+                        // must have no note at all, so the screen shows no bubble for it.
+                        note = if (o.isNull("note")) "" else o.optString("note"),
                         createdAt = o.optString("created_at")
                     )
                 )
