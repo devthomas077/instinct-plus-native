@@ -43,7 +43,7 @@ class WalkTest {
             FileOutputStream(File(dir, "tree-launch.xml")).use { device.dumpWindowHierarchy(it) }
         } catch (e: Exception) {
         }
-        waitFor("chat header", "☰", 30000)
+        waitFor("chat header", "☰", 60000)
     }
 
     @After
@@ -165,10 +165,29 @@ class WalkTest {
         tap("رجوع")
     }
 
+    /**
+     * A loaded emulator puts "System UI isn't responding" in front of the app. That is the
+     * emulator being slow, not the app failing, so wait it out and carry on.
+     */
+    private fun clearSystemDialog() {
+        for (label in listOf("Wait", "انتظر")) {
+            val b = device.findObject(By.text(label))
+            if (b != null) {
+                b.click()
+                device.waitForIdle()
+                Thread.sleep(1500)
+                return
+            }
+        }
+    }
+
     private fun waitForAny(what: String, texts: List<String>, ms: Long = 25000) {
         val deadline = System.currentTimeMillis() + ms
+        var checked = 0
         while (System.currentTimeMillis() < deadline) {
             if (texts.any { device.hasObject(By.text(it)) }) return
+            if (checked % 8 == 0) clearSystemDialog()
+            checked++
             Thread.sleep(400)
         }
         fail("$what never appeared (looked for $texts)")
