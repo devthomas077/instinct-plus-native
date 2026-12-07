@@ -2825,6 +2825,13 @@ private fun Composer(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            val draftTokens = estimateTokens(draft)
+            if (draftTokens >= TOKENS_SHOWN_FROM) Text(
+                text = "~" + shortTokenCount(draftTokens),
+                color = if (draftTokens >= TOKENS_WARN_FROM) Danger else TextDim,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(end = 4.dp, bottom = 12.dp)
+            )
             Box(
                 modifier = Modifier
                     .size(40.dp)
