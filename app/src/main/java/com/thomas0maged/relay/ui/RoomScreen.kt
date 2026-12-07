@@ -66,7 +66,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
         scope.launch {
             try {
                 val last = items.lastOrNull()?.seq ?: 0
-                val fresh = Room.read(last)
+                val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Room.read(last) }
                 if (fresh.isNotEmpty()) items = items + fresh
                 note = ""
                 loaded = true
@@ -187,7 +187,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
                         sendingMine = true
                         scope.launch {
                             try {
-                                val seq = Room.sayThomas(text)
+                                val seq = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Room.sayThomas(text) }
                                 items = items + RoomMsg(seq, "thomas", text, "")
                                 mine = ""
                                 note = ""
@@ -230,7 +230,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
                         sending = true
                         scope.launch {
                             try {
-                                val seq = Room.sayHyv(text)
+                                val seq = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Room.sayHyv(text) }
                                 items = items + RoomMsg(seq, "hyv", text, "")
                                 draft = ""
                                 note = ""
