@@ -47,6 +47,11 @@ object Fcm {
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { t ->
                 val token = if (t.isSuccessful) t.result else null
+                com.thomas0maged.relay.data.ActionLog.add(
+                    ctx,
+                    "fcm token " + (if (token.isNullOrBlank()) "none: " + (t.exception?.message ?: "empty")
+                    else "ok …" + token.takeLast(6))
+                )
                 if (!token.isNullOrBlank()) {
                     ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE).edit()
                         .putString(PREF_TOKEN, token).apply()
@@ -58,16 +63,26 @@ object Fcm {
         }
     }
 
-    /** https://relay…/r/<relay token>/ becomes https://relay…/b/<relay token>/devicetoken */
-    fun deviceTokenUrl(): String {
-        val base = BuildConfig.RELAY_BASE
-        val marker = "/r/"
-        val at = base.indexOf(marker)
-        if (at < 0) return base.trimEnd('/') + "/devicetoken"
-        val root = base.substring(0, at)
-        val route = base.substring(at + marker.length).trim('/')
-        return root + "/b/" + route + "/devicetoken"
-    }
+    /**
+     * The token lives under the bridge route, the same one the archive reads from:
+     * /b/<bridge token>/devicetoken. Building it from RELAY_BASE produced
+     * /b/<relay token>/devicetoken, which the worker answers with 404, so no device ever
+     * registered and the worker had nothing to send to.
+     */
+    fun deviceTokenUrl(): String = deviceTokenUrls().first()
+
+    /**
+     * Two shapes, tried in order until one answers 2xx:
+     *  - the bridge route /b/<bridge token>/devicetoken, which the worker answers 200 today
+     *    (checked by hand: 200, devices went 0 -> 1)
+     *  - the app's own /r/<relay token>/devicetoken, which the worker is adding; before that
+     *    route existed it answered 404 "Not found", which is why devices stayed 0 for days.
+     * Whichever one lands, the worker holds the token and the push works.
+     */
+    fun deviceTokenUrls(): List<String> = listOf(
+        com.thomas0maged.relay.data.Nest.BASE.trimEnd('/') + "/devicetoken",
+        BuildConfig.RELAY_BASE.trimEnd('/') + "/devicetoken"
+    )
 
     fun send(ctx: Context, token: String) {
         val body = JSONObject()
@@ -79,18 +94,25 @@ object Fcm {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
-        val req = Request.Builder()
-            .url(deviceTokenUrl())
-            .post(body.toRequestBody("application/json".toMediaType()))
-            .build()
-        try {
-            client.newCall(req).execute().use { r ->
+        for (url in deviceTokenUrls()) {
+            val shape = if (url.contains("/b/")) "/b/…/devicetoken" else "/r/…/devicetoken"
+            val req = Request.Builder()
+                .url(url)
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+            try {
+                client.newCall(req).execute().use { r ->
+                    val resp = try { r.body?.string().orEmpty().take(100) } catch (e: Exception) { "" }
+                    com.thomas0maged.relay.data.ActionLog.add(
+                        ctx, "devicetoken " + shape + " " + r.code + " " + resp
+                    )
+                    if (r.isSuccessful) return
+                }
+            } catch (e: Exception) {
                 com.thomas0maged.relay.data.ActionLog.add(
-                    ctx, "devicetoken " + r.code + (if (r.isSuccessful) "" else " (لسه مش شغال)")
+                    ctx, "devicetoken " + shape + " failed: " + (e.message ?: "")
                 )
             }
-        } catch (e: Exception) {
-            com.thomas0maged.relay.data.ActionLog.add(ctx, "devicetoken failed: " + (e.message ?: ""))
         }
     }
 

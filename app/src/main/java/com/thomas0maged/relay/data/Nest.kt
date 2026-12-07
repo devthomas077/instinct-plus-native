@@ -58,7 +58,7 @@ data class ArcHit(
  * Read only: this file has no write, delete or edit path anywhere.
  */
 object Nest {
-    private const val BASE =
+    const val BASE =
         "https://relay.thomas0maged.workers.dev/b/REDACTED_BRIDGE_TOKEN"
 
     private const val PAGE = 60
