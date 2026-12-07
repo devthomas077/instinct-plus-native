@@ -548,7 +548,17 @@ class Repo(context: Context) {
         }
     }
 
-    suspend fun searchAll(q: String): List<Found> = withContext(Dispatchers.IO) { api.searchAll(q) }
+    suspend fun searchAll(q: String): List<Found> = withContext(Dispatchers.IO) {
+        val typed = q.trim()
+        if (typed.isEmpty()) return@withContext emptyList()
+        val asTyped = try { api.searchAll(typed) } catch (e: Exception) { emptyList() }
+        if (asTyped.isNotEmpty()) return@withContext asTyped
+        // A tashkeel or an alef form the archive does not carry makes every row miss, so ask once
+        // more with the folded query before telling the user there is nothing.
+        val folded = ArabicText.normalize(typed)
+        if (folded.isEmpty() || folded == typed.lowercase()) return@withContext asTyped
+        try { api.searchAll(folded) } catch (e: Exception) { asTyped }
+    }
 
     /** Schedules a message and returns "id|send_at" on success, or "ERROR: reason" (never a fake id). */
     suspend fun scheduleWithId(body: String, atIso: String, model: String?): String = withContext(Dispatchers.IO) {
