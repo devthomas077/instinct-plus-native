@@ -240,6 +240,14 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         _selected.value = null
     }
 
+    /** The same fork, awaited, so the screen can say how many messages came with it. */
+    suspend fun forkNow(m: Msg): Int {
+        val n = repo.forkFrom(m.id)
+        _branch.value = repo.activeBranch()
+        _selected.value = null
+        return n
+    }
+
     /** Back to the chat the forks were cut from. */
     fun leaveBranch() = viewModelScope.launch {
         repo.switchBranch("main")

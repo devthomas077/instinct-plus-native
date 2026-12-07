@@ -182,20 +182,75 @@ class Repo(context: Context) {
         onOpen: () -> Unit = {},
         onReplyId: (String) -> Unit = {}
     ) = withContext(Dispatchers.IO) {
+        val b = activeBranch()
+        val fork = b != "main"
+        // A fork sends the branch's own turns as history; the main chat sends none and the
+        // worker reads the thread itself.
+        val hist = if (fork) branchHistory(b) else null
+        val acc = StringBuilder()
+        if (fork) {
+            // The server is told not to store anything, so both rows of the exchange are
+            // written here, inside the branch, and the main chat never sees them.
+            store.upsert(
+                Msg(
+                    id = "fork-u-" + UUID.randomUUID().toString(),
+                    direction = "out",
+                    body = text,
+                    createdAt = nowIso(),
+                    state = "sent",
+                    branch = b
+                )
+            )
+            publish()
+        }
         try {
             api.streamChat(
-                text, model, onDelta,
-                { o -> onReplyId(o.optString("reply_id")); onDone(o.optString("message_id")) },
-                onError, onOpen
+                text, model,
+                { d -> acc.append(d); onDelta(d) },
+                { o ->
+                    if (fork) {
+                        val reply = o.optString("text").ifBlank { acc.toString() }
+                        if (reply.isNotBlank()) {
+                            store.upsert(
+                                Msg(
+                                    id = "fork-a-" + UUID.randomUUID().toString(),
+                                    direction = "in",
+                                    body = reply,
+                                    createdAt = nowIso(),
+                                    state = "sent",
+                                    model = o.optString("model").ifBlank { null },
+                                    branch = b
+                                )
+                            )
+                            publish()
+                        }
+                    }
+                    onReplyId(o.optString("reply_id")); onDone(o.optString("message_id"))
+                },
+                onError, onOpen,
+                dialect = Prefs.dialect(appCtx), history = hist, fork = fork
             )
         } catch (e: Exception) {
             onError(describe(e))
         }
     }
 
+    /** The turns a fork carries with it: its own rows, oldest first. */
+    private fun branchHistory(b: String): List<Pair<String, String>> =
+        store.branch(b).filter { !it.deleted && it.body.isNotBlank() && it.fileId == null }
+            .map { (if (it.isOut) "user" else "assistant") to it.body }
+
     suspend fun send(text: String, quoteId: String? = null, onStage: ((String) -> Unit)? = null) {
         val body = text.trim()
         if (body.isEmpty()) return
+        // Inside a fork the queue path would post to the server's thread, so a fork send always
+        // goes through the branch stream instead.
+        if (activeBranch() != "main") {
+            streamText(body, Prefs.get(appCtx, "model.current", "instinct"), onDelta = {}, onDone = {}, onError = { e ->
+                _net.value = _net.value.copy(error = e)
+            })
+            return
+        }
         val local = Msg(
             id = "local-" + UUID.randomUUID().toString(),
             direction = "out",

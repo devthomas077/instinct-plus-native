@@ -1310,18 +1310,14 @@ fun ChatScreen(
                         vm.select(null)
                         docsDraft(ctx, target.body)
                     }
-                    SheetRow(if (lang == "ar") "فرع في محادثة جديدة" else "Branch in a new chat", false) {
+                    // Real fork: copy the chat up to this message into its own branch and open
+                    // it. The main chat is left exactly as it was.
+                    SheetRow(if (lang == "ar") "افتح فرع من هنا" else "Fork from here", false) {
                         vm.select(null)
                         cscope.launch {
-                            val r = vm.archive(null)
-                            vm.onDraft(target.body)
-                            // The branch puts the text in the box, so the strip says where it came
-                            // from until the first message is sent or the strip is dismissed.
-                            branchNote = if (lang == "ar")
-                                "فرع من محادثة تانية — الكلام اللي في الخانة جاي من هناك"
-                            else
-                                "Branched from another chat — the text in the box came from there"
-                            r
+                            val n = vm.forkNow(target)
+                            hitNote = if (lang == "ar") "اتعمل فرع · " + n + " رسالة"
+                            else "forked · " + n + " messages"
                         }
                     }
                     SheetRow(Strings.t(lang, "act.pin"), target.pinned) { vm.pin(target) }
