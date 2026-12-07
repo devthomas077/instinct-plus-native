@@ -375,14 +375,19 @@ class WalkTest {
                     // The preview is hosted in an AppWidgetHostView; press it, hold, then drag
                     // it onto the home screen in one gesture, the way a finger would.
                     val preview = device.findObject(By.clazz("android.appwidget.AppWidgetHostView"))
-                    if (preview != null) {
-                        val b = preview.visibleBounds
-                        val start = android.graphics.Point(b.centerX(), b.centerY())
-                        val hold = Array(8) { start }
-                        val end = android.graphics.Point(w / 2, (h * 0.45).toInt())
-                        device.swipe(hold + end, 20)
+                    if (preview == null) {
+                        shot("fail-widget-picker")
+                    } else {
+                        // A finger: press, hold long enough for the launcher to pick the widget
+                        // up, then move it onto the home screen and let go.
+                        pressHoldDrag(
+                            preview.visibleBounds.centerX().toFloat(),
+                            preview.visibleBounds.centerY().toFloat(),
+                            w / 2f, (h * 0.42f)
+                        )
                         Thread.sleep(3000)
                         if (device.hasObject(By.text("Instinct+"))) shot("14-widget-home")
+                        else shot("fail-widget-place")
                     }
                 }
             }
@@ -392,6 +397,29 @@ class WalkTest {
         }
         // Whatever the launcher did, photograph what the system is handed for the widget.
         renderWidgetShot("13-widget")
+    }
+
+    /** One gesture built by hand: down, a real hold, a slow move, up. */
+    private fun pressHoldDrag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val down = android.os.SystemClock.uptimeMillis()
+        val steps = 24
+        instr.sendPointerSync(
+            android.view.MotionEvent.obtain(down, down, android.view.MotionEvent.ACTION_DOWN, fromX, fromY, 0)
+        )
+        Thread.sleep(900)
+        for (i in 1..steps) {
+            val t = android.os.SystemClock.uptimeMillis()
+            val x = fromX + (toX - fromX) * i / steps
+            val y = fromY + (toY - fromY) * i / steps
+            instr.sendPointerSync(
+                android.view.MotionEvent.obtain(down, t, android.view.MotionEvent.ACTION_MOVE, x, y, 0)
+            )
+            Thread.sleep(25)
+        }
+        val up = android.os.SystemClock.uptimeMillis()
+        instr.sendPointerSync(
+            android.view.MotionEvent.obtain(down, up, android.view.MotionEvent.ACTION_UP, toX, toY, 0)
+        )
     }
 
     /** Draws the widget's RemoteViews the way the launcher would, into a picture. */
