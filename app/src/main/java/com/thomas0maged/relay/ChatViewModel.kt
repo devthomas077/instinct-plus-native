@@ -238,6 +238,7 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
                 if (fresh.isNotEmpty()) repo.markRead(fresh)
             }
         }
+        refreshArchiveCutoff()
         viewModelScope.launch {
             repo.loadLocal()
             repo.flush()
@@ -305,7 +306,26 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
 
     suspend fun archives(): List<com.thomas0maged.relay.data.Archive> = repo.archives()
 
-    suspend fun archive(project: String?): String = repo.archive(project)
+    /**
+     * Everything at or before this moment belongs to a conversation that was archived. The chat
+     * hides those rows and the archive screen still shows them; nothing is deleted from the
+     * worker or from the phone.
+     */
+    private val _archiveCutoff = MutableStateFlow(0L)
+    val archiveCutoff: StateFlow<Long> = _archiveCutoff
+
+    fun refreshArchiveCutoff() = viewModelScope.launch {
+        val list = try { repo.archives() } catch (e: Exception) { emptyList() }
+        _archiveCutoff.value = list.mapNotNull { com.thomas0maged.relay.data.isoMillis(it.endedAt) }
+            .maxOrNull() ?: 0L
+    }
+
+    suspend fun archive(project: String?): String {
+        val note = repo.archive(project)
+        // A fresh archive moves the line, so the chat drops the rows that are now history.
+        refreshArchiveCutoff()
+        return note
+    }
 
     suspend fun probeWeb(): String = repo.probeWeb()
 
@@ -596,6 +616,15 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     fun clearStreamError() { _streamError.value = null }
 
     private var lastSent: String? = null
+    private var streamJob: kotlinx.coroutines.Job? = null
+
+    /** The stop button: the live answer stops growing here, and the saved row is read back. */
+    fun stopStreaming() {
+        streamJob?.cancel()
+        streamJob = null
+        _streaming.value = null
+        viewModelScope.launch { repo.refresh() }
+    }
 
     fun sendStreaming() {
         val text = _draft.value.trim()
@@ -614,7 +643,7 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         _streaming.value = ""
         val p = Perf(context, "send")
         p.stage("دوس")
-        viewModelScope.launch {
+        streamJob = viewModelScope.launch {
             var first = true
             var got = 0
             repo.streamText(

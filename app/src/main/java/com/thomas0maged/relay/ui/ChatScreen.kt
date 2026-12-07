@@ -117,6 +117,7 @@ fun ChatScreen(
     onVoiceConsumed: () -> Unit = {}
 ) {
     val messages by vm.messages.collectAsStateWithLifecycle()
+    val archiveCutoff by vm.archiveCutoff.collectAsStateWithLifecycle()
     // The welcome card used to flash for a second on every cold start, before the first sync
     // landed, so the app looked empty then filled itself. Nothing shows until it can be true.
     var settle by remember { mutableStateOf(false) }
@@ -383,6 +384,27 @@ fun ChatScreen(
             )
             return@CompositionLocalProvider
         }
+        // Opening a topic from the sidebar: the cached page shows at once, the fresh one replaces it.
+        val openTopic: (String) -> Unit = { id ->
+            val cached = com.thomas0maged.relay.data.Nest.cachedTopic(ctx, id)
+            arcTopic = id
+            arcAllMode = false
+            arcMsgs = cached.orEmpty()
+            arcOffline = cached != null
+            arcLoading = true
+            cscope.launch {
+                val page = vm.archiveTopic(id, "")
+                if (page != null) {
+                    arcMsgs = page.messages
+                    arcHasMore = page.hasMore
+                    com.thomas0maged.relay.data.Nest.saveTopic(ctx, page)
+                    arcOffline = false
+                } else if (cached == null) {
+                    arcMsgs = emptyList()
+                }
+                arcLoading = false
+            }
+        }
         if (showSidebar) {
             SidebarScreen(
                 lang = lang,
@@ -397,6 +419,8 @@ fun ChatScreen(
                 onPickMessage = { m -> vm.select(m); branchNote = ""; showSidebar = false },
                 onOpenMore = { showSidebar = false; showMore = true },
                 onOpenRequests = { showSidebar = false; showRequest = true },
+                topics = arcTopics,
+                onPickTopic = { id -> showSidebar = false; openTopic(id) },
                 onBack = { showSidebar = false }
             )
             return@CompositionLocalProvider
@@ -490,71 +514,32 @@ fun ChatScreen(
                         if (hitNote.isNotBlank()) Text(hitNote, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-                if (arcTopics.isNotEmpty()) {
+                // A topic opens in place; this bar says which one and how to get back to the chat.
+                if (arcTopic.isNotBlank()) {
+                    val arcName = arcTopics.firstOrNull { it.id == arcTopic }?.name ?: ""
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .background(Surface2, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            if (lang == "ar") "الكل" else "All",
-                            color = if (arcTopic.isBlank()) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (arcTopic.isBlank()) Accent else Surface2)
-                                .clickable { arcTopic = ""; arcMsgs = emptyList() }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                            (if (lang == "ar") "الأرشيف · " else "Archive · ") + arcName,
+                            color = TextMain, fontSize = 12.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                        for (t in arcTopics) {
-                            val on = t.id == arcTopic
-                            Text(
-                                t.name + " " + t.count,
-                                color = if (on) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else TextMain,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (on) Accent else Surface2)
-                                    .clickable {
-                                        arcTopic = t.id
-                                        arcAllMode = false
-                                        val cached = com.thomas0maged.relay.data.Nest.cachedTopic(ctx, t.id)
-                                        arcMsgs = cached.orEmpty()
-                                        arcOffline = cached != null
-                                        arcLoading = true
-                                        cscope.launch {
-                                            val page = vm.archiveTopic(t.id, "")
-                                            if (page != null) {
-                                                arcMsgs = page.messages
-                                                arcHasMore = page.hasMore
-                                                com.thomas0maged.relay.data.Nest.saveTopic(ctx, page)
-                                                arcOffline = false
-                                            } else if (cached == null) {
-                                                filesNote = if (lang == "ar") "الأرشيف لسه بيتجهز" else "The archive is still being prepared"
-                                            } else {
-                                                arcOffline = true
-                                            }
-                                            arcLoading = false
-                                        }
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                        if (arcOffline) {
-                            Text(
-                                if (lang == "ar") "من الكاش" else "offline",
-                                color = TextDim, fontSize = 10.sp,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                        }
+                        Text(
+                            if (lang == "ar") "اقفل" else "Close",
+                            color = Accent, fontSize = 12.sp,
+                            modifier = Modifier.clickable {
+                                arcTopic = ""
+                                arcMsgs = emptyList()
+                                arcAllMode = false
+                            }.padding(6.dp)
+                        )
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
@@ -621,18 +606,35 @@ fun ChatScreen(
                         EmptyState(
                             lang = lang,
                             title = ui.text(lang, "empty_title", Strings.t(lang, "empty")),
-                            suggestions = ui.textList(lang, "empty_suggestions", emptyList()),
+                            suggestions = ui.textList(lang, "empty_suggestions", emptyList()).ifEmpty {
+                                // The server may send none; a blank screen with nothing to press
+                                // is the worst first screen. These are his own words, not a demo.
+                                if (lang == "ar") listOf(
+                                    "اشرحلي حاجة صعبة بكلام بسيط",
+                                    "اكتبلي رسالة قصيرة لمدرّس",
+                                    "إيه أسرع طريقة من إسكندرية للقاهرة؟"
+                                ) else listOf(
+                                    "Explain something hard in plain words",
+                                    "Write a short message to a teacher",
+                                    "Fastest way from Alexandria to Cairo?"
+                                )
+                            },
                             onPick = { vm.onDraft(it) }
                         )
                     }
                     // A change request is not a chat message: the worker mirrors it into the
                     // list, and the internal id it carries is not something to show.
-                    val shown = remember(messages) {
+                    val shown = remember(messages, archiveCutoff) {
                         messages.filterNot {
                             val b = it.body.trimStart()
                             b.startsWith("[طلب تغيير #") ||
                                 b.startsWith("You are an agent working for one person") ||
                                 b.startsWith("You are Instinct, the assistant that lives on his phone")
+                        }.filterNot {
+                            // Older than the last archive: it belongs to the conversation that was
+                            // filed away, so it shows in the archive and not here. Hidden only.
+                            archiveCutoff > 0L &&
+                                com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff
                         }
                     }
                     val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
@@ -665,6 +667,10 @@ fun ChatScreen(
                                 is String -> DateSeparator(r)
                                 else -> {
                                     val m = r as Msg
+                                    // Said once, not under every reply: only when the model that
+                                    // wrote this answer is not the one that wrote the one before it.
+                                    val before = rows.take(i).filterIsInstance<Msg>()
+                                        .lastOrNull { !it.isOut && !it.model.isNullOrBlank() }?.model
                                     Message(
                                         m = m,
                                         lang = lang,
@@ -672,7 +678,9 @@ fun ChatScreen(
                                         onRetry = { if (m.pending) vm.retry(m.id) else vm.resend(m.body) },
                                         onLongPress = { vm.select(m) },
                                         fileUrl = { id -> vm.fileUrl(id) },
-                                        isLast = i == rows.lastIndex
+                                        isLast = i == rows.lastIndex,
+                                        showModel = !m.isOut && !m.model.isNullOrBlank() &&
+                                            (before == null || before != m.model)
                                     )
                                 }
                             }
@@ -687,12 +695,8 @@ fun ChatScreen(
                 }
                 // The chip names the model that answers. While the pick is "Instinct" the
                 // worker decides, so the name of the one that actually replied goes beside it.
-                val workingModel = messages.lastOrNull { !it.model.isNullOrBlank() }?.model
-                var chip = (if (lang == "ar") "الموديل: " else "Model: ") + labelOf(models, model)
-                if (model == "instinct" && !workingModel.isNullOrBlank() && workingModel != "instinct") {
-                    chip += (if (lang == "ar") " · بيرد بـ " else " · replying with ") + modelName(workingModel)
-                }
-                ModelChip(lang = lang, label = chip, onClick = { showModels = true })
+                // A short chip: the name only, and it rides in the same strip as the modes.
+                val chip = labelOf(models, model)
                 if (showAttach) {
                     AttachRow(
                         ctx = ctx,
@@ -748,9 +752,27 @@ fun ChatScreen(
                         )
                     }
                 }
+                // The moment between sending and the first letter: without it the screen looks
+                // like the message went nowhere.
+                val waiting = streaming != null && streaming!!.isEmpty() && !agentRunning
+                if (waiting) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("●", color = Accent, fontSize = 9.sp)
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            if (lang == "ar") "بيفكر…" else "Thinking…",
+                            color = TextDim, fontSize = 12.sp
+                        )
+                    }
+                }
                 replyTo?.let { ReplyBar(lang = lang, m = it, onCancel = { vm.reply(null) }) }
                 ModeRow(
                     lang = lang,
+                    modelLabel = chip,
+                    onModel = { showModels = true },
                     taskMode = taskMode,
                     task = task,
                     onMode = { on ->
@@ -801,6 +823,10 @@ fun ChatScreen(
                         } else {
                             vm.sendStreaming()
                         }
+                    },
+                    busy = streaming != null || agentRunning,
+                    onStop = {
+                        if (agentRunning) vm.stopAgent() else vm.stopStreaming()
                     }
                 )
             }
@@ -1494,29 +1520,7 @@ private fun EmptyState(lang: String, title: String, suggestions: List<String>, o
     }
 }
 
-@Composable
-private fun ModelChip(lang: String, label: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(Surface2)
-                .clickable { onClick() }
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = label + "  ▾",
-                color = Accent,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
+
 
 @Composable
 private fun ReplyBar(lang: String, m: Msg, onCancel: () -> Unit) {
@@ -1662,7 +1666,8 @@ private fun Message(
     onRetry: () -> Unit,
     onLongPress: () -> Unit,
     fileUrl: (String) -> String,
-    isLast: Boolean = false
+    isLast: Boolean = false,
+    showModel: Boolean = true
 ) {
     val out = m.isOut
     // One line, under the newest message only: the same red note under every old row reads
@@ -1744,10 +1749,9 @@ private fun Message(
                     modifier = Modifier.padding(top = 2.dp).clickable { onRetry() }
                 )
             }
-            if (!out && !m.model.isNullOrBlank()) {
+            if (!out && showModel && !m.model.isNullOrBlank()) {
                 Text(
-                    // Which model wrote this reply, said plainly. The old line ("not Instinct")
-                    // read as a disclaimer and broke into nonsense in Arabic.
+                    // Which model wrote this reply, said plainly, and only when it changed.
                     text = (if (lang == "ar") "ردّ بـ " else "replied with ") + modelName(m.model),
                     color = TextDim, fontSize = 10.sp,
                     modifier = Modifier.padding(top = 3.dp)
@@ -2096,7 +2100,9 @@ private fun ModeRow(
     onPick: (String) -> Unit,
     onSearch: (() -> Unit)? = null,
     onAgent: (() -> Unit)? = null,
-    onAssistant: (() -> Unit)? = null
+    onAssistant: (() -> Unit)? = null,
+    modelLabel: String = "",
+    onModel: (() -> Unit)? = null
 ) {
     val rtl = lang == "ar"
     Column(modifier = Modifier.fillMaxWidth().background(Bg)) {
@@ -2109,6 +2115,20 @@ private fun ModeRow(
                     .horizontalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp)
             ) {
+                // The model first, short, then the modes: one strip instead of a line above it.
+                if (onModel != null && modelLabel.isNotBlank()) {
+                    Text(
+                        text = modelLabel + "  ▾",
+                        color = Accent,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .clickable { onModel() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
                 for (isTask in listOf(false, true)) {
                     val on = taskMode == isTask
                     Text(
@@ -2219,7 +2239,9 @@ private fun Composer(
     onDraft: (String) -> Unit,
     onAttach: () -> Unit,
     onSend: () -> Unit,
-    onVoice: () -> Unit = {}
+    onVoice: () -> Unit = {},
+    busy: Boolean = false,
+    onStop: () -> Unit = {}
 ) {
     val vctx = androidx.compose.ui.platform.LocalContext.current
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -2320,18 +2342,30 @@ private fun Composer(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(if (draft.isBlank()) Surface2 else Accent)
-                    .clickable(enabled = draft.isNotBlank()) {
-                        // The answer lands under the newest message; a raised keyboard hides it.
-                        kb?.hide()
-                        onSend()
+                    .background(
+                        when {
+                            busy -> Danger
+                            draft.isBlank() -> Surface2
+                            else -> Accent
+                        }
+                    )
+                    .clickable(enabled = busy || draft.isNotBlank()) {
+                        if (busy) {
+                            // The stop sits exactly where the arrow was, same size, so the
+                            // thumb does not have to find a second button mid-answer.
+                            onStop()
+                        } else {
+                            // The answer lands under the newest message; a raised keyboard hides it.
+                            kb?.hide()
+                            onSend()
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "↑",
-                    color = if (draft.isBlank()) TextDim else OnAccent,
-                    fontSize = 18.sp,
+                    text = if (busy) "■" else "↑",
+                    color = if (busy) OnAccent else if (draft.isBlank()) TextDim else OnAccent,
+                    fontSize = if (busy) 13.sp else 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

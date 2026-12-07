@@ -405,7 +405,10 @@ def main():
     def picker():
         ensure_app()
         ns6 = nodes()
+        # The chip is short now: the model's own name and a ▾, no "الموديل:" prefix.
         chip = find(ns6, "الموديل:", "Model:")
+        if not chip:
+            chip = next((n for n in ns6 if n["text"].rstrip().endswith("▾")), None)
         if not chip:
             log("no model chip on the composer")
             return

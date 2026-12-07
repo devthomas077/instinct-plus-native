@@ -58,6 +58,8 @@ fun SidebarScreen(
     onPickMessage: (Msg) -> Unit,
     onOpenMore: () -> Unit,
     onOpenRequests: () -> Unit = {},
+    topics: List<com.thomas0maged.relay.data.ArcTopic> = emptyList(),
+    onPickTopic: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -121,6 +123,33 @@ fun SidebarScreen(
                 Text(if (lang == "ar") "الأقسام" else "Sections", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             if (note.isNotBlank()) Text(note, color = Danger, fontSize = 12.sp)
+
+            // The topics used to sit as a strip over the chat. They live here now: the chat is
+            // the conversation, and everything you can browse is in this drawer.
+            if (topics.isNotEmpty()) {
+                Text(
+                    if (lang == "ar") "المواضيع" else "Topics",
+                    color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+                )
+                for (t in topics) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                            .background(SurfaceCol, RoundedCornerShape(12.dp))
+                            .clickable { onPickTopic(t.id) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            t.name, color = TextMain, fontSize = 14.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                        )
+                        Text(t.count.toString(), color = TextDim, fontSize = 11.sp)
+                    }
+                }
+            }
 
             for (key in keys) {
                 Text(

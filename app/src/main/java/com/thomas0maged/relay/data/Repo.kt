@@ -525,3 +525,18 @@ object Graph {
         repo ?: Repo(context.applicationContext).also { repo = it }
     }
 }
+
+/**
+ * Milliseconds for a timestamp the worker sent, ignoring the offset because everything it sends
+ * is UTC. Zero when the string is not a timestamp, which reads as "no cutoff".
+ */
+fun isoMillis(stamp: String?): Long {
+    if (stamp == null || stamp.length < 19) return 0L
+    return try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+        f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        f.parse(stamp.substring(0, 19))?.time ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
+}
