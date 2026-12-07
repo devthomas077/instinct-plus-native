@@ -351,30 +351,14 @@ class WalkTest {
 
     @Test
     fun offlineStillShowsTheConversation() {
+        // ci/walk.sh cuts the network and force-stops the app before running this one alone,
+        // so this is a cold start with no network at all: whatever shows up came off the phone.
         ensureChat()
-        Thread.sleep(2500)
-        // The whole conversation must come off the phone, not off the network.
-        try {
-            device.executeShellCommand("svc wifi disable")
-            device.executeShellCommand("svc data disable")
-            Thread.sleep(3000)
-            device.executeShellCommand("am force-stop com.thomas0maged.relay")
-            Thread.sleep(1500)
-            device.executeShellCommand("am start -n com.thomas0maged.relay/.MainActivity")
-            assertTrue(
-                "the app did not come back with the network cut",
-                device.wait(Until.hasObject(By.text("☰")), 40000)
-            )
-            Thread.sleep(4000)
-            // Something from the conversation has to be on screen with no network at all.
-            val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
-            assertTrue("nothing was readable with the network cut", bubbles.size > 6)
-            shot("17-offline-open")
-        } finally {
-            device.executeShellCommand("svc wifi enable")
-            device.executeShellCommand("svc data enable")
-            Thread.sleep(3000)
-        }
+        Thread.sleep(6000)
+        assertTrue("the app did not open with the network cut", device.hasObject(By.text("☰")))
+        val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
+        assertTrue("nothing was readable with the network cut", bubbles.size > 6)
+        shot("17-offline-open")
     }
 
     @Test

@@ -33,6 +33,23 @@ adb shell am instrument -w -r \
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
 set -e
 
+# Offline phase: network off, app force-stopped, then one test that only has the phone to
+# read from. It runs on its own because force-stop would kill a runner living in the app.
+echo "offline phase"
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+sleep 4
+adb shell am force-stop "$PKG"
+sleep 2
+set +e
+adb shell am instrument -w -r \
+  -e class "$PKG.WalkTest#offlineStillShowsTheConversation" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
+set -e
+adb shell svc wifi enable || true
+adb shell svc data enable || true
+sleep 2
+
 adb logcat -d > logcat.txt || true
 adb shell dumpsys activity activities > activities.txt || true
 adb shell dumpsys window windows > windows.txt || true
@@ -40,7 +57,8 @@ adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true
 
-if ! grep -qE "^OK \([0-9]+ test" instrumentation.txt; then
+ok_lines=$(grep -cE "^OK \([0-9]+ test" instrumentation.txt || true)
+if [ "${ok_lines:-0}" -lt 2 ]; then
   echo "the walk failed on the emulator - see instrumentation.txt"
   exit 1
 fi
