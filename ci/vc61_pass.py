@@ -222,17 +222,19 @@ def drawer_more():
     behind was the sections list), so every step behind More was skipped and the run produced
     18 pictures instead of 29. If the card is not there after scrolling, open the drawer from
     the header and try once more."""
-    for attempt in range(2):
-        for _ in range(5):
-            if tap_text("كل الأدوات في المزيد", "All tools in More"):
-                return True
-            swipe_up(1)
-            time.sleep(0.8)
-        if attempt == 0:
-            h = find(nodes(), "☰")
+    for _ in range(3):
+        ns = nodes()
+        if tap_text("كل الأدوات في المزيد", "All tools in More"):
+            return True
+        # A swipe can close the drawer and leave the walk scrolling the sections screen, which
+        # is why ten swipes in a row found nothing: open it again before scrolling.
+        if not find(ns, "الأقسام", "Sections"):
+            h = find(ns, "☰")
             if h:
                 tap(h)
                 time.sleep(1.4)
+                continue
+        swipe_up(2)
     return False
 
 
@@ -308,9 +310,10 @@ def header_more():
 
 
 def open_settings():
-    if open_settings():
-        return True
+    """Settings live behind the header's ⋯ sheet. This used to call itself first, so every
+    settings step died with RecursionError and the two settings pictures were never taken."""
     if header_more():
+        time.sleep(1.0)
         return tap_text("الإعدادات", "Settings")
     return False
 
