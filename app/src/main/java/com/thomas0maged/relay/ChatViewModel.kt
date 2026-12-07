@@ -44,7 +44,7 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     private val _draft = MutableStateFlow("")
     val draft: StateFlow<String> = _draft
 
-    private val _lang = MutableStateFlow(Prefs.lang(context))
+    private val _lang = MutableStateFlow("ar")
     val lang: StateFlow<String> = _lang
 
     /** Model menu: the list comes from the worker, the pick is remembered on the phone. */
@@ -265,6 +265,41 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
 
     suspend fun requestChange(body: String): String? = repo.requestChange(body)
 
+    // The assistant thread: his words go to the person who builds the app, and the answer comes
+    // back as the row's note. Nothing on this path reaches a model.
+    private val _assistantRows =
+        MutableStateFlow<List<com.thomas0maged.relay.data.RelayApi.ChangeRequest>>(emptyList())
+    val assistantRows: StateFlow<List<com.thomas0maged.relay.data.RelayApi.ChangeRequest>> = _assistantRows
+    private var lastNote = ""
+
+    /** Reads the thread. The first read only remembers where it was, so old notes stay quiet. */
+    fun pollAssistant(notify: Boolean = true) {
+        viewModelScope.launch {
+            val rows = try {
+                repo.changeRequests()
+            } catch (e: Exception) {
+                return@launch
+            }
+            _assistantRows.value = rows
+            if (!notify) return@launch
+            val newest = rows.lastOrNull { it.note.isNotBlank() } ?: return@launch
+            val key = newest.id + "|" + newest.note
+            if (lastNote.isNotEmpty() && key != lastNote) {
+                com.thomas0maged.relay.push.Notify.message(context, "المساعد", newest.note, newest.id)
+            }
+            lastNote = key
+        }
+    }
+
+    fun sendAssistant(text: String) {
+        val t = text.trim()
+        if (t.isBlank()) return
+        viewModelScope.launch {
+            repo.requestChange(t)
+            pollAssistant(notify = false)
+        }
+    }
+
     suspend fun conversations(): List<com.thomas0maged.relay.data.Conv> = repo.conversations()
     suspend fun projects(): List<com.thomas0maged.relay.data.Project> = repo.projects()
 
@@ -422,14 +457,20 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     private suspend fun askOnce(prompt: String): String {
         val sb = StringBuilder()
         val done = CompletableDeferred<String>()
+        var userRow = ""
+        var replyRow = ""
         repo.streamText(
             text = prompt,
             model = _model.value,
             onDelta = { d -> sb.append(d) },
-            onDone = { _ -> if (!done.isCompleted) done.complete(sb.toString()) },
-            onError = { e -> if (!done.isCompleted) done.completeExceptionally(IllegalStateException(e)) }
+            onDone = { id -> userRow = id; if (!done.isCompleted) done.complete(sb.toString()) },
+            onError = { e -> if (!done.isCompleted) done.completeExceptionally(IllegalStateException(e)) },
+            onReplyId = { id -> replyRow = id }
         )
         val out = withTimeoutOrNull(180_000) { done.await() }
+        // The agent prompt and the JSON envelope are internal. The worker saves every row it
+        // answers, so both rows are removed here: they must never sit in his conversation.
+        repo.deleteQuiet(listOf(userRow, replyRow))
         if (out == null) throw IllegalStateException("الموديل ما خلصش في 3 دقايق")
         return out
     }
@@ -557,6 +598,9 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     fun sendStreaming() {
         val text = _draft.value.trim()
         if (text.isBlank()) return
+        // A new message starts a new turn: the last agent answer stops hanging over the chat.
+        _agentEnd.value = null
+        _agentSteps.value = emptyList()
         if (_streaming.value != null) return
         if (_replyTo.value != null) {
             send()
@@ -650,10 +694,12 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
         }
     }
 
+    /**
+     * English is a look for the current session only. Thomas is Arabic-first and this is his
+     * own app, so nothing is written down: an update or a reinstall always comes back Arabic.
+     */
     fun toggleLang() {
-        val next = if (_lang.value == "ar") "en" else "ar"
-        _lang.value = next
-        Prefs.setLang(context, next)
+        _lang.value = if (_lang.value == "ar") "en" else "ar"
     }
 
     companion object {

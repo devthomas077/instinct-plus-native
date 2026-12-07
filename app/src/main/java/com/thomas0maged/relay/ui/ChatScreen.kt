@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -57,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -229,6 +231,8 @@ fun ChatScreen(
     var showModels by remember { mutableStateOf(false) }
     var showSidebar by remember { mutableStateOf(false) }
     var branchNote by remember { mutableStateOf("") }
+    var showAssistant by remember { mutableStateOf(false) }
+    val assistantRows by vm.assistantRows.collectAsStateWithLifecycle()
     var arcHits by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcHit>>(emptyList()) }
     var hit by remember { mutableStateOf<com.thomas0maged.relay.data.ArcHit?>(null) }
     var hitNote by remember { mutableStateOf("") }
@@ -624,7 +628,12 @@ fun ChatScreen(
                     // A change request is not a chat message: the worker mirrors it into the
                     // list, and the internal id it carries is not something to show.
                     val shown = remember(messages) {
-                        messages.filterNot { it.body.trimStart().startsWith("[طلب تغيير #") }
+                        messages.filterNot {
+                            val b = it.body.trimStart()
+                            b.startsWith("[طلب تغيير #") ||
+                                b.startsWith("You are an agent working for one person") ||
+                                b.startsWith("You are Instinct, the assistant that lives on his phone")
+                        }
                     }
                     val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
                     LazyColumn(
@@ -740,7 +749,7 @@ fun ChatScreen(
                     }
                 }
                 replyTo?.let { ReplyBar(lang = lang, m = it, onCancel = { vm.reply(null) }) }
-                TaskBar(
+                ModeRow(
                     lang = lang,
                     taskMode = taskMode,
                     task = task,
@@ -748,26 +757,24 @@ fun ChatScreen(
                         taskMode = on
                         Prefs.put(ctx, "mode", if (on) "task" else "chat")
                     },
-                    onOpen = { showTasks = true }
-                )
-                EffortRow(
-                    lang = lang,
+                    onOpenTask = { showTasks = true },
                     effort = effort,
                     model = model,
                     labels = ui.textList(
                         lang, "effort_labels",
                         if (lang == "ar") listOf("عادي", "متوازن", "عميق") else listOf("Normal", "Balanced", "Deep")
                     ),
-                    searchLabel = ui.text(lang, "search_chip", if (lang == "ar") "بحث في الويب" else "Web search"),
                     agentOn = agentMode,
                     onAgent = {
                         agentMode = !agentMode
                         Prefs.put(ctx, "agent.mode", if (agentMode) "1" else "0")
                     },
                     onPick = { vm.setEffort(it) },
+                    searchLabel = ui.text(lang, "search_chip", if (lang == "ar") "بحث في الويب" else "Web search"),
                     onSearch = if (com.thomas0maged.relay.data.Flags.on(ctx, com.thomas0maged.relay.data.Flags.SEARCH)) {
                         { showSearch = true }
-                    } else null
+                    } else null,
+                    onAssistant = { showAssistant = true }
                 )
                 AgentPanel(
                     lang = lang,
@@ -795,6 +802,16 @@ fun ChatScreen(
                             vm.sendStreaming()
                         }
                     }
+                )
+            }
+
+            if (showAssistant) {
+                AssistantScreen(
+                    lang = lang,
+                    rows = assistantRows,
+                    onSend = { vm.sendAssistant(it) },
+                    onPoll = { vm.pollAssistant(true) },
+                    onClose = { showAssistant = false }
                 )
             }
 
@@ -1771,7 +1788,8 @@ private fun AgentPanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = (if (lang == "ar") "خطوات الوكيل" else "Agent steps") + " (" + steps.size + ")",
+                text = if (steps.isEmpty()) (if (lang == "ar") "رد الوكيل" else "Agent reply")
+                else (if (lang == "ar") "خطوات الوكيل" else "Agent steps") + " (" + steps.size + ")",
                 color = TextDim,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1834,48 +1852,6 @@ private fun AgentPanel(
                     .clip(RoundedCornerShape(10.dp))
                     .background(Surface2)
                     .padding(10.dp)
-            )
-        }
-    }
-}
-
-/** Chat / Task in the same box: task mode shows the task that the notes, schedules and files belong to. */
-@Composable
-private fun TaskBar(lang: String, taskMode: Boolean, task: Task?, onMode: (Boolean) -> Unit, onOpen: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            if (lang == "ar") "محادثة" else "Chat",
-            color = if (!taskMode) Color(0xFF0A0A0A) else TextDim,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (!taskMode) Accent else Surface2)
-                .clickable { onMode(false) }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
-        )
-        Text(
-            if (lang == "ar") "مهمة" else "Task",
-            color = if (taskMode) Color(0xFF0A0A0A) else TextDim,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .padding(start = 6.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (taskMode) Accent else Surface2)
-                .clickable { onMode(true) }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
-        )
-        if (taskMode) {
-            Text(
-                text = task?.title ?: (if (lang == "ar") "مفيش مهمة — اختار" else "No task - pick one"),
-                color = if (task == null) Danger else TextMain,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .weight(1f)
-                    .clickable { onOpen() }
             )
         }
     }
@@ -2102,10 +2078,16 @@ private fun TaskSheet(
     }
 }
 
-/** Normal / Balanced / Deep, with the page's own warning line when the level costs more. */
+/** One strip for every mode — chat or task, effort, agent and search. It scrolls, and it
+ * fades at both edges (mirrored for Arabic) so it reads as something you can drag instead of
+ * something cut off. */
 @Composable
-private fun EffortRow(
+private fun ModeRow(
     lang: String,
+    taskMode: Boolean,
+    task: Task?,
+    onMode: (Boolean) -> Unit,
+    onOpenTask: () -> Unit,
     effort: String,
     model: String,
     labels: List<String> = emptyList(),
@@ -2113,62 +2095,117 @@ private fun EffortRow(
     agentOn: Boolean = false,
     onPick: (String) -> Unit,
     onSearch: (() -> Unit)? = null,
-    onAgent: (() -> Unit)? = null
+    onAgent: (() -> Unit)? = null,
+    onAssistant: (() -> Unit)? = null
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(Bg).padding(horizontal = 12.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP).withIndex()) {
-                val on = effort == lvl
-                Text(
-                    text = if (labels.size == 3) labels[i] else effortLabel(lvl, lang),
-                    color = if (on) Color(0xFF0A0A0A) else TextDim,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (on) Accent else Surface2)
-                        .clickable { onPick(lvl) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+    val rtl = lang == "ar"
+    Column(modifier = Modifier.fillMaxWidth().background(Bg)) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 4.dp)
+            ) {
+                for (isTask in listOf(false, true)) {
+                    val on = taskMode == isTask
+                    Text(
+                        text = if (isTask) (if (lang == "ar") "مهمة" else "Task")
+                        else (if (lang == "ar") "محادثة" else "Chat"),
+                        color = if (on) Color(0xFF0A0A0A) else TextDim,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (on) Accent else Surface2)
+                            .clickable { onMode(isTask) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                if (taskMode) {
+                    Text(
+                        text = task?.title ?: (if (lang == "ar") "اختار مهمة" else "Pick a task"),
+                        color = if (task == null) Danger else TextMain,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .clickable { onOpenTask() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                for ((i, lvl) in listOf(EFFORT_NORMAL, EFFORT_BALANCED, EFFORT_DEEP).withIndex()) {
+                    val on = effort == lvl
+                    Text(
+                        text = if (labels.size == 3) labels[i] else effortLabel(lvl, lang),
+                        color = if (on) Color(0xFF0A0A0A) else TextDim,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (on) Accent else Surface2)
+                            .clickable { onPick(lvl) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                if (onAgent != null) {
+                    Text(
+                        text = if (lang == "ar") "وكيل" else "Agent",
+                        color = if (agentOn) Color(0xFF0A0A0A) else TextDim,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (agentOn) Accent else Surface2)
+                            .clickable { onAgent() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                if (onAssistant != null) {
+                    Text(
+                        text = if (lang == "ar") "المساعد" else "Assistant",
+                        color = Accent,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .clickable { onAssistant() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                if (onSearch != null) {
+                    Text(
+                        text = if (searchLabel.isNotEmpty()) searchLabel else if (lang == "ar") "بحث" else "Search",
+                        color = Accent,
+                        fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Surface2)
+                            .clickable { onSearch() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
-            if (onAgent != null) {
-                Text(
-                    text = if (lang == "ar") "وكيل" else "Agent",
-                    color = if (agentOn) Color(0xFF0A0A0A) else TextDim,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (agentOn) Accent else Surface2)
-                        .clickable { onAgent() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
-            if (onSearch != null) {
-                Text(
-                    text = if (searchLabel.isNotEmpty()) searchLabel else if (lang == "ar") "بحث" else "Search",
-                    color = Accent,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Surface2)
-                        .clickable { onSearch() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
+            val fadeIn = if (rtl) listOf(Color.Transparent, Bg) else listOf(Bg, Color.Transparent)
+            val fadeOut = if (rtl) listOf(Bg, Color.Transparent) else listOf(Color.Transparent, Bg)
+            Box(
+                Modifier.align(Alignment.CenterStart).width(20.dp).fillMaxHeight()
+                    .background(Brush.horizontalGradient(fadeIn))
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).width(20.dp).fillMaxHeight()
+                    .background(Brush.horizontalGradient(fadeOut))
+            )
         }
         val warn = effortWarning(effort, lang, model)
         if (warn.isNotEmpty()) {
-            Text(warn, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+            Text(
+                warn, color = TextDim, fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -2712,6 +2749,16 @@ private fun timeLabel(iso: String?): String {
 
 /** The worker answers an unreadable image with a canned English line; say it in our words. */
 private fun shownBody(body: String, lang: String): String {
+    // The model sometimes answers inside the worker's JSON envelope. Show the answer itself,
+    // never the envelope.
+    val raw = body.trim()
+    if (raw.startsWith("{") && raw.contains("\"final\"")) {
+        try {
+            val f = org.json.JSONObject(raw).optString("final", "")
+            if (f.isNotBlank()) return shownBody(f, lang)
+        } catch (e: Exception) {
+        }
+    }
     // The worker wraps its canned line in stars and brackets: "*[No text detected]*".
     // Compare the letters only, so every wrapping still lands on the same words.
     val t = body.filter { it.isLetter() || it == ' ' }.trim().replace(Regex("\\s+"), " ")

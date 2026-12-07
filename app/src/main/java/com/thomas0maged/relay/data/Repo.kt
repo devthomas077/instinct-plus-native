@@ -118,11 +118,14 @@ class Repo(context: Context) {
         onDelta: (String) -> Unit,
         onDone: (String) -> Unit,
         onError: (String) -> Unit,
-        onOpen: () -> Unit = {}
+        onOpen: () -> Unit = {},
+        onReplyId: (String) -> Unit = {}
     ) = withContext(Dispatchers.IO) {
         try {
             api.streamChat(
-                text, model, onDelta, { o -> onDone(o.optString("message_id")) }, onError, onOpen
+                text, model, onDelta,
+                { o -> onReplyId(o.optString("reply_id")); onDone(o.optString("message_id")) },
+                onError, onOpen
             )
         } catch (e: Exception) {
             onError(describe(e))
@@ -458,6 +461,17 @@ class Repo(context: Context) {
     suspend fun edit(id: String, body: String) = act { api.edit(id, body) }
 
     suspend fun delete(id: String) = act { api.delete(id) }
+
+    /** Removes rows the worker saved for an internal call, with no refresh in between. */
+    suspend fun deleteQuiet(ids: List<String>) = withContext(Dispatchers.IO) {
+        for (id in ids) {
+            if (id.isBlank()) continue
+            try {
+                api.delete(id)
+            } catch (e: Exception) {
+            }
+        }
+    }
 
     /** Every message action reports the worker's own error instead of pretending it worked. */
     private suspend fun act(block: suspend () -> Unit) {

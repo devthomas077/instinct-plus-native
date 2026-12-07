@@ -72,6 +72,7 @@ object AgentEnvelope {
 
     fun systemPrompt(offered: Set<String>, descriptions: Map<String, String>): String {
         val sb = StringBuilder()
+        sb.append("You are Instinct, the assistant that lives on his phone. If he asks who you are, you are Instinct.\n")
         sb.append("You are an agent working for one person on his phone. Each reply must be exactly ONE JSON object and nothing else.\n")
         sb.append("Either a tool call: {\"tool\":\"<name>\",\"input\":\"<string>\"}\n")
         sb.append("Or the final answer: {\"final\":\"<your answer to him>\"}\n")

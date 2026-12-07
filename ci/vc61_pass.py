@@ -352,6 +352,15 @@ def main():
     if switch_lang():
         shot("en-01-chat")
 
+        def en_assistant():
+            ensure_app()
+            if tap_text("Assistant"):
+                time.sleep(2.0)
+                shot("en-23-assistant")
+                if not tap_text("Back"):
+                    back()
+        step(en_assistant, "en assistant")
+
         def en_sidebar():
             ensure_app()
             if tap_text("☰"):
@@ -455,6 +464,36 @@ def main():
         time.sleep(14)
     step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
     step(lambda: shot("ar-14-reply"), "reply shot")
+
+    def assistant_screen():
+        ensure_app()
+        if tap_text("المساعد", "Assistant"):
+            time.sleep(2.0)
+            shot("ar-23-assistant")
+            if not tap_text("رجوع", "Back"):
+                back()
+    step(assistant_screen, "assistant screen")
+
+    def agent_run():
+        ensure_app()
+        if not tap_text("وكيل", "Agent"):
+            log("no agent chip")
+            return
+        time.sleep(1.2)
+        e = edit_field(nodes())
+        if not e:
+            log("no input for the agent run")
+            return
+        tap(e)
+        time.sleep(1.5)
+        sh("input", "text", "what is 6 times 7")
+        time.sleep(1.5)
+        if not tap_text("\u2191", exact=True):
+            log("agent send not found")
+        time.sleep(28)
+        shot("ar-24-agent")
+        tap_text("وكيل", "Agent")
+    step(agent_run, "agent run")
 
     def v_lang():
         ensure_app()

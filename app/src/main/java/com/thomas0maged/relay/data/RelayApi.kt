@@ -266,7 +266,13 @@ class RelayApi(private val base: String) {
     }
 
     /** One request the person sent from the app, with where it stands. */
-    data class ChangeRequest(val body: String, val status: String, val createdAt: String)
+    data class ChangeRequest(
+        val id: String,
+        val body: String,
+        val status: String,
+        val note: String,
+        val createdAt: String
+    )
 
     /** The change requests, newest last. Empty when the worker has none or cannot be reached. */
     fun changeRequests(): List<ChangeRequest> {
@@ -275,7 +281,15 @@ class RelayApi(private val base: String) {
             val arr = getJson("api/requests").optJSONArray("requests") ?: return out
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                out.add(ChangeRequest(o.optString("body"), o.optString("status"), o.optString("created_at")))
+                out.add(
+                    ChangeRequest(
+                        id = o.optString("id"),
+                        body = o.optString("body"),
+                        status = o.optString("status"),
+                        note = o.optString("note"),
+                        createdAt = o.optString("created_at")
+                    )
+                )
             }
         } catch (e: Exception) {
             // A screen that cannot read the list still has to show the box.
