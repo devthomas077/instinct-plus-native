@@ -1477,6 +1477,7 @@ fun ChatScreen(
                     val sheetTitle = when (modelPage) {
                         "effort" -> if (lang == "ar") "الجهد" else "Effort"
                         "all" -> if (lang == "ar") "كل الموديلات" else "Every model"
+                        "context" -> if (lang == "ar") "اللي بيروح للموديل" else "What the model sees"
                         else -> if (lang == "ar") "اختر الموديل" else "Choose a model"
                     }
                     Row(
@@ -1517,9 +1518,34 @@ fun ChatScreen(
                             if (lang == "ar") "الجهد · " + effortNow else "Effort · " + effortNow
                         ) { modelPage = "effort" }
                         ArrowRow(if (lang == "ar") "موديلات أكتر" else "More models") { modelPage = "all" }
+                        ArrowRow(if (lang == "ar") "اللي بيروح للموديل" else "What the model sees") { modelPage = "context" }
                         Text(
                             if (lang == "ar") "كل الموديلات هنا مجانية — مفيش بلان ولا حدود استخدام."
                             else "Every model here is free. There is no plan and no usage cap.",
+                            color = TextDim, fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                        )
+                    } else if (modelPage == "context") {
+                        // What actually leaves the phone: the last messages, cut at a character
+                        // budget on the way out, plus the facts he saved. Nothing else in the
+                        // conversation goes, and the screen should say so rather than imply it.
+                        val recent = messages.takeLast(16)
+                        val chars = recent.sumOf { it.body.length }
+                        val shownModel = labelOf(models, model)
+                        Text(
+                            if (lang == "ar") "الموديل: " + shownModel else "Model: " + shownModel,
+                            color = TextMain, fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            if (lang == "ar") "آخر " + recent.size + " رسالة من " + messages.size + " — " + chars + " حرف"
+                            else "The last " + recent.size + " of " + messages.size + " messages — " + chars + " characters",
+                            color = TextMain, fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
+                        )
+                        Text(
+                            if (lang == "ar") "بيتقص عند ٦٠٠٠ حرف، ومعه لحد ٢٠ حقيقة محفوظة. مفيش حاجة تانية بتطلع من الجهاز."
+                            else "Cut at 6,000 characters, plus up to 20 saved facts. Nothing else leaves the phone.",
                             color = TextDim, fontSize = 11.sp,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
                         )
