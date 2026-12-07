@@ -127,7 +127,7 @@ fun AssistantScreen(
                             )
                         }
                         Text(
-                            text = statusWord(r.status, ar) + " · " + r.createdAt.take(16).replace("T", " "),
+                            text = statusWord(r.status, ar) + " · " + stamp(r.createdAt, if (ar) "ar" else "en"),
                             color = TextDim, fontSize = 10.sp,
                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.End

@@ -162,7 +162,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
                         Text(who, color = whoColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text(m.text, color = TextMain, fontSize = 14.5.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 2.dp))
                         if (m.ts.isNotBlank()) {
-                            Text(m.ts, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
+                            Text(stamp(m.ts, lang), color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 }

@@ -138,6 +138,12 @@ def swipe_up(times=1):
         time.sleep(1.0)
 
 
+def swipe_down(times=1):
+    for _ in range(times):
+        sh("input", "swipe", str(W // 2), str(int(H * 0.30)), str(W // 2), str(int(H * 0.78)), "400")
+        time.sleep(0.8)
+
+
 def swipe_strip(forward=True):
     """The mode strip scrolls sideways; a chip at the far end has to be dragged into reach.
     Its height comes from a chip that is actually on screen, because the strip moved to the
@@ -350,7 +356,7 @@ def main():
 
     def court():
         ensure_app()
-        if not tap_text("☰"):
+        if not tap_text("\u2630"):
             log("no drawer for the court")
             return
         time.sleep(1.2)
@@ -361,7 +367,7 @@ def main():
         time.sleep(1.5)
         opened = False
         for _ in range(6):
-            if tap_text("المحكمة", "The court"):
+            if tap_text("\u0627\u0644\u0645\u062d\u0643\u0645\u0629", "The court"):
                 opened = True
                 break
             swipe_up(1)
@@ -379,359 +385,41 @@ def main():
             return
         tap(e)
         time.sleep(1.0)
-        sh("input", "text", "هل المذاكرة بالليل أحسن من الصبح")
-        time.sleep(1.0)
-        if not tap_text("ابدأ المحاكمة", "Start the session"):
+        # adb only types ASCII, so the topic is English while the screen stays Arabic.
+        sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
+        time.sleep(0.8)
+        sh("input", "keyevent", "111")  # drop the keyboard without leaving the screen
+        time.sleep(0.8)
+        if not tap_text("\u0627\u0628\u062f\u0623 \u0627\u0644\u0645\u062d\u0627\u0643\u0645\u0629", "Start the session"):
             log("no start button in the court")
+        time.sleep(3)
+        if find(nodes(), "\u0627\u0643\u062a\u0628 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u0627\u0644\u0623\u0648\u0644", "Write the topic first"):
+            log("court refused: the topic did not land in the field")
         # The worker answers all three roles in one call; the wait is for that round trip.
-        time.sleep(30)
+        time.sleep(42)
         shot("ar-27-court-run")
-        swipe_up(2)
-        time.sleep(1.0)
+        for _ in range(4):
+            swipe_up(1)
+            time.sleep(0.7)
         shot("ar-28-court-judge")
-        back()
-    step(court, "court")
-
-    def settings():
-        ensure_app()
-        opened = tap_text("⚙", "الإعدادات", "Settings")
-        if not opened:
-            ensure_app()
-            opened = tap_text("☰")
-            if opened:
-                opened = drawer_more() or tap_text("الإعدادات", "Settings")
-        if opened:
-            shot("ar-05-settings")
-            swipe_up(2)
-            shot("ar-06-settings-scrolled")
-            back()
-    step(settings, "settings")
-
-    def menu():
-        ensure_app()
-        ns3 = nodes()
-        b = bubble(ns3)
-        if not b:
-            log("no message to long press")
-            return
-        log("long press on:", b["text"][:60])
-        long_press(b)
-        shot("ar-07-message-menu")
-        if not any("نسخ" in n["text"] or "Copy" in n["text"] for n in nodes()):
-            log("menu did not open on the first press")
-        back()
-    step(menu, "menu")
-
-    def branch():
-        ensure_app()
-        b = bubble(nodes())
-        if not b:
-            log("no message to branch")
-            return
-        long_press(b)
-        if tap_text("فرع في محادثة جديدة", "Branch into a new chat", "فرع"):
-            time.sleep(1.5)
-            shot("ar-08-after-branch")
-            tap_text("شيل الشريط", "Hide")
-            ns5 = nodes()
-            for n in ns5:
-                if "Branched" in n["text"] or "تأرشفت" in n["text"]:
-                    log("BANNER AFTER BRANCH:", n["text"][:160])
-            back()
-    step(branch, "branch")
-
-    # The same screens in English.
-    if switch_lang():
-        shot("en-01-chat")
-
-        def en_assistant():
-            ensure_app()
-            # English runs left to right, so the assistant chip sits at the far right: drag once
-            # each way before calling it missing.
-            hit = tap_text("Assistant")
-            for direction in (True, False):
-                if hit:
-                    break
-                swipe_strip(direction)
-                hit = tap_text("Assistant")
-            if hit:
-                time.sleep(2.0)
-                shot("en-23-assistant")
-                if not tap_text("Back"):
-                    back()
-            else:
-                log("assistant chip never came into reach in English")
-        step(en_assistant, "en assistant")
-
-        def en_sidebar():
-            ensure_app()
-            if tap_text("☰"):
-                shot("en-02-sections")
-                back()
-        step(en_sidebar, "en sidebar")
-
-        def en_settings():
-            ensure_app()
-            if tap_text("⚙", "Settings", "الإعدادات"):
-                shot("en-03-settings")
-                swipe_up(2)
-                shot("en-04-settings-scrolled")
-                back()
-        step(en_settings, "en settings")
-
-        def en_menu():
-            b = bubble(nodes())
-            if b:
-                long_press(b)
-                shot("en-05-message-menu")
-                back()
-        step(en_menu, "en menu")
-        switch_lang()
-
-    # The model picker, the change request, and the two screens that were still English.
-    def picker():
-        ensure_app()
-        ns6 = nodes()
-        # The chip is short now: the model's own name and a ▾, no "الموديل:" prefix.
-        chip = find(ns6, "الموديل:", "Model:")
-        if not chip:
-            chip = next((n for n in ns6 if n["text"].rstrip().endswith("▾")), None)
-        if not chip:
-            log("no model chip on the composer")
-            return
-        tap(chip)
-        time.sleep(1.5)
-        shot("ar-09-models")
-        sh("input", "keyevent", "4")
-        time.sleep(1.2)
-    step(picker, "picker")
-
-    def request_screen():
-        ensure_app()
-        if not tap_text("☰"):
-            return
-        if tap_text("طلب تغيير", "Request a change"):
-            time.sleep(1.2)
-            shot("ar-10-request")
-        back()
-    step(request_screen, "request")
-
-    def more_screens():
-        ensure_app()
-        if not tap_text("☰"):
-            return
-        if not drawer_more():
-            back()
-            return
-        time.sleep(1.5)
-        shot("ar-11-more")
-        swipe_up(3)
-        shot("ar-12-more-skills")
-        swipe_up(4)
-        shot("ar-13-more-deeper")
-        back()
-        ensure_app()
-    step(more_screens, "more")
-
-    # Videos: short, one motion each, cut to stay under WhatsApp's 15 MB.
-    def v_open():
-        sh("am", "force-stop", PKG)
-        time.sleep(1.5)
-        sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-        time.sleep(11)
-    step(lambda: record("١-فتح-التطبيق-لحد-الشات", 16, v_open), "video open")
-
-    def v_send():
-        ensure_app()
-        ns4 = nodes()
-        e = edit_field(ns4)
-        if not e:
-            log("no input field for the send video")
-            show(ns4, "send video")
-            return
-        tap(e)
-        time.sleep(1.5)
-        sh("input", "text", "vc61 pass 4471")
-        time.sleep(1.5)
-        # The words have to be in the field before the send button means anything: the last
-        # run's video showed an empty box and a keyboard that arrived after the tap.
-        cur = edit_field(nodes())
-        if not cur or "vc61" not in (cur.get("text") or ""):
-            log("text did not land in the field: " + repr((cur or {}).get("text")))
-            tap(e)
-            time.sleep(1.5)
-            sh("input", "text", "vc61 pass 4471")
-            time.sleep(2.0)
-        if not tap_text("↑", exact=True):
-            log("send button not found")
-        # vc64 drops the keyboard itself, so no back press here: a back press closed the app
-        # and the reply shot came out as the launcher.
-        time.sleep(14)
-    step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
-    step(lambda: shot("ar-14-reply"), "reply shot")
-
-    def assistant_screen():
-        ensure_app()
-        hit = tap_text("المساعد", "Assistant")
-        for direction in (True, False):
-            if hit:
-                break
-            swipe_strip(direction)
-            hit = tap_text("المساعد", "Assistant")
-        if hit:
-            time.sleep(2.0)
-            shot("ar-23-assistant")
-            if not tap_text("رجوع", "Back"):
-                back()
-    step(assistant_screen, "assistant screen")
-
-    def agent_run():
-        ensure_app()
-        swipe_strip(False)
-        if not tap_text("وكيل", "Agent"):
-            log("no agent chip")
-            return
-        time.sleep(1.2)
-        e = edit_field(nodes())
-        if not e:
-            log("no input for the agent run")
-            return
-        tap(e)
-        time.sleep(1.5)
-        sh("input", "text", "what is 6 times 7")
-        time.sleep(1.5)
-        if not tap_text("\u2191", exact=True):
-            log("agent send not found")
-        time.sleep(28)
-        shot("ar-24-agent")
-        tap_text("وكيل", "Agent")
-    step(agent_run, "agent run")
-
-    def v_lang():
-        ensure_app()
-        switch_lang()
-        time.sleep(5)
-        switch_lang()
-        time.sleep(5)
-    step(lambda: record("٣-قلب-اللغة", 14, v_lang), "video lang")
-
-    def v_settings():
-        ensure_app()
-        if tap_text("⚙", "الإعدادات", "Settings"):
-            time.sleep(1.5)
-            swipe_up(1)
-            time.sleep(1.2)
-            swipe_up(1)
-            time.sleep(1.5)
-            back()
-    step(lambda: record("٤-الإعدادات-والتمرير", 18, v_settings), "video settings")
-
-    def v_sections():
-        ensure_app()
-        if tap_text("☰"):
-            time.sleep(1.5)
-            swipe_up(1)
-            time.sleep(1.2)
-            swipe_up(1)
-            time.sleep(1.5)
-            back()
-    step(lambda: record("٥-الأقسام-والقائمة-الجانبية", 18, v_sections), "video sections")
-
-    def v_menu():
-        ensure_app()
-        b = bubble(nodes())
-        if b:
-            long_press(b)
-            time.sleep(5)
-            if not tap_text("إخفاء", "Dismiss"):
-                back()
-    step(lambda: record("٦-قائمة-الرسالة", 14, v_menu), "video menu")
-
-    # Extra states for the full app tour: the composer while typing, a send with no
-    # network, the sidebar scrolled to its end, the developer panel, and the true
-    # empty state (data cleared and no network, so nothing can fill it in first).
-    def typing_state():
-        ensure_app()
-        e = edit_field(nodes())
-        if not e:
-            log("no field for the typing shot")
-            return
-        tap(e)
-        time.sleep(1.5)
-        sh("input", "text", "typing check 123")
-        time.sleep(1.5)
-        shot("ar-15-typing")
-        for _ in range(16):
-            sh("input", "keyevent", "67")
-        time.sleep(1.0)
-    step(typing_state, "typing")
-
-    def failed_send():
-        ensure_app()
-        sh("svc", "wifi", "disable")
-        sh("svc", "data", "disable")
-        time.sleep(2)
-        e = edit_field(nodes())
-        if e:
-            tap(e)
-            time.sleep(1.2)
-            sh("input", "text", "offline check 123")
-            time.sleep(1.5)
-            tap_text("↑", exact=True)
-            time.sleep(9)
-            shot("ar-16-offline")
-        sh("svc", "wifi", "enable")
-        sh("svc", "data", "enable")
-        time.sleep(12)
-    step(failed_send, "offline")
-
-    def side_deep():
-        ensure_app()
-        if tap_text("☰"):
-            time.sleep(1.5)
-            shot("ar-17-sections-top")
-            swipe_up(1)
-            time.sleep(1.2)
-            shot("ar-18-sections-mid")
-            swipe_up(1)
-            time.sleep(1.2)
-            shot("ar-19-sections-end")
-            back()
-    step(side_deep, "sections deep")
-
-    def dev_console():
-        ensure_app()
-        if tap_text("☰"):
-            time.sleep(1.2)
-            if drawer_more():
-                time.sleep(1.5)
-                for _ in range(6):
-                    swipe_up(1)
-                    time.sleep(0.9)
-                shot("ar-20-more-bottom")
-                swipe_up(2)
+        # The model chip under a role: open the list the server sent, pick one.
+        if tap_text("\u0632\u064a \u0627\u0644\u0645\u0648\u062f\u064a\u0644 \u0627\u0644\u062d\u0627\u0644\u064a", "Same as now"):
+            time.sleep(1.4)
+            shot("ar-29-court-model")
+            if tap_text("GPT-OSS 120B (Groq)"):
                 time.sleep(1.2)
-                shot("ar-21-more-bottom2")
-                back()
-    step(dev_console, "dev console")
-
-    def empty_state():
-        sh("pm", "clear", PKG)
-        time.sleep(1.5)
-        sh("svc", "wifi", "disable")
-        sh("svc", "data", "disable")
-        time.sleep(1.0)
-        ensure_app()
-        time.sleep(6)
-        shot("ar-22-empty")
-        sh("svc", "wifi", "enable")
-        sh("svc", "data", "enable")
-        time.sleep(6)
-    step(empty_state, "empty state")
-
-    log("screenshots:", sorted(os.listdir(SHOTS)))
-    log("videos:", [(v, os.path.getsize(os.path.join(VIDS, v))) for v in sorted(os.listdir(VIDS))])
-    log(adb("logcat", "-d").stdout[-4000:])
+                shot("ar-30-court-chip")
+            else:
+                tap_text("\u0625\u0644\u063a\u0627\u0621", "Cancel")
+        time.sleep(0.8)
+        for _ in range(6):
+            swipe_down(1)
+        if tap_text("\u0643\u0644 \u0627\u0644\u0623\u062f\u0648\u0627\u0631 \u0628\u0646\u0641\u0633 \u0627\u0644\u0645\u0648\u062f\u064a\u0644", "All roles, one model"):
+            time.sleep(1.4)
+            shot("ar-31-court-all")
+            tap_text("\u0625\u0644\u063a\u0627\u0621", "Cancel")
+            time.sleep(0.8)
+        back()
 
 
 if __name__ == "__main__":

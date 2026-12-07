@@ -229,7 +229,7 @@ fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = 
                         .padding(12.dp)
                 ) {
                     Text(h.topic.ifBlank { if (lang == "ar") "بدون موضوع" else "Untitled" }, color = TextMain, fontSize = 13.sp)
-                    if (h.ts.isNotBlank()) Text(h.ts, color = TextDim, fontSize = 11.sp)
+                    if (h.ts.isNotBlank()) Text(stamp(h.ts, lang), color = TextDim, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(24.dp))

@@ -469,7 +469,7 @@ fun ChatScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                (if (h.topicName.isBlank()) h.topic else h.topicName) + " · " + h.ts.take(16),
+                                (if (h.topicName.isBlank()) h.topic else h.topicName) + " · " + stamp(h.ts, lang),
                                 color = Accent, fontSize = 11.sp, modifier = Modifier.weight(1f)
                             )
                             Text(
@@ -925,7 +925,7 @@ fun ChatScreen(
                     }
                     if (driveStamp.isNotBlank()) {
                         Text(
-                            (if (lang == "ar") "آخر تحديث " else "updated ") + driveStamp.take(16),
+                            (if (lang == "ar") "آخر تحديث " else "updated ") + stamp(driveStamp, lang),
                             color = TextDim, fontSize = 10.sp,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
                         )
@@ -959,7 +959,7 @@ fun ChatScreen(
                                 color = TextMain, fontSize = 13.sp
                             )
                             Text(
-                                (if (d.kind.isBlank()) "" else d.kind + " · ") + d.updatedAt.take(16),
+                                (if (d.kind.isBlank()) "" else d.kind + " · ") + stamp(d.updatedAt, lang),
                                 color = TextDim, fontSize = 10.sp
                             )
                             if (d.isLog && d.excerpt.isNotBlank()) {
@@ -1602,7 +1602,7 @@ private fun ArcRow(m: com.thomas0maged.relay.data.ArcMsg, lang: String, showTopi
  * bidi reorders into "06T13:24-12-2026" and nobody can read. This says the day and the hour
  * the way a person says it: "النهاردة · 1:24 م", "امبارح · 9:05 ص", "7 ديسمبر · 1:24 م".
  */
-private fun arcStamp(ts: String, lang: String): String {
+internal fun arcStamp(ts: String, lang: String): String {
     if (ts.length < 16) return ""
     val parse = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US)
     parse.timeZone = java.util.TimeZone.getTimeZone("UTC")
@@ -1614,7 +1614,7 @@ private fun arcStamp(ts: String, lang: String): String {
             a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
     val yesterday = java.util.Calendar.getInstance().apply {
         time = date
-        add(java.util.Calendar.DAY_OF_YEAR, 1)
+        add(java.util.Calendar.DAY_OF_YEAR, -1)
     }
     val hour = then.get(java.util.Calendar.HOUR_OF_DAY)
     val minute = then.get(java.util.Calendar.MINUTE)
@@ -1639,6 +1639,12 @@ private fun arcStamp(ts: String, lang: String): String {
         }
     }
     return day + " · " + clock
+}
+
+/** A readable date for any timestamp the server sends; anything unreadable falls back to the raw text. */
+internal fun stamp(ts: String, lang: String): String {
+    if (ts.isBlank()) return ""
+    return arcStamp(ts, lang).ifBlank { ts.take(16).replace("T", " ") }
 }
 
 /** Opens the phone's mail app with the text already in a new message; it is never sent here. */

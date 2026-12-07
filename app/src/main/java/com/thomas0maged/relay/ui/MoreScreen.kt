@@ -562,7 +562,7 @@ fun MoreScreen(
                 Column(modifier = Modifier.padding(top = 6.dp)) {
                     Text(h.body.take(140).ifBlank { "(مرفق)" }, color = TextMain, fontSize = 12.sp)
                     Text(
-                        h.createdAt.take(16).replace("T", " ") + " · " + (if (h.archived) "أرشيف" else "الحالية"),
+                        stamp(h.createdAt, lang) + " · " + (if (h.archived) "أرشيف" else "الحالية"),
                         color = TextDim, fontSize = 11.sp
                     )
                 }
@@ -854,7 +854,7 @@ fun MoreScreen(
                             )
                         }
                     }
-                    Text(a.msgCount.toString() + " رسالة · " + a.endedAt.take(16), color = TextDim, fontSize = 12.sp)
+                    Text(a.msgCount.toString() + " رسالة · " + stamp(a.endedAt, lang), color = TextDim, fontSize = 12.sp)
                 }
             }
         }
