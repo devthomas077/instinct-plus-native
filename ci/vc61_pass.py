@@ -6,6 +6,7 @@ phone, so the pictures show what the person holding the phone sees.
 
 usage: python3 ci/vc61_pass.py path/to/app.apk
 """
+import base64
 import os
 import re
 import subprocess
@@ -176,8 +177,11 @@ def ensure_arabic_ime():
 
 
 def arabic(text):
-    sh("am", "broadcast", "-a", "ADB_INPUT_TEXT", "--es", "msg", text)
-    time.sleep(1.2)
+    """ADBKeyBoard takes non-ASCII text as base64; the plain ADB_INPUT_TEXT broadcast with
+    Arabic in it was silently dropped, which is why every court run fell back to English."""
+    b64 = base64.b64encode(text.encode("utf-8")).decode()
+    sh("am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", b64)
+    time.sleep(1.5)
 
 
 def restore_ime():
@@ -476,7 +480,9 @@ def main():
                 arabic("هل المذاكرة بالليل أحسن من الصبح")
                 time.sleep(1.0)
                 f = edit_field(nodes())
-                typed = bool(f and f["text"].strip())
+                ftext = (f["text"] if f else "") or ""
+                typed = bool(re.search(r"[\u0600-\u06FF]", ftext))
+                log("court topic field now:", ftext[:40], "arabic:", typed)
                 if typed:
                     break
                 log("arabic attempt", attempt, "did not land")
@@ -504,12 +510,16 @@ def main():
         if not AR_IME:
             sh("input", "keyevent", "4")  # a keyboard still up would hide the judge
             time.sleep(1.0)
-        ensure_app()
-        time.sleep(1.0)
+        # No ensure_app() here: restarting the app wiped the court and the "judge" picture
+        # came out as the empty chat screen. Scroll the court itself instead.
         for _ in range(6):
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28-court-judge")
+        for _ in range(4):
+            swipe_up(1)
+            time.sleep(0.7)
+        shot("ar-28b-court-judge")
         # The model chip under a role: open the list the server sent, pick one.
         chip = False
         for _ in range(6):

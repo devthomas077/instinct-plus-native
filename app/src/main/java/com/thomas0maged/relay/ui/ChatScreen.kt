@@ -674,7 +674,15 @@ fun ChatScreen(
                             )
                         }
                     }
-                    items(rows.size) { i ->
+                    // Stable keys: without them Compose reuses a slot for a different message
+                    // when the list shifts, and a frame can show the old and the new text drawn
+                    // over each other (seen in the walk as overlapping lines in one bubble).
+                    items(rows.size, key = { i ->
+                        when (val r = rows[i]) {
+                            is String -> "sep:" + r + ":" + i
+                            else -> (r as Msg).id
+                        }
+                    }) { i ->
                             when (val r = rows[i]) {
                                 is String -> DateSeparator(r)
                                 else -> {
