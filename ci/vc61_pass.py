@@ -1084,7 +1084,9 @@ def main():
             raise RuntimeError("no composer to type into")
         tap(field)
         time.sleep(0.6)
-        sh("input", "text", "write%sa%sshort%ssentence")
+        # A prompt that takes a while to produce its first token, so the block is still up when
+        # the shutter fires.
+        sh("input", "text", "write%sa%slong%ssix%shundred%sword%ses say%sabout%sthe%shistory%sof%sAlexandria%swith%ssections")
         time.sleep(0.8)
         # tap_text sleeps 1.4s after the tap, and that sleep is why the block was never caught:
         # the first token had already arrived. Find the button, tap it raw, shoot at once.
