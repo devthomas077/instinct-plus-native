@@ -1090,10 +1090,20 @@ def main():
         time.sleep(0.8)
         # tap_text sleeps 1.4s after the tap, and that sleep is why the block was never caught:
         # the first token had already arrived. Find the button, tap it raw, shoot at once.
+        # The text has to be in the field before the send is tapped, or the shot catches the
+        # composer mid-typing (that is exactly what the vc93 run photographed).
+        for _ in range(10):
+            ns = nodes()
+            f = edit_field(ns)
+            if f and (f["text"] or "").strip():
+                break
+            time.sleep(0.3)
         send = find(nodes(), "↑", exact=True)
         if not send:
             raise RuntimeError("no send button")
         sh("input", "tap", str(send["cx"]), str(send["cy"]))
+        # Instinct answers in about eight seconds, so most of a second still catches the wait.
+        time.sleep(0.8)
         shot("ar-46-generating-block")
         time.sleep(2.0)
         shot("ar-47-generating-block-later")
