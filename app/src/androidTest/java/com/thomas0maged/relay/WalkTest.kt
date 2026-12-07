@@ -225,6 +225,9 @@ class WalkTest {
         fail("$what never appeared (looked for $texts)")
     }
 
+    private fun skillsOnScreen(): Boolean =
+        device.hasObject(By.textContains("المهارات")) || device.hasObject(By.textContains("Skills"))
+
     private fun themesOnScreen(): Boolean =
         device.hasObject(By.textStartsWith("ثيمات السيرفر")) ||
             device.hasObject(By.textStartsWith("Server themes"))
@@ -288,13 +291,11 @@ class WalkTest {
         openMore()
         // The More screen is long: the skills sit under the tools and the sandboxes.
         val deadline = System.currentTimeMillis() + 45000
-        while (System.currentTimeMillis() < deadline &&
-            device.findObject(By.textContains("المهارات")) == null
-        ) {
+        while (System.currentTimeMillis() < deadline && !skillsOnScreen()) {
             swipeUp()
             Thread.sleep(300)
         }
-        assertTrue("the skills list never came into view", device.hasObject(By.textContains("المهارات")))
+        assertTrue("the skills list never came into view", skillsOnScreen())
         swipeUp()
         swipeUp()
     }
