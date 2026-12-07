@@ -1125,8 +1125,12 @@ def main():
         if not tap_text("ارسم", "Draw", exact=True):
             raise RuntimeError("the draw button is missing")
         shot("ar-44d-drawing")
+        # A new row lands below the fold, so look at the visible nodes only after scrolling the
+        # chat to its newest message; otherwise this step fails on every screen that grows.
         landed = False
         for _ in range(25):
+            swipe_up(2)
+            time.sleep(1.0)
             ns = nodes()
             if any(("رسمة" in (n["text"] or "")) or ("Drawing:" in (n["text"] or "")) for n in ns):
                 landed = True
