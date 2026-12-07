@@ -34,6 +34,7 @@ class WalkTest {
 
     @Before
     fun setUp() {
+        try { device.pressHome() } catch (e: Exception) { }
         device = UiDevice.getInstance(instr)
         // Arabic, the way he reads it, and no first-run sheet standing in the way.
         prefs().edit().putString("lang", "ar").putString("notif.asked", "1").commit()
@@ -149,7 +150,7 @@ class WalkTest {
         shot("02-files")
         closeSheet("الملفات واللينكات")
 
-        tap("بحث")
+        tap("🔍")
         waitFor("search sheet", "دوّر في المحادثة")
         shot("03-search")
         closeSheet("دوّر في المحادثة")
