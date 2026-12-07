@@ -127,7 +127,11 @@ def tap_text(*labels, exact=False):
     return True
 
 
+SHOT_NAMES = []
+
+
 def shot(name):
+    SHOT_NAMES.append(name)
     sh("screencap", "-p", "/sdcard/s.png")
     adb("pull", "/sdcard/s.png", os.path.join(SHOTS, name + ".png"))
     log("SHOT", name)
@@ -984,6 +988,12 @@ def main():
     step(empty_state, "empty state")
 
     log("screenshots:", sorted(os.listdir(SHOTS)))
+    # A folder with a handful of pictures in it is not a walk. If the steps did not get far
+    # enough to take the screens they were written for, the run says so and goes red.
+    made = len(set(SHOT_NAMES))
+    log("distinct screens captured:", made)
+    if made < 20:
+        raise SystemExit("walk aborted: only " + str(made) + " distinct screens captured, expected 20 or more")
     log("videos:", [(v, os.path.getsize(os.path.join(VIDS, v))) for v in sorted(os.listdir(VIDS))])
     log(adb("logcat", "-d").stdout[-4000:])
 
@@ -992,6 +1002,9 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:  # noqa: BLE001
+        # A walk that swallowed its own failure reported green over an empty folder. The run
+        # is red now, so nobody can read a pass out of a broken walk.
         log("PASS FAILED", repr(e))
+        sys.exit(1)
     finally:
         LOG.close()
