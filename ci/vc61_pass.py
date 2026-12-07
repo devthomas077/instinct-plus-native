@@ -138,6 +138,43 @@ def swipe_up(times=1):
         time.sleep(1.0)
 
 
+AR_IME = False
+
+
+def ensure_arabic_ime():
+    """adb types ASCII only, so an Arabic topic never lands in a field. ADBKeyBoard takes
+    the text as a broadcast instead, which is the only way to put Arabic in a field."""
+    global AR_IME
+    apk = "/tmp/ADBKeyboard.apk"
+    if not os.path.exists(apk):
+        subprocess.run(
+            ["curl", "-sL", "-o", apk,
+             "https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk"],
+            capture_output=True, timeout=120)
+    r = adb("install", "-r", apk)
+    if r.returncode != 0 or "Success" not in (r.stdout or ""):
+        log("adbkeyboard install failed:", (r.stdout or "")[-120:], (r.stderr or "")[-120:])
+        return False
+    sh("ime", "enable", "com.android.adbkeyboard/.AdbIME")
+    sh("ime", "set", "com.android.adbkeyboard/.AdbIME")
+    time.sleep(1.0)
+    AR_IME = True
+    return True
+
+
+def arabic(text):
+    sh("am", "broadcast", "-a", "ADB_INPUT_TEXT", "--es", "msg", text)
+    time.sleep(1.2)
+
+
+def restore_ime():
+    r = adb("shell", "ime", "list", "-s")
+    for name in (r.stdout or "").split():
+        if "adbkeyboard" not in name.lower():
+            sh("ime", "set", name)
+            return
+
+
 def swipe_down(times=1):
     for _ in range(times):
         sh("input", "swipe", str(W // 2), str(int(H * 0.30)), str(W // 2), str(int(H * 0.78)), "400")
@@ -356,6 +393,7 @@ def main():
 
     def court():
         ensure_app()
+        ensure_arabic_ime()
         if not tap_text("\u2630"):
             log("no drawer for the court")
             return
@@ -385,9 +423,16 @@ def main():
             return
         tap(e)
         time.sleep(1.0)
-        # adb only types ASCII, so the topic is English while the screen stays Arabic.
-        sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
-        time.sleep(0.8)
+        typed = False
+        if AR_IME:
+            arabic("\u0647\u0644 \u0627\u0644\u0645\u0630\u0627\u0643\u0631\u0629 \u0628\u0627\u0644\u0644\u064a\u0644 \u0623\u062d\u0633\u0646 \u0645\u0646 \u0627\u0644\u0635\u0628\u062d")
+            f = edit_field(nodes())
+            typed = bool(f and f["text"].strip())
+            if not typed:
+                log("the Arabic topic did not land; falling back to ASCII")
+        if not typed:
+            sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
+            time.sleep(0.8)
         sh("input", "keyevent", "111")  # drop the keyboard without leaving the screen
         time.sleep(0.8)
         if not tap_text("\u0627\u0628\u062f\u0623 \u0627\u0644\u0645\u062d\u0627\u0643\u0645\u0629", "Start the session"):
@@ -419,6 +464,8 @@ def main():
             shot("ar-31-court-all")
             tap_text("\u0625\u0644\u063a\u0627\u0621", "Cancel")
             time.sleep(0.8)
+        if AR_IME:
+            restore_ime()
         back()
 
 
