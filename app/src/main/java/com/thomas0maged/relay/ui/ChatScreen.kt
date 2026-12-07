@@ -2948,6 +2948,24 @@ private fun Composer(
                     },
                 contentAlignment = Alignment.Center
             ) { Text(if (listening) "■" else "🎙", color = if (listening) OnAccent else TextDim, fontSize = 16.sp) }
+            // A smiley beside the field: the whole set with a search box, and what he picks lands
+            // at the end of the draft. It opens in its own window, so nothing about the row moves.
+            var showEmoji by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable { showEmoji = true },
+                contentAlignment = Alignment.Center
+            ) { Text("☺", color = TextDim, fontSize = 18.sp) }
+            if (showEmoji) EmojiDialog(
+                lang = lang,
+                onPick = { glyph ->
+                    onDraft(draft + glyph)
+                    showEmoji = false
+                },
+                onDismiss = { showEmoji = false }
+            )
             Box(
                 modifier = Modifier
                     .size(40.dp)
