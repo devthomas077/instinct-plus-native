@@ -537,7 +537,7 @@ fun MoreScreen(
         Card {
             Text("بحث في كل الأرشيف", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
-                "بيدور في المحادثة الحالية واللي قبلها (api/search_all). اللي قبل بداية المحادثة بيتكتب جنبه «أرشيف».",
+                "بيدور في المحادثة الحالية واللي قبلها. اللي قبل بداية المحادثة بيتكتب جنبه «أرشيف».",
                 color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
             )
             Field(value = archQuery, onChange = { archQuery = it }, hint = "كلمة من 2 لـ80 حرف")

@@ -244,9 +244,21 @@ class Repo(context: Context) {
         }
     }
 
+    /** A failure said in words he can act on, never a class name and a hostname. */
     private fun describe(e: Exception): String {
+        var c: Throwable? = e
+        while (c != null) {
+            when (c) {
+                is java.net.UnknownHostException -> return "مفيش نت — هيتبعت لوحده أول ما الشبكة ترجع"
+                is java.net.ConnectException -> return "مش قادر أوصل للسيرفر — هجرّب تاني"
+                is java.net.SocketTimeoutException -> return "السيرفر اتأخر — هجرّب تاني"
+                is java.net.NoRouteToHostException -> return "مفيش طريق للشبكة دلوقتي"
+                is java.net.SocketException -> return "الشبكة قطعت — هجرّب تاني"
+            }
+            c = c.cause
+        }
         val msg = e.message ?: ""
-        return if (msg.startsWith("HTTP ")) msg else e.javaClass.simpleName + ": " + msg
+        return if (msg.startsWith("HTTP ")) msg else "حصلت مشكلة — جرّب تاني"
     }
 
     /** Retry one failed message after the user taps it, then push the queue. */
