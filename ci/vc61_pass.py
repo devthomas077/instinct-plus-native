@@ -669,6 +669,24 @@ def main():
         tap(chip)
         time.sleep(1.5)
         shot("ar-09-models")
+        # The full catalogue: search for a provider that is not in the short tier list, so the
+        # picture proves the picker reads the worker's catalogue and not a hardcoded list.
+        time.sleep(1.5)
+        ns7 = nodes()
+        field = find(ns7, "دوّر على موديل", "Search a model")
+        if not field:
+            field = next((n for n in ns7 if n["text"].startswith("كل الموديلات")), None)
+        if field:
+            tap(field)
+            time.sleep(0.8)
+            sh("input", "text", "kilo")
+            time.sleep(2.5)
+            shot("ar-33-catalog-search")
+            swipe_up(1)
+            time.sleep(1.0)
+            shot("ar-34-catalog-provider")
+        else:
+            log("no catalogue search field in the model sheet")
         sh("input", "keyevent", "4")
         time.sleep(1.2)
     step(picker, "picker")
