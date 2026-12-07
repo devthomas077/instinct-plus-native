@@ -2792,6 +2792,15 @@ private fun Composer(
                 }
             }
         }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (draft.startsWith("/") && !draft.contains(' ')) {
+                listOf("/image" to { onAttach() }, "/voice" to { onVoice() })
+                    .filter { (cmd, _) -> cmd.startsWith(draft.lowercase()) }
+                    .forEach { (cmd, act) ->
+                        Text(cmd, Modifier.fillMaxWidth().clickable { onDraft(""); act() }
+                            .padding(vertical = 8.dp, horizontal = 4.dp), color = TextDim, fontSize = 14.sp)
+                    }
+            }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2885,6 +2894,7 @@ private fun Composer(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
         }
     }
 }
