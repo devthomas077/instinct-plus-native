@@ -440,6 +440,11 @@ class Repo(context: Context) {
     fun fileUrl(id: String): String = api.fileUrl(id)
 
     /** Off the main thread: the worker call blocks, and a UI refresh runs every five seconds. */
+    /** The full catalogue of models the worker can answer with. Null when it is unreachable. */
+    suspend fun catalog(): Catalog? = withContext(Dispatchers.IO) {
+        runCatching { CatalogParse.parse(api.raw("api/catalog")) }.getOrNull()
+    }
+
     suspend fun uiDoc(): UiConfig? = withContext(Dispatchers.IO) {
         try {
             api.uiDoc()

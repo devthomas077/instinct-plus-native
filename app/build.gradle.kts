@@ -15,9 +15,12 @@ android {
     defaultConfig {
         applicationId = "com.thomas0maged.relay"
         minSdk = 24
+        // sherpa-onnx ships every ABI; only these two are ever installed (his phone, the CI
+        // emulator). Without this the APK carried ~130 MB of unused native code.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
-        versionCode = 87
-        versionName = "1.61.24"
+        versionCode = 88
+        versionName = "1.61.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_KEY", "\"" + ((project.findProperty("geminiKey") as String?) ?: "") + "\"")
         buildConfigField("String", "GROQ_KEY", "\"" + ((project.findProperty("groqKey") as String?) ?: "") + "\"")
@@ -75,6 +78,16 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.duktape:duktape-android:1.4.0")
+    // --- wave one of the vendored open source (audit copies in third_party/, see docs/THIRD-PARTY.md) ---
+    implementation("com.aallam.openai:openai-client:4.2.0")
+    implementation("com.mikepenz:multiplatform-markdown-renderer:0.34.0")
+    implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.34.0")
+    implementation("dev.snipme:highlights:1.0.0")
+    implementation("app.cash.sqldelight:runtime:2.1.0")
+    implementation("app.cash.sqldelight:android-driver:2.1.0")
+    implementation("com.halilibo.compose-richtext:richtext-commonmark:1.0.0-alpha02")
+    // On-device speech, 1.13.8: 2.0.x dropped espeak-ng and fails on Arabic (see docs/THIRD-PARTY.md).
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
     // Crashlytics and Performance are held back: they broke the provider unit tests on the

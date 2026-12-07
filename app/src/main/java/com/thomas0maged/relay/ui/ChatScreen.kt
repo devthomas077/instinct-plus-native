@@ -134,6 +134,7 @@ fun ChatScreen(
     val streamError by vm.streamError.collectAsStateWithLifecycle()
     val lang by vm.lang.collectAsStateWithLifecycle()
     val models by vm.models.collectAsStateWithLifecycle()
+    val catalog by vm.catalog.collectAsStateWithLifecycle()
     val quota by vm.quota.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val agentSteps by vm.agentSteps.collectAsStateWithLifecycle()
@@ -316,7 +317,7 @@ fun ChatScreen(
             }
         }
     }
-    LaunchedEffect(showModels) { if (showModels) vm.loadQuota() }
+    LaunchedEffect(showModels) { if (showModels) { vm.loadQuota(); vm.loadCatalog() } }
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.length < 2) {
@@ -1200,6 +1201,10 @@ fun ChatScreen(
                     )
                     val q = quota
                     if (q != null && q.providers.isNotEmpty()) QuotaBox(q, ui, lang)
+                    val cat = catalog
+                    if (cat != null && cat.models.isNotEmpty()) {
+                        CatalogBlock(cat, lang, model) { id -> vm.selectModel(id); showModels = false }
+                    }
                     if (models.isEmpty()) {
                         Text(
                             text = Strings.t(lang, "models.empty"),
@@ -2981,5 +2986,88 @@ private fun BranchBar(lang: String, onBack: () -> Unit) {
             fontSize = 12.5.sp,
             modifier = Modifier.clickable { onBack() }
         )
+    }
+}
+
+/**
+ * The worker's full catalogue, grouped by provider, with the Arabic and free flags beside the
+ * name and a search box. It sits above the short tier list so everything is reachable, and the
+ * default model stays what it was until he picks something else.
+ */
+@Composable
+private fun CatalogBlock(cat: com.thomas0maged.relay.data.Catalog, lang: String, selected: String, onPick: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val groups = remember(cat, query) {
+        val q = query.trim().lowercase()
+        cat.byProvider().map { (p, list) ->
+            p to list.filter {
+                q.isEmpty() || it.label.lowercase().contains(q) || it.id.lowercase().contains(q) ||
+                    it.provider.lowercase().contains(q) || p.name.lowercase().contains(q)
+            }
+        }.filter { it.second.isNotEmpty() }
+    }
+    Text(
+        if (lang == "ar") "كل الموديلات (" + cat.count + " في " + cat.providers.size + " مزوّد)"
+        else "Every model (" + cat.count + " across " + cat.providers.size + " providers)",
+        color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp)
+    )
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        singleLine = true,
+        placeholder = { Text(if (lang == "ar") "دوّر على موديل أو مزوّد" else "Search a model or provider", color = TextDim, fontSize = 13.sp) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 300.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        for ((p, list) in groups) {
+            Text(
+                p.name + (if (p.keyless) (if (lang == "ar") " · بدون مفتاح" else " · keyless") else "") +
+                    (if (p.free) (if (lang == "ar") " · مجاني" else " · free") else ""),
+                color = TextDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 2.dp)
+            )
+            for (m in list) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onPick(m.id) }
+                        .padding(horizontal = 18.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        m.label,
+                        color = if (m.id == selected) Accent else TextMain,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    val flags = buildList {
+                        when (m.arabic) {
+                            "strong" -> add(if (lang == "ar") "عربي قوي" else "Arabic strong")
+                            "weak" -> add(if (lang == "ar") "عربي ضعيف" else "Arabic weak")
+                        }
+                        if (m.free) add(if (lang == "ar") "مجاني" else "free")
+                        if (m.keyless) add(if (lang == "ar") "بدون مفتاح" else "keyless")
+                        if (!m.verifiedOk) add(if (lang == "ar") "مش متأكد" else "unverified")
+                    }
+                    for (f in flags) {
+                        Text(
+                            f, color = TextDim, fontSize = 10.sp,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+        if (groups.isEmpty()) {
+            Text(
+                if (lang == "ar") "مفيش حاجة بالاسم ده" else "Nothing by that name",
+                color = TextDim, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+            )
+        }
     }
 }

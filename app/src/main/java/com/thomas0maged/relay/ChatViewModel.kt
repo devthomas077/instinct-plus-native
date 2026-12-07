@@ -15,6 +15,7 @@ import com.thomas0maged.relay.data.JsSandbox
 import com.thomas0maged.relay.data.SqlSandbox
 import com.thomas0maged.relay.data.Model
 import com.thomas0maged.relay.data.withEffort
+import com.thomas0maged.relay.data.Catalog
 import com.thomas0maged.relay.data.Msg
 import com.thomas0maged.relay.data.NetState
 import com.thomas0maged.relay.data.Prefs
@@ -67,6 +68,14 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
 
     fun loadModels() {
         viewModelScope.launch { _models.value = repo.models() }
+    }
+
+    /** The worker's full catalogue, read when the model sheet opens. */
+    private val _catalog = MutableStateFlow<Catalog?>(null)
+    val catalog: StateFlow<Catalog?> = _catalog
+
+    fun loadCatalog() {
+        viewModelScope.launch { _catalog.value = repo.catalog() ?: _catalog.value }
     }
     /** Daily quota per provider, loaded when the model sheet opens. */
     private val _quota = MutableStateFlow<Quota?>(null)
