@@ -436,10 +436,12 @@ def main():
     def court():
         # adb cannot type Arabic and the keyboard app did not take the broadcast, so the
         # topic arrives with the launch: the app holds it until the court opens.
+        # ensure_app() first, then hand the topic in: a force-stop right after the launch
+        # could beat the preference write and the court opened with an empty field.
+        ensure_app()
         adb("shell", "am", "start", "-n", "com.thomas0maged.relay/.MainActivity",
             "--es", "court_topic", "هل المذاكرة بالليل أحسن من الصبح")
-        time.sleep(2.5)
-        ensure_app()
+        time.sleep(3.5)
         ensure_arabic_ime()
         if not tap_text("☰"):
             log("no drawer for the court")
