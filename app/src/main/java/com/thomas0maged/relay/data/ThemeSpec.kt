@@ -51,6 +51,32 @@ object ThemeSpec {
 
     fun names(ui: UiConfig): List<String> = ui.list("theme_names", emptyList())
 
+    /** The worker's own 45 themes (data.themes), newest contract first. */
+    fun live(ui: UiConfig): List<LiveTheme> = ui.themes
+
+    fun label(t: LiveTheme, lang: String): String =
+        if (lang == "ar") t.nameAr.ifBlank { t.nameEn } else t.nameEn.ifBlank { t.nameAr }
+
+    /**
+     * A live theme's palette from the page's tokens: --bg, --bg2, --sf, --sf2, --tx, --mu, --ln, --ac.
+     * Missing slots fall back so a partial theme still draws instead of crashing.
+     */
+    fun paletteOf(t: LiveTheme, dark: Boolean): Palette? {
+        fun c(key: String): Long? = parseHex(t.tokens[key] ?: "")
+        val bg = c("--bg") ?: return null
+        val base = builtIn(dark)
+        return Palette(
+            bg = bg,
+            surface = c("--sf") ?: base.surface,
+            text = c("--tx") ?: base.text,
+            textDim = c("--mu") ?: base.textDim,
+            border = c("--ln") ?: base.border,
+            accent = c("--ac") ?: base.accent,
+            bubbleUser = c("--sf") ?: base.bubbleUser,
+            bubbleAi = bg
+        )
+    }
+
     fun defaultName(ui: UiConfig): String = ui.str("theme_default", "")
 
     /** The palette the document carries for this name and mode, or null when it is not complete. */
@@ -123,6 +149,10 @@ object ThemeSpec {
 
     /** The palette to actually draw with: the document's if it is complete and readable. */
     fun resolve(ui: UiConfig, name: String, dark: Boolean): Palette {
+        ui.themes.firstOrNull { it.id == name }?.let { t ->
+            val live = paletteOf(t, t.dark)
+            if (live != null && readable(live)) return live
+        }
         val p = palette(ui, name, dark)
         if (p != null && readable(p)) return p
         return builtIn(dark)

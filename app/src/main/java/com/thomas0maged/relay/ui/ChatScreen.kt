@@ -142,6 +142,33 @@ fun ChatScreen(
     val notifOn = ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
         android.content.pm.PackageManager.PERMISSION_GRANTED
     var askNotif by remember { mutableStateOf(false) }
+    var visionText by remember { mutableStateOf<String?>(null) }
+    var visionNote by remember { mutableStateOf("") }
+    var visionBusy by remember { mutableStateOf(false) }
+    val visionScope = rememberCoroutineScope()
+    val visionPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        showAttach = false
+        if (uri != null) {
+            visionText = null
+            visionBusy = true
+            visionNote = if (lang == "ar") "بيقرا الصورة…" else "Reading the image…"
+            visionScope.launch {
+                visionNote = try {
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                    val mime = ctx.contentResolver.getType(uri) ?: "image/png"
+                    val r = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.thomas0maged.relay.data.Vision.read(bytes, mime)
+                    }
+                    visionText = r.text
+                    if (lang == "ar") "خلص · " + r.model + " · " + r.ms + "ms" else "Done · " + r.model + " · " + r.ms + "ms"
+                } catch (e: Exception) {
+                    (if (lang == "ar") "مقدرتش أقراها: " else "Could not read it: ") +
+                        (e.message ?: e.javaClass.simpleName)
+                }
+                visionBusy = false
+            }
+        }
+    }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Prefs.put(ctx, "notif.asked", "1")
         if (!granted) Prefs.put(ctx, "notif.refused", "1")
@@ -149,12 +176,16 @@ fun ChatScreen(
     val sysDark = isSystemInDarkTheme()
     var themeName by remember { mutableStateOf(Prefs.get(ctx, "theme.name", "")) }
     var themeMode by remember { mutableStateOf(Prefs.get(ctx, "theme.mode", "dark")) }
-    val themeNames = com.thomas0maged.relay.data.ThemeSpec.names(ui)
+    val liveThemes = com.thomas0maged.relay.data.ThemeSpec.live(ui)
+    val themeNames = if (liveThemes.isNotEmpty()) liveThemes.map { it.id }
+        else com.thomas0maged.relay.data.ThemeSpec.names(ui)
+    val themeLabels = liveThemes.associate { it.id to com.thomas0maged.relay.data.ThemeSpec.label(it, lang) }
     val activeTheme = if (themeName in themeNames) themeName
         else com.thomas0maged.relay.data.ThemeSpec.defaultName(ui).ifEmpty { themeNames.firstOrNull() ?: "" }
-    LaunchedEffect(ui, themeName, themeMode, sysDark) {
+    LaunchedEffect(ui, themeName, themeMode, sysDark, lang) {
         if (themeNames.isNotEmpty()) {
-            val dark = when (themeMode) { "light" -> false; "system" -> sysDark; else -> true }
+            val own = liveThemes.firstOrNull { it.id == activeTheme }
+            val dark = own?.dark ?: when (themeMode) { "light" -> false; "system" -> sysDark; else -> true }
             applyPalette(com.thomas0maged.relay.data.ThemeSpec.resolve(ui, activeTheme, dark), dark)
         } else {
             applyTheme(Prefs.get(ctx, "theme", THEME_OLED))
@@ -288,6 +319,7 @@ fun ChatScreen(
                 onAskModel = { id, p -> vm.askModel(id, p) },
                 onBlocked = { id -> vm.blockedReason(id) },
                 themeNames = themeNames,
+                themeLabels = themeLabels,
                 themeName = activeTheme,
                 themeMode = themeMode,
                 onThemeName = { n -> themeName = n; Prefs.put(ctx, "theme.name", n) },
@@ -585,7 +617,8 @@ fun ChatScreen(
                         },
                         onFile = { filePicker.launch(arrayOf("*/*")) },
                         onVoice = { if (hasAudio(ctx)) vm.recordVoice() else askMic = true; showAttach = false },
-                        onMore = { showMore = true; showAttach = false }
+                        onMore = { showMore = true; showAttach = false },
+                        onVision = { visionPicker.launch(arrayOf("image/*")) }
                     )
                 }
                 streamError?.let { err ->
@@ -684,11 +717,20 @@ fun ChatScreen(
 
             if (showFiles) {
                 Sheet(onDismiss = { showFiles = false }) {
-                    Text(
-                        if (lang == "ar") "الملفات واللينكات" else "Files and links",
-                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (lang == "ar") "الملفات واللينكات" else "Files and links",
+                            color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "✕", color = TextDim, fontSize = 16.sp,
+                            modifier = Modifier.clickable { showFiles = false }.padding(6.dp)
+                        )
+                    }
                     LaunchedEffect(showFiles) {
                         if (arcFiles == null) {
                             filesNote = if (lang == "ar") "بيجيب…" else "Loading…"
@@ -811,13 +853,22 @@ fun ChatScreen(
 
             if (showSearch) {
                 Sheet(onDismiss = { showSearch = false; vm.clearSearch() }) {
-                    Text(
-                        text = Strings.t(lang, "search.title"),
-                        color = TextMain,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = Strings.t(lang, "search.title"),
+                            color = TextMain,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "✕", color = TextDim, fontSize = 16.sp,
+                            modifier = Modifier.clickable { showSearch = false; vm.clearSearch() }.padding(6.dp)
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -934,6 +985,42 @@ fun ChatScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (visionBusy || visionText != null || visionNote.isNotBlank()) {
+                Sheet(onDismiss = { visionBusy = false; visionText = null; visionNote = "" }) {
+                    Text(
+                        if (lang == "ar") "صورة لنص" else "Image to text",
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                    Text(visionNote, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp))
+                    visionText?.let { t ->
+                        Text(
+                            t,
+                            color = TextMain, fontSize = 13.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp)
+                                .heightIn(max = 260.dp)
+                                .verticalScroll(rememberScrollState())
+                                .background(Surface2, RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                            TextButton(onClick = {
+                                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("text", t))
+                                visionNote = if (lang == "ar") "اتنسخ" else "Copied"
+                            }) { Text(if (lang == "ar") "انسخ" else "Copy", color = Accent, fontSize = 13.sp) }
+                            TextButton(onClick = {
+                                vm.onDraft(t)
+                                visionBusy = false; visionText = null; visionNote = ""
+                            }) { Text(if (lang == "ar") "حطه في الشات" else "Put it in the chat", color = Accent, fontSize = 13.sp) }
+                        }
+                    }
+                    if (visionBusy) Text("…", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(18.dp))
                 }
             }
 
@@ -2132,7 +2219,8 @@ private fun AttachRow(
     onImage: () -> Unit,
     onFile: () -> Unit,
     onVoice: () -> Unit,
-    onMore: () -> Unit
+    onMore: () -> Unit,
+    onVision: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
@@ -2142,7 +2230,8 @@ private fun AttachRow(
         val items = mutableListOf(
             Triple("🖼", Strings.t(lang, "attach.image"), onImage),
             Triple("📄", Strings.t(lang, "attach.file"), onFile),
-            Triple("🎤", Strings.t(lang, "attach.voice"), onVoice)
+            Triple("🎤", Strings.t(lang, "attach.voice"), onVoice),
+            Triple("🔤", if (lang == "ar") "صورة لنص" else "Image to text", onVision)
         )
         if (skillsOn) items.add(Triple("✦", Strings.t(lang, "attach.skills"), onMore))
         for ((icon, label, action) in items) {

@@ -8,12 +8,22 @@ import org.json.JSONObject
  * string lists only: nothing here is executed, and nothing becomes a URL or an intent.
  * A missing key, a broken body or a failed fetch all fall back to what is compiled in the APK.
  */
+/** One of the worker's themes: a name in both languages, its mode, and the page's own tokens. */
+data class LiveTheme(
+    val id: String,
+    val nameAr: String,
+    val nameEn: String,
+    val dark: Boolean,
+    val tokens: Map<String, String>
+)
+
 data class UiConfig(
     val version: Int = 0,
     val strings: Map<String, String> = emptyMap(),
     val numbers: Map<String, Int> = emptyMap(),
     val flags: Map<String, Boolean> = emptyMap(),
-    val lists: Map<String, List<String>> = emptyMap()
+    val lists: Map<String, List<String>> = emptyMap(),
+    val themes: List<LiveTheme> = emptyList()
 ) {
     fun str(key: String, fallback: String): String =
         strings[key]?.takeIf { it.isNotBlank() } ?: fallback
@@ -59,6 +69,9 @@ data class UiConfig(
 
     companion object {
         private val KEY = Regex("^[a-z0-9_]{1,64}$")
+
+        /** Theme ids are hyphenated: d-default, d-oled, d-ink. */
+        private val THEME_ID = Regex("^[a-z0-9_-]{1,64}$")
         private const val MAX_TEXT = 400
         private const val MAX_ITEMS = 40
 
@@ -98,11 +111,44 @@ data class UiConfig(
                     strings = strings,
                     numbers = numbers,
                     flags = flags,
-                    lists = lists
+                    lists = lists,
+                    themes = parseThemes(data.optJSONArray("themes"))
                 )
             } catch (e: Exception) {
                 null
             }
+        }
+
+        /** data.themes: [{id, name_ar, name_en, dark, bg, accent, tokens{...}}]. Bad entries are dropped. */
+        private fun parseThemes(arr: JSONArray?): List<LiveTheme> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<LiveTheme>()
+            for (i in 0 until minOf(arr.length(), 200)) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id", "").trim()
+                if (id.isEmpty() || !THEME_ID.matches(id)) continue
+                val tokens = HashMap<String, String>()
+                o.optJSONObject("tokens")?.let { t ->
+                    val k = t.keys()
+                    while (k.hasNext()) {
+                        val key = k.next()
+                        val v = t.optString(key, "")
+                        if (v.isNotEmpty() && v.length <= 32) tokens[key] = v
+                    }
+                }
+                o.optString("bg", "").takeIf { it.isNotEmpty() }?.let { tokens.putIfAbsent("--bg", it) }
+                o.optString("accent", "").takeIf { it.isNotEmpty() }?.let { tokens.putIfAbsent("--ac", it) }
+                out.add(
+                    LiveTheme(
+                        id = id,
+                        nameAr = o.optString("name_ar", "").take(60).ifBlank { id },
+                        nameEn = o.optString("name_en", "").take(60).ifBlank { id },
+                        dark = o.optBoolean("dark", true),
+                        tokens = tokens
+                    )
+                )
+            }
+            return out
         }
 
         /** Rejects control characters and anything too long to be a label. */

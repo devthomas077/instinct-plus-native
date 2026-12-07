@@ -195,6 +195,7 @@ fun MoreScreen(
     onAskModel: suspend (String, String) -> String = { _, _ -> "" },
     onBlocked: (String) -> String = { "" },
     themeNames: List<String> = emptyList(),
+    themeLabels: Map<String, String> = emptyMap(),
     themeName: String = "",
     themeMode: String = "dark",
     onThemeName: (String) -> Unit = {},
@@ -1014,7 +1015,10 @@ fun MoreScreen(
             Text("الاتنين من توكنز الموقع نفسه.", color = TextDim, fontSize = 11.sp)
         }
         if (themeNames.isNotEmpty()) {
-            SectionTitle(if (lang == "ar") "ثيمات من السيرفر" else "Server themes")
+            SectionTitle(
+                if (lang == "ar") "ثيمات السيرفر · " + themeNames.size
+                else "Server themes · " + themeNames.size
+            )
             Card {
                 Row {
                     for ((id, label) in listOf("light" to (if (lang == "ar") "فاتح" else "Light"), "dark" to (if (lang == "ar") "داكن" else "Dark"), "system" to (if (lang == "ar") "النظام" else "System"))) {
@@ -1025,7 +1029,7 @@ fun MoreScreen(
                 }
                 for (n in themeNames) {
                     Text(
-                        text = (if (n == themeName) "● " else "○ ") + n,
+                        text = (if (n == themeName) "● " else "○ ") + (themeLabels[n] ?: n),
                         color = if (n == themeName) Accent else TextMain,
                         fontSize = 14.sp,
                         modifier = Modifier.fillMaxWidth().clickable { onThemeName(n) }.padding(vertical = 8.dp)

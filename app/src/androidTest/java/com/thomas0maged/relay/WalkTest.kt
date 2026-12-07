@@ -82,11 +82,21 @@ class WalkTest {
         device.waitForIdle()
     }
 
-    /** Sheets close on a tap outside them, not on Back (Back would leave the app). */
+    /** Every sheet carries a real ✕; Back would leave the app. */
     private fun closeSheet(marker: String) {
-        device.click(device.displayWidth / 2, 120)
+        val x = device.wait(Until.findObject(By.text("✕")), 8000)
+        assertTrue("the sheet «$marker» has no close button", x != null)
+        x!!.click()
         device.waitForIdle()
         assertTrue("the sheet «$marker» would not close", device.wait(Until.gone(By.text(marker)), 10000))
+    }
+
+    /** A tap that lands while a screen is still settling is retried once. */
+    private fun tapThen(tapText: String, marker: List<String>, what: String) {
+        tap(tapText)
+        if (marker.any { device.wait(Until.hasObject(By.text(it)), 8000) }) return
+        tap(tapText)
+        waitForAny(what, marker)
     }
 
     private fun shot(name: String) {
@@ -131,8 +141,7 @@ class WalkTest {
         shot("03-search")
         closeSheet("دوّر في المحادثة")
 
-        tap("☰")
-        waitFor("sidebar", "كل الأدوات في More")
+        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
         shot("04-sidebar")
 
         tap("كل الأدوات في More")
@@ -171,8 +180,7 @@ class WalkTest {
 
     /** Sidebar, then More, then scroll down to the skills list. */
     private fun openSkills() {
-        tap("☰")
-        waitForAny("sidebar", listOf("كل الأدوات في More", "All tools in More"))
+        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
         tapContaining("More")
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
         var tries = 0
@@ -186,19 +194,42 @@ class WalkTest {
 
     @Test
     fun skillsListInBothLanguages() {
-        scenario?.close()
-        prefs().edit().putString("lang", "ar").commit()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("chat header", "☰", 30000)
         openSkills()
         shot("09-skills-ar")
 
-        scenario?.close()
-        prefs().edit().putString("lang", "en").commit()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("chat header", "☰", 30000)
+        // Back to the chat, switch the language with the header button, and look again.
+        tap("رجوع")
+        waitFor("chat header", "☰", 20000)
+        tap("العربية")
+        waitFor("English header", "English", 20000)
         openSkills()
         shot("10-skills-en")
+    }
+
+    @Test
+    fun themePickerShowsTheWorkersThemes() {
+        tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
+        tapContaining("More")
+        waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
+        var tries = 0
+        while (tries < 10 && !device.hasObject(By.textStartsWith("ثيمات السيرفر"))) {
+            swipeUp()
+            tries++
+        }
+        assertTrue("the theme section never came into view", device.hasObject(By.textStartsWith("ثيمات السيرفر")))
+        swipeUp()
+        shot("11-themes")
+
+        var pick = device.findObject(By.textStartsWith("○ "))
+        if (pick == null) {
+            swipeUp()
+            pick = device.findObject(By.textStartsWith("○ "))
+        }
+        assertTrue("the picker drew no theme rows", pick != null)
+        pick!!.click()
+        device.waitForIdle()
+        Thread.sleep(1500)
+        shot("12-theme-applied")
     }
 
     @Test
