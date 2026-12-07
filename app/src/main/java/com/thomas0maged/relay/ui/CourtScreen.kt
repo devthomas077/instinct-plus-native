@@ -68,7 +68,12 @@ fun CourtScreen(lang: String, models: List<com.thomas0maged.relay.data.Model> = 
             ?: return if (lang == "ar") "زي الموديل الحالي" else "Same as now"
         return modelLabel(m, lang)
     }
-    var topic by remember { mutableStateOf("") }
+    // A topic handed in with the launch lands here once, then it is used up.
+    var topic by remember {
+        val handed = com.thomas0maged.relay.data.Prefs.get(ctx, "court.topic", "")
+        if (handed.isNotBlank()) com.thomas0maged.relay.data.Prefs.put(ctx, "court.topic", "")
+        mutableStateOf(handed)
+    }
     var context by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var run by remember { mutableStateOf<CourtRun?>(null) }

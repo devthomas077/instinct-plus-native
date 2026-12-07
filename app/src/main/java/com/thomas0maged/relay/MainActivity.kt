@@ -72,6 +72,11 @@ class MainActivity : ComponentActivity() {
             if (!t.isNullOrBlank()) pendingText = t
         }
         if (intent.action == "com.thomas0maged.relay.VOICE") wantVoice = true
+        // A topic handed in with the launch (a shortcut, a link) waits for the court to open.
+        val courtTopic = intent.getStringExtra("court_topic")
+        if (!courtTopic.isNullOrBlank()) {
+            com.thomas0maged.relay.data.Prefs.put(this, "court.topic", courtTopic)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

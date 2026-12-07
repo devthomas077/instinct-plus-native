@@ -430,6 +430,11 @@ def main():
     step(topic_from_drawer, "topic from drawer")
 
     def court():
+        # adb cannot type Arabic and the keyboard app did not take the broadcast, so the
+        # topic arrives with the launch: the app holds it until the court opens.
+        adb("shell", "am", "start", "-n", "com.thomas0maged.relay/.MainActivity",
+            "--es", "court_topic", "هل المذاكرة بالليل أحسن من الصبح")
+        time.sleep(2.5)
         ensure_app()
         ensure_arabic_ime()
         if not tap_text("☰"):
