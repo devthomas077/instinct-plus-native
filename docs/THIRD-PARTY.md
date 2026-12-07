@@ -28,3 +28,18 @@ that works with the 12-character SHAs in the index.
 Not yet vendored: Kai 9000, RikkaHub, GPT Mobile (app-shaped, deliberately out of this
 build), cloudflare/agents (Worker side), and "Arabic text normalisation", which the index
 names as a wave-one item but does not list as a project with a repo and commit.
+
+## Coordinates for the build (read off each clone)
+
+| project | nearest tag at that commit | note |
+|---|---|---|
+| openai-kotlin | `4.2.0` (exact tag) | `VERSION_NAME=4.2.0`, publish as-is |
+| markdown-renderer | `v0.42.0-b02-144-g1600205` | `VERSION_NAME=0.47.0-rc01`; the commit is 144 past the last tag, so a published 0.47.0-rc01 artifact may not be the same code |
+| compose-richtext | `1.0.0-alpha05` (exact tag) | |
+| highlights | `1.2.0` (exact tag) | |
+| sqldelight | `2.4.1-10-g74b446bc5` | 10 commits past 2.4.1 |
+| sherpa-onnx | `v2.0.3-83-g84325f30` | index commit is on the 2.0.x line, not 1.13.x |
+
+Where the commit is not a tag, the honest options are: build the artifact from the clone
+(`./gradlew publishToMavenLocal`), or pin the nearest published version and record that the
+audit copy is not byte-identical to the binary. Decide per library; do not mix silently.
