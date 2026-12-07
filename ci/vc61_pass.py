@@ -497,7 +497,7 @@ def main():
         # could beat the preference write and the court opened with an empty field.
         ensure_app()
         adb("shell", "am", "start", "-n", "com.thomas0maged.relay/.MainActivity",
-            "--es", "court_topic", "هل المذاكرة بالليل أحسن من الصبح")
+            "--es", "court_topic", "هل القهوة بالليل أحسن من الصبح")
         time.sleep(3.5)
         ensure_arabic_ime()
         if not tap_text("☰"):
@@ -536,7 +536,7 @@ def main():
                 if e2:
                     tap(e2)
                     time.sleep(1.2)
-                arabic("هل المذاكرة بالليل أحسن من الصبح")
+                arabic("هل القهوة بالليل أحسن من الصبح")
                 time.sleep(1.0)
                 f = edit_field(nodes())
                 ftext = (f["text"] if f else "") or ""

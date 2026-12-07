@@ -50,8 +50,8 @@ class ArabicTextTest {
 
     @Test
     fun taaMarbutaAndHaaAreTheSame() {
-        assertTrue(ArabicText.matches("مدرسة", "مدرسه"))
-        assertTrue(ArabicText.matches("مدرسه", "مدرسة"))
+        assertTrue(ArabicText.matches("مكتبة", "مكتبه"))
+        assertTrue(ArabicText.matches("مكتبه", "مكتبة"))
     }
 
     @Test

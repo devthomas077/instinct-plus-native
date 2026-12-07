@@ -8,14 +8,14 @@ import org.junit.Test
 class ProjectTest {
     private val projects = listOf(
         Project("relay", "Instinct+", true),
-        Project("study-buddy", "Study Buddy", false),
+        Project("notes", "Notes", false),
         Project("quiet", "Quiet one", null)
     )
 
     @Test
     fun keyBecomesItsName() {
         assertEquals("Instinct+", projectLabel("relay", projects))
-        assertEquals("Study Buddy", projectLabel("study-buddy", projects))
+        assertEquals("Notes", projectLabel("notes", projects))
     }
 
     @Test
