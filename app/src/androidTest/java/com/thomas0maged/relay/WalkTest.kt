@@ -151,9 +151,10 @@ class WalkTest {
         closeSheet("الملفات واللينكات")
 
         tap("🔍")
-        waitFor("search sheet", "دوّر في المحادثة")
+        // The sheet's only ✕ is its close button; the title «بحث» also names the search chip.
+        waitFor("search sheet", "✕")
         shot("03-search")
-        closeSheet("دوّر في المحادثة")
+        closeSheet("✕")
 
         tapThen("☰", listOf("كل الأدوات في More", "All tools in More"), "sidebar")
         shot("04-sidebar")
