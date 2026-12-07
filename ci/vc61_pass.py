@@ -348,6 +348,50 @@ def main():
         time.sleep(1.0)
     step(topic_from_drawer, "topic from drawer")
 
+    def court():
+        ensure_app()
+        if not tap_text("☰"):
+            log("no drawer for the court")
+            return
+        time.sleep(1.2)
+        if not drawer_more():
+            log("no More card for the court")
+            back()
+            return
+        time.sleep(1.5)
+        opened = False
+        for _ in range(6):
+            if tap_text("المحكمة", "The court"):
+                opened = True
+                break
+            swipe_up(1)
+            time.sleep(0.8)
+        if not opened:
+            log("no court row in More")
+            back()
+            return
+        time.sleep(1.5)
+        shot("ar-26-court")
+        e = edit_field(nodes())
+        if not e:
+            log("no topic field in the court")
+            back()
+            return
+        tap(e)
+        time.sleep(1.0)
+        sh("input", "text", "هل المذاكرة بالليل أحسن من الصبح")
+        time.sleep(1.0)
+        if not tap_text("ابدأ المحاكمة", "Start the session"):
+            log("no start button in the court")
+        # The worker answers all three roles in one call; the wait is for that round trip.
+        time.sleep(30)
+        shot("ar-27-court-run")
+        swipe_up(2)
+        time.sleep(1.0)
+        shot("ar-28-court-judge")
+        back()
+    step(court, "court")
+
     def settings():
         ensure_app()
         opened = tap_text("⚙", "الإعدادات", "Settings")
