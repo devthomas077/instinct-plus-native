@@ -320,11 +320,7 @@ fun ChatScreen(
                 ctx, last.body, System.currentTimeMillis()
             )
         }
-        // A spoken turn is always answered out loud; everything else only when he turned on
-        // "speak every reply". Read from the prefs here, so flipping it in settings lands on the
-        // very next answer without restarting the screen.
-        val speakThis = voiceTurn || com.thomas0maged.relay.data.Prefs.autoSpeak(ctx)
-        if (speakThis && !last.isOut && !last.pending) {
+        if (voiceTurn && !last.isOut && !last.pending) {
             voiceTurn = false
             com.thomas0maged.relay.voice.Voice.speak(ctx, last.body)
         }

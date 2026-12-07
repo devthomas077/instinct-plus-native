@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,7 +61,6 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
     val results = remember { mutableStateMapOf<String, String>() }
     val vault = remember { com.thomas0maged.relay.security.KeyVault(ctx) }
     var dialect by remember { mutableStateOf(Prefs.dialect(ctx)) }
-    var autoSpeak by remember { mutableStateOf(Prefs.autoSpeak(ctx)) }
     var order by remember { mutableStateOf(BrainFactory.order(ctx)) }
     // Declared here because the confirm dialog sits above the row that opens it.
     var confirmErase by remember { mutableStateOf(false) }
@@ -81,32 +79,6 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             Text(Strings.t(lang, "settings"), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-
-        // Sound: off unless he asks for it. A reply read out loud is wrong in a room with people
-        // in it, and a spoken turn turns the reading on for its own reply either way.
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    if (lang == "ar") "انطق كل الردود" else "Speak every reply",
-                    color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    if (lang == "ar") "يقرا كل رد بصوت عالي، مش ردود المايك بس"
-                    else "Reads every answer out loud, not only the ones you spoke",
-                    color = TextDim, fontSize = 11.sp
-                )
-            }
-            Switch(
-                checked = autoSpeak,
-                onCheckedChange = { on ->
-                    autoSpeak = on
-                    Prefs.setAutoSpeak(ctx, on)
-                }
-            )
-        }
 
         // Arabic dialect: the prompt text comes from the server, the choice is kept on the phone.
         Text(
