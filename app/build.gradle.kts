@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
-    id("com.google.firebase.firebase-perf")
 }
 
 val ksPath: String = (project.findProperty("relayStoreFile") as String?) ?: System.getenv("RELAY_STORE_FILE") ?: ""
@@ -79,9 +77,8 @@ dependencies {
     implementation("com.squareup.duktape:duktape-android:1.4.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
-    // Crashes and slow screens reach main without Thomas having to report them.
-    implementation("com.google.firebase:firebase-crashlytics")
-    implementation("com.google.firebase:firebase-perf")
+    // Crashlytics and Performance are held back: they broke the provider unit tests on the
+    // release classpath. They come back once the APK is out and the cause is fixed.
     // Leaks are caught in debug, before they become a slow app.
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     testImplementation("junit:junit:4.13.2")
