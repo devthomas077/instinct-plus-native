@@ -717,6 +717,18 @@ def main():
             return
         time.sleep(1.5)
         shot("ar-33-court-empty")
+        # The other half of the guard: the same screen with something typed, where the button
+        # must be green and the hint gone. Two frames, one control, both states.
+        e = edit_field(nodes())
+        if e:
+            tap(e)
+            time.sleep(1.0)
+            sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
+            time.sleep(1.2)
+            if not AR_IME:
+                sh("input", "keyevent", "4")
+                time.sleep(1.0)
+            shot("ar-33b-court-ready")
         if not tap_text("ابدأ المحاكمة", "Start the session"):
             log("no start button on the empty court")
             back()
