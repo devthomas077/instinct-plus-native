@@ -54,7 +54,15 @@ class WalkTest {
     private fun prefs() = ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE)
 
     private fun waitFor(what: String, text: String, ms: Long = 20000) {
-        if (device.wait(Until.hasObject(By.text(text)), ms)) return
+        // Play Services on the emulator likes to put "System UI isn't responding" in the way.
+        val deadline = System.currentTimeMillis() + ms
+        var checked = 0
+        while (System.currentTimeMillis() < deadline) {
+            if (device.hasObject(By.text(text))) return
+            if (checked % 8 == 0) clearSystemDialog()
+            checked++
+            Thread.sleep(400)
+        }
         // Keep the evidence: a picture of whatever is on screen, and the node tree.
         try {
             shot("fail-" + what.replace(' ', '-'))

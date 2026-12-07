@@ -66,6 +66,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
+          # AOSP, no Play Services: gms ANRs and covers the app on a busy runner.
+          target: default
           target: google_apis
           arch: x86_64
           profile: pixel_5
