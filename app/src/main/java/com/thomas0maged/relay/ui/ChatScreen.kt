@@ -686,7 +686,8 @@ fun ChatScreen(
                                         fileUrl = { id -> vm.fileUrl(id) },
                                         isLast = i == rows.lastIndex,
                                         showModel = !m.isOut && !m.model.isNullOrBlank() &&
-                                            (before == null || before != m.model)
+                                            (before == null || before != m.model),
+                                        onPick = { vm.resend(it) }
                                     )
                                 }
                             }
@@ -1384,6 +1385,7 @@ private fun Header(
     onMenu: () -> Unit,
     onFiles: () -> Unit
 ) {
+    var showMore by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1401,26 +1403,6 @@ private fun Header(
             contentAlignment = Alignment.Center
         ) {
             Text("☰", color = Accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Box(
-            modifier = Modifier
-                .height(40.dp)
-                .clip(CircleShape)
-                .clickable { onFiles() }
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("📎", color = Accent, fontSize = 14.sp)
-        }
-        Box(
-            modifier = Modifier
-                .height(40.dp)
-                .clip(CircleShape)
-                .clickable { onSwitchLang() }
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(Strings.t(lang, "switch"), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(
             modifier = Modifier.weight(1f),
@@ -1450,26 +1432,25 @@ private fun Header(
                 )
             }
         }
+        // One element on the right: everything else lives in this sheet, so the header
+        // carries three things only — the drawer, the title, and this.
         Box(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .clickable { onSearch() },
+                .clickable { showMore = true }
+                .semantics { contentDescription = "المزيد" },
             contentAlignment = Alignment.Center
         ) {
-            Text("🔍", color = TextDim, fontSize = 15.sp)
+            Text("⋯", color = TextDim, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .clickable { onSettings() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "⚙", color = TextDim, fontSize = 18.sp,
-                modifier = Modifier.semantics { contentDescription = "الإعدادات" }
-            )
+    }
+    if (showMore) {
+        Sheet(onDismiss = { showMore = false }) {
+            SheetRow(if (lang == "ar") "المرفقات" else "Attach", false) { showMore = false; onFiles() }
+            SheetRow(if (lang == "ar") "بحث" else "Search", false) { showMore = false; onSearch() }
+            SheetRow(if (lang == "ar") "الإعدادات" else "Settings", false) { showMore = false; onSettings() }
+            SheetRow(Strings.t(lang, "switch"), false) { showMore = false; onSwitchLang() }
         }
     }
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Line))
@@ -1738,6 +1719,15 @@ private fun ageMs(iso: String?, now: Long): Long {
     }
 }
 
+/** Two or three numbered or lettered lines at the end of a reply are a question with answers,
+ * so they become cards he can tap instead of a paragraph he has to retype. */
+private fun choiceOptions(body: String): List<String> {
+    val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    val rx = Regex("^(?:[١-٩1-9]|[أ-جa-cA-C])[\\).\\-:]\\s*(.{2,60})$")
+    val opts = lines.mapNotNull { l -> rx.find(l)?.groupValues?.get(1)?.trim() }
+    return if (opts.size in 2..3) opts else emptyList()
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Message(
@@ -1748,7 +1738,8 @@ private fun Message(
     onLongPress: () -> Unit,
     fileUrl: (String) -> String,
     isLast: Boolean = false,
-    showModel: Boolean = true
+    showModel: Boolean = true,
+    onPick: (String) -> Unit = {}
 ) {
     val out = m.isOut
     // One line, under the newest message only: the same red note under every old row reads
@@ -1790,6 +1781,50 @@ private fun Message(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
                     Text(text = markdown(stripOptions(shownBody(m.body, lang))), style = textStyle)
+                }
+            }
+            if (!out && m.body.isNotBlank()) {
+                // The actions ChatGPT and Claude put under a reply: copy in one tap, the rest
+                // one tap further. Nothing here needs a long press to be found.
+                val ctx2 = androidx.compose.ui.platform.LocalContext.current
+                Row(
+                    modifier = Modifier.padding(top = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (lang == "ar") "انسخ" else "Copy",
+                        color = TextDim, fontSize = 11.5.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { copyText(ctx2, m.body) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    Text(
+                        "⋯",
+                        color = TextDim, fontSize = 14.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onLongPress() }
+                            .padding(horizontal = 8.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            val choices = if (out) emptyList() else choiceOptions(m.body)
+            if (choices.isNotEmpty()) {
+                Column(modifier = Modifier.padding(top = 6.dp)) {
+                    for (c in choices) {
+                        Text(
+                            c,
+                            color = TextMain, fontSize = 14.sp,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SurfaceCol)
+                                .clickable { onPick(c) }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        )
+                    }
                 }
             }
             Row(

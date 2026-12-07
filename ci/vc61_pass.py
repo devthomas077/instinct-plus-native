@@ -264,6 +264,23 @@ def ensure_app():
     return
 
 
+def header_more():
+    """The header carries three things now; the rest is behind this one."""
+    for label in ("⋯", "…"):
+        if tap_text(label):
+            time.sleep(1.0)
+            return True
+    return False
+
+
+def open_settings():
+    if open_settings():
+        return True
+    if header_more():
+        return tap_text("الإعدادات", "Settings")
+    return False
+
+
 def switch_lang():
     """The header button only exists on the chat screen, so the app comes to the front first."""
     for attempt in range(3):
@@ -275,7 +292,15 @@ def switch_lang():
             tap(hit)
             time.sleep(2.0)
             return True
-        log("no language button on the header, retry", attempt + 1)
+        if header_more():
+            ns = nodes()
+            hit = find(ns, "English") or find(ns, "العربية")
+            if hit:
+                log("switching language from the header sheet with", hit["text"])
+                tap(hit)
+                time.sleep(2.0)
+                return True
+        log("no language button in the header sheet, retry", attempt + 1)
         time.sleep(1.5)
     show(nodes(), "no language button")
     return False
@@ -503,9 +528,29 @@ def main():
         back()
     step(court, "court")
 
+    def choices():
+        """A reply that offers two or three numbered answers has to come out as cards."""
+        ensure_app()
+        e = edit_field(nodes())
+        if not e:
+            log("no composer for the choices check")
+            return
+        tap(e)
+        time.sleep(1.0)
+        sh("input", "text", "Answer%sme%swith%sexactly%sthree%snumbered%soptions:%scoffee,%stea%sor%sjuice")
+        time.sleep(1.0)
+        sh("input", "keyevent", "4")
+        time.sleep(1.0)
+        if not tap_text("↑", "Send"):
+            log("no send button for the choices check")
+        time.sleep(16)
+        shot("ar-32-choices")
+
+    step(choices, "choices")
+
     def settings():
         ensure_app()
-        opened = tap_text("⚙", "الإعدادات", "Settings")
+        opened = open_settings()
         if not opened:
             ensure_app()
             opened = tap_text("☰")
@@ -583,7 +628,7 @@ def main():
 
         def en_settings():
             ensure_app()
-            if tap_text("⚙", "Settings", "الإعدادات"):
+            if open_settings():
                 shot("en-03-settings")
                 swipe_up(2)
                 shot("en-04-settings-scrolled")
@@ -728,7 +773,7 @@ def main():
 
     def v_settings():
         ensure_app()
-        if tap_text("⚙", "الإعدادات", "Settings"):
+        if open_settings():
             time.sleep(1.5)
             swipe_up(1)
             time.sleep(1.2)
