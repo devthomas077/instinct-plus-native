@@ -395,13 +395,31 @@ class WalkTest {
     }
 
     /** Types into the composer and sends, the way a thumb does. */
+    /** Types into the field, re-finding it each time: the one from a moment ago can be stale. */
+    private fun typeInto(text: String): Boolean {
+        var typed = false
+        val deadline = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < deadline && !typed) {
+            val field = device.findObject(By.clazz("android.widget.EditText"))
+            if (field == null) {
+                Thread.sleep(400)
+                continue
+            }
+            field.click()
+            Thread.sleep(400)
+            device.findObject(By.clazz("android.widget.EditText"))?.text = text
+            Thread.sleep(700)
+            typed = (device.findObject(By.clazz("android.widget.EditText"))?.text ?: "").contains(text)
+        }
+        return typed
+    }
+
     private fun typeAndSend(text: String) {
         val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
         assertTrue("there is no box to type in", box != null)
         box!!.click()
         Thread.sleep(600)
-        box.text = text
-        Thread.sleep(1000)
+        assertTrue("the box did not take the text: " + text, typeInto(text))
         val send = device.wait(Until.findObject(By.text("↑")), 10000)
         assertTrue("there is no send button", send != null)
         send!!.click()
