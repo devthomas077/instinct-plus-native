@@ -155,10 +155,20 @@ def ensure_arabic_ime():
     if r.returncode != 0 or "Success" not in (r.stdout or ""):
         log("adbkeyboard install failed:", (r.stdout or "")[-120:], (r.stderr or "")[-120:])
         return False
-    sh("ime", "enable", "com.android.adbkeyboard/.AdbIME")
-    sh("ime", "set", "com.android.adbkeyboard/.AdbIME")
-    time.sleep(1.5)
-    log("imes now:", adb("shell", "ime", "list", "-s").stdout.split())
+    want = "com.android.adbkeyboard/.AdbIME"
+    # On this image "ime enable" alone does not stick; the secure setting has to list it,
+    # and both commands need the explicit user.
+    cur = adb("shell", "settings", "get", "secure", "enabled_input_methods").stdout.strip()
+    if want not in cur:
+        adb("shell", "settings", "put", "secure", "enabled_input_methods", (cur + ":" + want).lstrip(":"))
+    sh("ime", "enable", "--user", "0", want)
+    sh("ime", "set", "--user", "0", want)
+    time.sleep(2.0)
+    now = adb("shell", "ime", "list", "-s").stdout.split()
+    log("imes now:", now)
+    if want not in now:
+        log("adbkeyboard is installed but not an enabled IME")
+        return False
     AR_IME = True
     return True
 
@@ -443,8 +453,9 @@ def main():
         if not typed:
             sh("input", "text", "Night%sstudy%sor%smorning%sstudy")
             time.sleep(0.8)
-        sh("input", "keyevent", "111")  # drop the keyboard without leaving the screen
-        time.sleep(0.8)
+        # Back closes the keyboard and is consumed by it; only a second one would leave.
+        sh("input", "keyevent", "4")
+        time.sleep(1.2)
         if find(nodes(), "اكتب الموضوع الأول", "Write the topic first"):
             log("court refused: the topic did not land in the field")
         if not tap_text("ابدأ المحاكمة", "Start the session"):
@@ -457,7 +468,9 @@ def main():
             if tap_text("أعد الجلسة من الأول", "Start the session over"):
                 time.sleep(45)
         shot("ar-27-court-run")
-        for _ in range(4):
+        sh("input", "keyevent", "4")  # a keyboard still up would hide the judge
+        time.sleep(1.0)
+        for _ in range(5):
             swipe_up(1)
             time.sleep(0.7)
         shot("ar-28-court-judge")
