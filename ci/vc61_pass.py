@@ -503,6 +503,21 @@ def main():
 
     shot("ar-01-chat")
 
+    def cold_open():
+        """A 304 carries no body, so the ugly failure is a second cold open that draws an empty
+        thread. Photograph the screen, not the request log."""
+        adb("shell", "am", "force-stop", PKG)
+        time.sleep(2.0)
+        launch()
+        time.sleep(7.0)
+        shot("ar-01b-cold-open")
+        ns3 = nodes()
+        long_texts = [n["text"] for n in ns3 if n["text"] and len(n["text"]) > 60]
+        log("COLD OPEN: %d long text nodes on screen" % len(long_texts))
+        if not long_texts:
+            log("COLD OPEN LOOKS EMPTY")
+    step(cold_open, "cold open")
+
     def sidebar():
         ensure_app()
         if not tap_text("☰"):
@@ -676,6 +691,43 @@ def main():
             restore_ime()
         back()
     step(court, "court")
+
+    def court_empty():
+        """Force the app's own refusal: open the court with an empty field and press start."""
+        ensure_app()
+        if not tap_text("☰"):
+            log("no drawer for the empty court check")
+            return
+        time.sleep(1.2)
+        if not drawer_more():
+            log("no More card for the empty court check")
+            back()
+            return
+        time.sleep(1.5)
+        opened = False
+        for _ in range(6):
+            if tap_text("المحكمة", "The court"):
+                opened = True
+                break
+            swipe_up(1)
+            time.sleep(0.8)
+        if not opened:
+            log("no court row for the empty court check")
+            back()
+            return
+        time.sleep(1.5)
+        shot("ar-33-court-empty")
+        if not tap_text("ابدأ المحاكمة", "Start the session"):
+            log("no start button on the empty court")
+            back()
+            return
+        time.sleep(2.5)
+        shot("ar-34-court-refused")
+        ns4 = nodes()
+        said = [n["text"] for n in ns4 if n["text"] and ("موضوع" in n["text"] or "topic" in n["text"].lower())]
+        log("EMPTY COURT SAID:", said[:3])
+        back()
+    step(court_empty, "court empty")
 
     def choices():
         """A reply that offers two or three numbered answers has to come out as cards."""
