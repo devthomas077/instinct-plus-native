@@ -1299,7 +1299,8 @@ fun ChatScreen(
 }
 
 private fun labelOf(models: List<Model>, id: String): String =
-    models.firstOrNull { it.id == id }?.label ?: id
+    models.firstOrNull { it.id == id }?.label
+        ?: if (id.equals("instinct", true)) "Instinct" else id
 
 @Composable
 private fun Header(
