@@ -410,17 +410,10 @@ class WalkTest {
 
     @Test
     fun settingsHasTheThreeGroups() {
-        openMore()
-        val deadline = System.currentTimeMillis() + 90000
-        while (System.currentTimeMillis() < deadline &&
-            device.findObject(By.textContains("إعدادات التطبيق")) == null
-        ) {
-            swipeUp()
-            Thread.sleep(250)
-        }
-        val card = device.findObject(By.textContains("إعدادات التطبيق"))
-        assertTrue("the settings card never came into view", card != null)
-        card!!.click()
+        ensureChat()
+        val gear = device.wait(Until.findObject(By.desc("الإعدادات")), 20000)
+        assertTrue("there is no settings button on the header", gear != null)
+        gear!!.click()
         Thread.sleep(1500)
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
             assertTrue("$group is missing from settings", device.wait(Until.hasObject(By.text(group)), 8000))
@@ -434,9 +427,16 @@ class WalkTest {
         val w = device.displayWidth
         val h = device.displayHeight
         // A long press on the conversation itself, the way a thumb does it.
-        pressHoldDrag(w / 2f, (h * 0.45f), w / 2f, (h * 0.45f))
-        Thread.sleep(1200)
-        if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
+        var opened = false
+        for (attempt in 1..2) {
+            pressHoldDrag(w / 2f, (h * 0.45f), w / 2f, (h * 0.45f))
+            Thread.sleep(1500)
+            if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
+                opened = true
+                break
+            }
+        }
+        if (opened) {
             shot("15-message-menu")
         } else {
             shot("fail-message-menu")

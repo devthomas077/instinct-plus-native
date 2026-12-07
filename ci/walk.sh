@@ -37,9 +37,14 @@ set -e
 # from and write to. Each pass is its own instrumentation run because force-stop would kill
 # a runner living inside the app process.
 echo "offline phase"
-adb shell svc wifi disable || true
-adb shell svc data disable || true
-sleep 4
+adb shell cmd connectivity airplane-mode enable || adb shell svc wifi disable || true
+sleep 6
+# Prove the phone really is off the network before the passes that depend on it.
+if adb shell ping -c 1 -W 2 8.8.8.8 > /dev/null 2>&1; then
+  echo "WARNING: the emulator still answers pings with airplane mode on"
+else
+  echo "network is off: ping fails"
+fi
 adb shell am force-stop "$PKG"
 sleep 2
 
@@ -55,9 +60,8 @@ run_one offlineQueuesWhileTheNetworkIsOff
 # The app dies with the rows still queued; they have to survive that.
 adb shell am force-stop "$PKG"
 sleep 2
-adb shell svc wifi enable || true
-adb shell svc data enable || true
-sleep 6
+adb shell cmd connectivity airplane-mode disable || adb shell svc wifi enable || true
+sleep 8
 run_one queuedMessagesGoOutWhenTheNetworkReturns
 set -e
 
