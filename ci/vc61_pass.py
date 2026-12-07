@@ -150,6 +150,33 @@ def launch():
     time.sleep(7)
 
 
+DIALOG_BUTTONS = ("Not now", "Not Now", "مش دلوقتي", "Continue", "Allow", "OK", "حسناً")
+
+
+def dismiss_dialogs():
+    """The notification question and any system dialog sit on top of the app."""
+    for _ in range(3):
+        ns = nodes()
+        hit = find(ns, *DIALOG_BUTTONS)
+        if not hit:
+            return
+        log("dialog:", hit["text"] or hit["desc"])
+        tap(hit)
+        time.sleep(1.2)
+
+
+def ensure_app():
+    """Brings the app back if a stray back press or the launcher took the screen."""
+    for _ in range(3):
+        ns = nodes()
+        if find(ns, "☰") or find(ns, "الأقسام", "Sections"):
+            return
+        log("app is not in front, launching again")
+        launch()
+        dismiss_dialogs()
+    return
+
+
 def edit_field(ns):
     for n in ns:
         if "EditText" in n["cls"]:
@@ -214,6 +241,8 @@ def main():
     log(adb("install", "-r", "-t", apk).stdout)
 
     launch()
+    dismiss_dialogs()
+    ensure_app()
     ns = nodes()
     show(ns, "first screen")
 
@@ -232,6 +261,7 @@ def main():
     shot("ar-01-chat")
 
     def sidebar():
+        ensure_app()
         if tap_text("☰"):
             shot("ar-02-sections")
             swipe_up(2)
@@ -248,6 +278,7 @@ def main():
     step(sidebar, "sidebar")
 
     def settings():
+        ensure_app()
         if tap_text("الإعدادات", "Settings"):
             shot("ar-05-settings")
             swipe_up(2)
@@ -256,6 +287,7 @@ def main():
     step(settings, "settings")
 
     def menu():
+        ensure_app()
         ns3 = nodes()
         b = bubble(ns3)
         if not b:
@@ -274,12 +306,14 @@ def main():
         shot("en-01-chat")
 
         def en_sidebar():
+            ensure_app()
             if tap_text("☰"):
                 shot("en-02-sections")
                 back()
         step(en_sidebar, "en sidebar")
 
         def en_settings():
+            ensure_app()
             if tap_text("Settings", "الإعدادات"):
                 shot("en-03-settings")
                 swipe_up(2)
@@ -305,6 +339,7 @@ def main():
     step(lambda: record("١-فتح-التطبيق-لحد-الشات", 16, v_open), "video open")
 
     def v_send():
+        ensure_app()
         ns4 = nodes()
         e = edit_field(ns4)
         if not e:
@@ -316,10 +351,13 @@ def main():
         time.sleep(1.5)
         if not tap_text("↑", exact=True):
             log("send button not found")
-        time.sleep(13)
+        time.sleep(2)
+        sh("input", "keyevent", "4")  # the keyboard was covering the conversation
+        time.sleep(12)
     step(lambda: record("٢-ارسال-رسالة-ووصول-الرد", 20, v_send), "video send")
 
     def v_lang():
+        ensure_app()
         tap_text("English")
         time.sleep(5)
         tap_text("العربية")
@@ -327,6 +365,7 @@ def main():
     step(lambda: record("٣-قلب-اللغة", 14, v_lang), "video lang")
 
     def v_settings():
+        ensure_app()
         if tap_text("الإعدادات", "Settings"):
             time.sleep(1.5)
             swipe_up(1)
@@ -337,6 +376,7 @@ def main():
     step(lambda: record("٤-الإعدادات-والتمرير", 18, v_settings), "video settings")
 
     def v_sections():
+        ensure_app()
         if tap_text("☰"):
             time.sleep(1.5)
             swipe_up(1)
@@ -347,6 +387,7 @@ def main():
     step(lambda: record("٥-الأقسام-والقائمة-الجانبية", 18, v_sections), "video sections")
 
     def v_menu():
+        ensure_app()
         b = bubble(nodes())
         if b:
             long_press(b)
