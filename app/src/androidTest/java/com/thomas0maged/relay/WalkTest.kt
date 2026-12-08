@@ -351,9 +351,13 @@ class WalkTest {
         // Back to the top of the screen, then walk down it in small steps: the appearance
         // section sits above the skills, and a long swipe can jump straight past it.
         repeat(6) { swipeDown() }
-        val deadline = System.currentTimeMillis() + 90000
+        // Small steps alone ran out of time before the section arrived (runs 122 and 134, while
+        // 126, 127, 131 and 133 reached it): a full swipe every fifteen steps covers the distance
+        // without jumping past the section.
+        val deadline = System.currentTimeMillis() + 150000
+        var steps = 0
         while (System.currentTimeMillis() < deadline && !themesOnScreen()) {
-            smallSwipeUp()
+            if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
             Thread.sleep(300)
         }
         if (!themesOnScreen()) shot("fail-themes")
