@@ -407,6 +407,31 @@ class WalkTest {
         device.waitForIdle()
     }
 
+    private fun smallSwipeDown() {
+        device.swipe(
+            device.displayWidth / 2, (device.displayHeight * 0.45).toInt(),
+            device.displayWidth / 2, (device.displayHeight * 0.72).toInt(), 14
+        )
+        device.waitForIdle()
+    }
+
+    /**
+     * Finds a row on a long screen. Run 48072529765 lost «التطبيق»: the search swiped past it in one
+     * direction and then pressed at the end of the list for the rest of the deadline. A pass that
+     * finds nothing now reverses, so an overshoot is recoverable instead of fatal.
+     */
+    private fun scrollToText(text: String, deadlineMs: Long = 25000): Boolean {
+        if (device.hasObject(By.text(text))) return true
+        val deadline = System.currentTimeMillis() + deadlineMs
+        var up = true
+        while (System.currentTimeMillis() < deadline) {
+            repeat(4) { if (up) smallSwipeUp() else smallSwipeDown() }
+            if (device.hasObject(By.text(text))) return true
+            up = !up
+        }
+        return device.hasObject(By.text(text))
+    }
+
     private fun swipeUp() {
         device.swipe(
             device.displayWidth / 2, (device.displayHeight * 0.78).toInt(),
@@ -815,12 +840,7 @@ class WalkTest {
         // and swiping down the list never brings it back (run 136 lost «التطبيق» that way).
         repeat(10) { swipeDown() }
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
-            val deadline = System.currentTimeMillis() + 25000
-            while (System.currentTimeMillis() < deadline && !device.hasObject(By.text(group))) {
-                smallSwipeUp()
-                Thread.sleep(250)
-            }
-            assertTrue("$group is missing from settings", device.hasObject(By.text(group)))
+            assertTrue("$group is missing from settings", scrollToText(group))
             assertTrue("$group is in the tree but not drawn on the settings screen", assertOnScreen(group, group))
         }
         // Back up so the shot shows the first group and the erase row together.

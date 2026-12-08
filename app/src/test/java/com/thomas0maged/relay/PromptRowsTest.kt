@@ -29,11 +29,23 @@ class PromptRowsTest {
         "You are an agent working for one person on his phone. Each reply must be exactly ONE JSON " +
             "object and nothing else.\nUser: تمام ابعث الAPKs"
     private val instinctBlock = "You are Instinct, the assistant that lives on his phone. Answer briefly."
+    // Run 48072529765: the same bug with the question merged into the instruction, so the row does
+    // not open like an instruction at all.
+    private val weatherRow =
+        "What is the current weather in Cairo? Use the weather tool and reply with its output only."
+    private val weatherRow2 =
+        "What is the current weather in Cairo right now? Use the weather tool and reply with only its output."
 
     @Test
     fun aToolInstructionIsAPromptRow() {
         assertTrue(isPromptRow(toolInstruction))
         assertTrue(isPromptRow(secondToolInstruction))
+    }
+
+    @Test
+    fun aQuestionWithAToolDirectiveIsAPromptRow() {
+        assertTrue(isPromptRow(weatherRow))
+        assertTrue(isPromptRow(weatherRow2))
     }
 
     @Test
@@ -54,6 +66,9 @@ class PromptRowsTest {
         assertFalse(isPromptRow(""))
         // A question that merely mentions the word user is still his.
         assertFalse(isPromptRow("Ask the user: what time does it open?"))
+        // Naming a tool while asking a question is his own message: no directive on how to answer.
+        assertFalse(isPromptRow("use the weather tool to check cairo"))
+        assertFalse(isPromptRow("I have no live data."))
     }
 
     @Test

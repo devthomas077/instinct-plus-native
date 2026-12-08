@@ -13,10 +13,10 @@ package com.thomas0maged.relay.data
  * the phone keeps its own copy: once the server stops sending them, the rows already in the local
  * store would keep showing, and he would rightly say it was not fixed.
  *
- * Shape, not a search for those two strings: it must read like an instruction to a machine, which
- * means a persona or an imperative opener AND a marker that only appears when someone is
- * programming a model. His own English ("What can you do", "Can I get a api key from you") has
- * neither and stays.
+ * Shape, not a search for those strings: it must read like an instruction to a machine. That is a
+ * persona block, or a named tool together with a directive on how to answer, or an imperative
+ * opener together with a marker only used when programming a model. His own English ("What can you
+ * do", "Can I get a api key from you") has none of those and stays.
  */
 private val PERSONA_OPENERS = listOf(
     "you are an agent working for one person",
@@ -33,14 +33,24 @@ private val INSTRUCTION_OPENERS = listOf(
     "instructions:",
 )
 
-private val MACHINE_MARKERS = listOf(
-    "reply with only",
-    "respond with only",
+// A tool instruction names a tool and tells the model how to answer. Both together are the tell:
+// "What is the current weather in Cairo? Use the weather tool and reply with its output only." is a
+// prompt, while his own "use the weather tool to check cairo" names a tool and asks a question.
+private val TOOL_MENTION = Regex("""\buse (the )?[a-z0-9_]+ tool\b""", RegexOption.IGNORE_CASE)
+
+private val REPLY_DIRECTIVES = listOf(
+    "reply with",
+    "respond with",
+    "output only",
     "and nothing else",
     "each reply must",
     "exactly one json",
     "do not explain",
-    "output only",
+    "tool output",
+)
+
+// Weak on its own: a line break with a role name is a chat transcript as often as a prompt.
+private val WEAK_MARKERS = listOf(
     "user:",
     "\nassistant:",
 )
@@ -51,9 +61,12 @@ fun isPromptRow(body: String): Boolean {
     val lower = text.lowercase()
     // A persona block is never something he types, whatever else it carries.
     if (PERSONA_OPENERS.any { lower.startsWith(it) }) return true
+    val directive = REPLY_DIRECTIVES.any { lower.contains(it) }
+    // A named tool plus a directive is a prompt even when it opens with a question, which is the
+    // shape that walked past the first version of this rule in run 48072529765.
+    if (TOOL_MENTION.containsMatchIn(lower) && directive) return true
     val opens = INSTRUCTION_OPENERS.any { lower.startsWith(it) }
-    val marker = MACHINE_MARKERS.any { lower.contains(it) }
-    return opens && marker
+    return opens && (directive || WEAK_MARKERS.any { lower.contains(it) })
 }
 
 /**
