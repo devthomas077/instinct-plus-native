@@ -72,12 +72,26 @@ fi
 echo "=== tap the notification ===" | tee -a result.txt
 adb shell cmd statusbar expand-notifications || true
 sleep 3
-adb shell uiautomator dump /sdcard/shade.xml > /dev/null 2>&1 || true
-adb shell cat /sdcard/shade.xml > shade.xml 2>/dev/null || true
-TAP=$(python3 scripts/find_notification_tap.py shade.xml "$APP_ID")
+# The shade tree is only usable once it has settled: dump, look, and if the row is not there
+# yet, scroll the list and look again. A blind tap on a guessed pixel is how the last run
+# "tapped" a quick-settings tile and reported that the chat did not open.
+TAP=""
+for attempt in 1 2 3 4; do
+  adb shell uiautomator dump /sdcard/shade.xml > /dev/null 2>&1 || true
+  adb shell cat /sdcard/shade.xml > shade.xml 2>/dev/null || true
+  TAP=$(python3 scripts/find_notification_tap.py shade.xml "$APP_ID")
+  if [ -n "${TAP:-}" ]; then
+    echo "notification row found on attempt $attempt" | tee -a result.txt
+    break
+  fi
+  adb shell input swipe 540 500 540 1800 200 || true
+  sleep 2
+done
 if [ -z "${TAP:-}" ]; then
-  TAP="540 320"
-  echo "no notification row in the shade tree; tapping $TAP" | tee -a result.txt
+  echo "NO NOTIFICATION ROW IN THE SHADE TREE - not tapping a guess" | tee -a result.txt
+  adb shell cmd statusbar collapse || true
+  adb logcat -d > logcat.txt || true
+  exit 1
 fi
 echo "tap at $TAP" | tee -a result.txt
 adb shell input tap $TAP
