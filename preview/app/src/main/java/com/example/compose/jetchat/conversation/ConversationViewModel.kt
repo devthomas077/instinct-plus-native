@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
+import com.example.compose.jetchat.R
 import com.thomas0maged.relay.preview.Relay
 
 /**
@@ -70,6 +71,7 @@ class ConversationViewModel(channel: String) : ViewModel() {
                     content = row.body,
                     timestamp = Relay.clock(row.at),
                     id = row.id,
+                    authorImage = if (row.out) R.drawable.ic_baseline_person_24 else R.drawable.ic_jetchat,
                 )
             }
             main { uiState.replaceAll(list) }
@@ -88,6 +90,7 @@ class ConversationViewModel(channel: String) : ViewModel() {
                 content = body,
                 timestamp = Relay.clock(null),
                 id = outgoingId,
+                authorImage = R.drawable.ic_baseline_person_24,
             ),
         )
         uiState.upsert(
@@ -96,6 +99,7 @@ class ConversationViewModel(channel: String) : ViewModel() {
                 content = "",
                 timestamp = Relay.clock(null),
                 id = replyId,
+                authorImage = R.drawable.ic_jetchat,
             ),
         )
         scope.launch {
@@ -112,6 +116,7 @@ class ConversationViewModel(channel: String) : ViewModel() {
                                 content = drawn,
                                 timestamp = Relay.clock(null),
                                 id = replyId,
+                                authorImage = R.drawable.ic_jetchat,
                             ),
                         )
                     }
@@ -146,7 +151,8 @@ class ConversationViewModel(channel: String) : ViewModel() {
     }
 
     private companion object {
-        const val ME = "me"
+        // Must match R.string.author_me in values-ar: the bubble side is decided by this.
+        const val ME = "أنا"
         const val ASSISTANT = "I+"
     }
 }

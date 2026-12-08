@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">I+</string>
+
+    <string name="navigation_drawer_open">افتح القايمة</string>
+    <string name="navigation_drawer_close">اقفل القايمة</string>
+    <string name="nav_header_title">I+</string>
+    <string name="nav_header_subtitle">مساعدك الشخصي</string>
+    <string name="nav_header_desc">رأس القايمة</string>
+    <string name="action_settings">الإعدادات</string>
+
+    <string name="menu_home">الرئيسية</string>
+    <string name="menu_gallery">الصور</string>
+    <string name="menu_slideshow">العرض</string>
+    <string name="conversations">المحادثات</string>
+    <string name="profile">الملف</string>
+    <string name="jumpBottom">انزل لتحت</string>
+    <string name="send">إرسال</string>
+    <string name="author_me">أنا</string>
+    <string name="now">دلوقتي</string>
+    <string name="members">%d أعضاء</string>
+    <string name="textfield_hint">اكتب رسالة</string>
+    <string name="emojis_label">إيموجي</string>
+    <string name="stickers_label">ستيكرز</string>
+    <string name="today">اليوم</string>
+
+    <string name="message">رسالة</string>
+    <string name="edit_profile">عدّل الملف</string>
+    <string name="profile_error">حصل خطأ في تحميل الملف</string>
+    <string name="bio">نبذة</string>
+    <string name="display_name">الاسم</string>
+    <string name="status">الحالة</string>
+    <string name="timezone">التوقيت</string>
+    <string name="twitter">تويتر</string>
+    <string name="common_channels">قنوات مشتركة</string>
+    <string name="lorem">نص تجريبي</string>
+
+    <string name="emoji_selector_desc">اختيار الإيموجي</string>
+    <string name="emoji_selector_bt_desc">اعرض الإيموجي</string>
+    <string name="dm_desc">رسالة خاصة</string>
+    <string name="attach_photo_desc">أرفق صورة</string>
+    <string name="map_selector_desc">اختيار المكان</string>
+    <string name="videochat_desc">ابدأ مكالمة فيديو</string>
+    <string name="textfield_desc">خانة الكتابة</string>
+    <string name="not_available">الحاجة دي مش متاحة دلوقتي</string>
+    <string name="not_available_subtitle">هات حاجة تشربها وارجع تاني</string>
+    <string name="attached_image">صورة مرفقة</string>
+    <string name="search">بحث</string>
+    <string name="info">معلومات</string>
+    <string name="more_options">خيارات أكتر</string>
+    <string name="record_message">سجّل رسالة صوتية</string>
+    <string name="add_attachment_desc">أضف مرفق</string>
+    <string name="messages_widget_title">رسايل I+ اللي ماتقريتش</string>
+    <string name="add_widget_to_home_page">ضيف الويدجت للشاشة الرئيسية</string>
+
+    <string name="video_message">رسالة فيديو</string>
+    <string name="send_video_message">ابعت رسالة فيديو</string>
+    <string name="choose_video_from_device">اختار من الجهاز</string>
+    <string name="sample_video">فيديو تجربة</string>
+    <string name="video_caption_hint">اكتب تعليق…</string>
+    <string name="play_video">شغّل</string>
+    <string name="pause_video">وقّف</string>
+    <string name="mute_video">اسكت الصوت</string>
+    <string name="unmute_video">شغّل الصوت</string>
+    <string name="fullscreen_video">شاشة كاملة</string>
+    <string name="exit_fullscreen_video">اخرج من الشاشة الكاملة</string>
+    <string name="remove_attached_video">شيل الفيديو</string>
+    <string name="format_text">تنسيق النص</string>
+    <string name="close_rich_text_editor">اقفل محرر التنسيق</string>
+    <string name="format_bold">عريض</string>
+    <string name="format_italic">مائل</string>
+    <string name="format_underlined">تحت خط</string>
+    <string name="format_strikethrough">مشطوب</string>
+    <string name="format_color">لون الخط</string>
+    <string name="format_size">حجم الخط</string>
+</resources>

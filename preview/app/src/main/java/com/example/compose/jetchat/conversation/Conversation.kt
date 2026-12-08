@@ -366,38 +366,6 @@ fun ChannelNameBar(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-4).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ali),
-                            contentDescription = "Ali Conors",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                        )
-                        Image(
-                            painter = painterResource(id = R.drawable.someone_else),
-                            contentDescription = "Taylor Brooks",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                        )
-                        Image(
-                            painter = painterResource(id = R.drawable.placeholder),
-                            contentDescription = "John Glenn",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                        )
-                    }
                 }
             }
         },
@@ -474,7 +442,7 @@ fun Messages(
                     }
                 } else if (index == 2) {
                     item(key = "header_today", contentType = "header") {
-                        DayHeader("Today")
+                        DayHeader(stringResource(R.string.today))
                     }
                 }
 

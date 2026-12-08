@@ -16,6 +16,8 @@
 
 package com.example.compose.jetchat
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,6 +28,19 @@ import androidx.core.view.ViewCompat
  * Main activity for the app.
  */
 class NavActivity : ComponentActivity() {
+
+    /**
+     * Arabic is the app's language, not a translation added later: the strings come from
+     * values-ar and the whole layout is laid out right to left.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val locale = java.util.Locale("ar")
+        java.util.Locale.setDefault(locale)
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
