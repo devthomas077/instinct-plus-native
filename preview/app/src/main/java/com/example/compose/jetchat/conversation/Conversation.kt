@@ -118,7 +118,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -865,12 +864,27 @@ fun ChatItemBubble(
     }
 }
 
+/** Arabic, Hebrew and their presentation forms: a sentence starting with one is laid out RTL. */
+private val strongRightToLeft = Regex("[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]")
+private val firstLetter = Regex("\\p{L}")
+
+/**
+ * The shell is Arabic and right to left, so a sentence that starts in English would be laid out
+ * as if it were Arabic and its punctuation would jump to the other end. A left-to-right mark in
+ * front of such a sentence gives it its own paragraph direction; Arabic sentences are left alone.
+ */
+private fun keepItsOwnDirection(text: String): String {
+    if (text.isEmpty()) return text
+    val first = firstLetter.find(text) ?: return text
+    return if (strongRightToLeft.containsMatchIn(first.value)) text else "\u200E" + text
+}
+
 @Composable
 fun ClickableMessage(message: Message, authorClicked: (String) -> Unit) {
     // Links and @mentions are LinkAnnotations, so the Text handles their clicks and all other
     // taps (e.g. double tap to like) fall through to the bubble.
     val styledMessage = messageFormatter(
-        text = message.content,
+        text = keepItsOwnDirection(message.content),
         primary = false,
         onPersonClick = authorClicked,
         annotatedContent = message.annotatedContent,
@@ -881,9 +895,6 @@ fun ClickableMessage(message: Message, authorClicked: (String) -> Unit) {
         style = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
         ),
-        // The shell is Arabic and right to left, but a sentence keeps the direction of its own
-        // first letter: an English reply must not be laid out as if it were Arabic.
-        textDirection = TextDirection.Content,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
