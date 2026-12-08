@@ -2929,7 +2929,9 @@ private fun Composer(
             }
             val draftTokens = estimateTokens(draft)
             if (draftTokens >= TOKENS_SHOWN_FROM) Text(
-                text = "~" + shortTokenCount(draftTokens),
+                // An LTR isolate, or the RTL line moves the tilde to the right and «~1.8k»
+                // reads as «1.8k~», which looks like a typo.
+                text = "\u2066~" + shortTokenCount(draftTokens) + "\u2069",
                 color = if (draftTokens >= TOKENS_WARN_FROM) Danger else TextDim,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(end = 4.dp, bottom = 12.dp)
