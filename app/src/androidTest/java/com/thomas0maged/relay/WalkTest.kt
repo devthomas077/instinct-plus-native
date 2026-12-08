@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import java.util.regex.Pattern
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
@@ -364,7 +365,7 @@ class WalkTest {
             assertTrue("the theme section never came into view", steps < 120)
             if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
             Thread.sleep(300)
-            val screen = device.findObjects(By.textMatches(".+"))
+            val screen = device.findObjects(By.text(Pattern.compile(".+")))
                 ?.map { it.text }?.sorted()?.joinToString("|") ?: ""
             if (screen.isNotEmpty() && screen == lastScreen) stalled++ else stalled = 0
             lastScreen = screen
