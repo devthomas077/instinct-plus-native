@@ -42,6 +42,14 @@ android {
             else -> "https://relay.thomas0maged.workers.dev/r/" + relayProp + "/"
         }
         buildConfigField("String", "RELAY_BASE", "\"$relayBase\"")
+        // The worker's origin is not a secret: it is in every link he has ever been sent. Only the
+        // page token under /r/ and the bridge token under /b/ are, and neither is stored here.
+        buildConfigField("String", "RELAY_ORIGIN", "\"https://relay.thomas0maged.workers.dev\"")
+        // The bridge route /b/<token>/ is the one the archive and the device token live under.
+        // It comes from -PbridgeToken or BRIDGE_TOKEN in the environment, like the page token.
+        val bridgeToken = ((project.findProperty("bridgeToken") as String?)
+            ?: System.getenv("BRIDGE_TOKEN")).orEmpty()
+        buildConfigField("String", "BRIDGE_TOKEN", "\"" + bridgeToken + "\"")
     }
 
     signingConfigs {

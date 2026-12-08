@@ -20,8 +20,8 @@ data class RoomMsg(val seq: Int, val from: String, val text: String, val ts: Str
  * sent from here. The path token is a fixed segment, not a secret to ask him for.
  */
 object Room {
-    private const val BASE =
-        "https://relay.thomas0maged.workers.dev/b/REDACTED_BRIDGE_TOKEN"
+    private val BASE: String
+        get() = com.thomas0maged.relay.BuildConfig.RELAY_ORIGIN + "/b/" + com.thomas0maged.relay.BuildConfig.BRIDGE_TOKEN
 
     /** Everything after the last seq we already have. */
     fun read(after: Int): List<RoomMsg> {

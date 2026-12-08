@@ -26,8 +26,8 @@ class CourtRoleFailed(val role: String, val reason: String) :
  * presented as a finished court.
  */
 object Court {
-    private const val BASE =
-        "https://relay.thomas0maged.workers.dev/b/REDACTED_BRIDGE_TOKEN"
+    private val BASE: String
+        get() = com.thomas0maged.relay.BuildConfig.RELAY_ORIGIN + "/b/" + com.thomas0maged.relay.BuildConfig.BRIDGE_TOKEN
 
     const val PROSECUTOR = "prosecutor"
     const val DEFENSE = "defense"

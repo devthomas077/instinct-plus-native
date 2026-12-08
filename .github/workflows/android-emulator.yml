@@ -107,11 +107,12 @@ jobs:
       - name: Build the release APK and its test APK
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
           # The walk writes rows as it goes, so it is built against the walk token and not his
           # own: a walk row in his conversation is a mistake he has already been burned by.
           gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
-            -PrelayBase="$WALK_TOKEN" \
+            -PrelayBase="$WALK_TOKEN" -PbridgeToken="$BRIDGE_TOKEN" \
             assembleRelease assembleReleaseAndroidTest --console=plain
 
       - name: Open every screen on the emulator and photograph it

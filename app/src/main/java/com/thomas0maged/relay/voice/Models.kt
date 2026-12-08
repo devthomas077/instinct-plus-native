@@ -164,7 +164,10 @@ object Models {
      * /api/model/<id> serves the pinned bytes. RELAY_BASE carries that prefix, so it is cut here.
      */
     fun modelUrl(id: String): String {
+        // A build with no page token has an empty RELAY_BASE; the model route still lives at
+        // the worker origin, which is a constant and not a secret.
         val root = BuildConfig.RELAY_BASE.substringBefore("/r/").trimEnd('/')
+            .ifBlank { BuildConfig.RELAY_ORIGIN }
         return root + "/api/model/" + id
     }
 
