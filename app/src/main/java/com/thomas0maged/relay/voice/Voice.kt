@@ -76,6 +76,8 @@ object Voice {
     private var rec: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    /** When he asked for sound, so every stage below can be reported against it. */
+    private var tapAt: Long = 0L
     private var speaking = false
     private var focus: AudioFocusRequest? = null
     private var listening = false
@@ -213,6 +215,25 @@ object Voice {
 
     /** The answer, read out. [stopSpeaking] really stops the audio. */
     fun speak(ctx: Context, text: String) {
+        tapAt = System.currentTimeMillis()
+        Timing.mark("tap", 0)
+        // A model on the phone speaks with a voice that does not change from one update to the
+        // next; with no model, the device engine below stays in charge.
+        if (Engine.ready(ctx)) {
+            val said = speakable(text)
+            if (said.isNotBlank()) {
+                state.value = state.value.copy(mode = Mode.SPEAKING, partial = "", error = null)
+                speaking = true
+                Engine.speak(ctx, said, rate(ctx)) {
+                    speaking = false
+                    if (state.value.mode == Mode.SPEAKING) {
+                        state.value = state.value.copy(mode = Mode.OFF)
+                    }
+                    maybeRestart()
+                }
+                return
+            }
+        }
         val clean = speakable(text, SPEECH_LONG)
         if (clean.isBlank()) return
         cancel()
@@ -286,6 +307,7 @@ object Voice {
             p.prepare()
             p.start()
             player = p
+            Timing.mark("worker_audio_start", tapAt)
             speaking = true
         } catch (e: Exception) {
             state.value = state.value.copy(mode = Mode.OFF, error = "الصوت مش راضي يشتغل")
@@ -294,6 +316,7 @@ object Voice {
 
     fun stopSpeaking() {
         speaking = false
+        Engine.stop()
         try {
             player?.stop()
             player?.release()
@@ -413,10 +436,13 @@ object Voice {
             }
             e.setSpeechRate(rate(ctx))
             e.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
+                override fun onStart(utteranceId: String?) {
+                    Timing.mark("first_utterance", tapAt)
+                }
                 override fun onDone(utteranceId: String?) {
                     // A long answer arrives as several pieces; the state ends after the last one.
                     if (utteranceId != null && utteranceId != lastUtterance) return
+                    Timing.mark("utterance_done", tapAt)
                     speaking = false
                     dropFocus()
                     if (state.value.mode == Mode.SPEAKING) state.value = state.value.copy(mode = Mode.OFF)
@@ -437,6 +463,7 @@ object Voice {
                 }
             })
             ttsReady = true
+            Timing.mark("engine_ready", tapAt)
         }
         return engine
     }

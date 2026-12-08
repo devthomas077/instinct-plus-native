@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thomas0maged.relay.ai.BrainFactory
 import com.thomas0maged.relay.ai.Turn
 import com.thomas0maged.relay.data.Prefs
@@ -367,6 +368,67 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             }
         }
         ArabicVoiceRow(ctx, lang)
+        // The voice that actually speaks: its size, its download, and a way to free the space back.
+        val voiceScope = rememberCoroutineScope()
+        val ms by com.thomas0maged.relay.voice.Models.state.collectAsStateWithLifecycle()
+        for (v in com.thomas0maged.relay.voice.Models.voices) {
+            val spec = com.thomas0maged.relay.voice.Models.spec(v.id) ?: continue
+            val mine = ms.id == v.id
+            val here = com.thomas0maged.relay.voice.Models.unpacked(ctx, spec)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        v.label + " · " + v.mb + " ميجا",
+                        color = TextMain, fontSize = 14.sp
+                    )
+                    val line = when {
+                        mine && ms.error != null -> "فشل: " + ms.error
+                        mine && !ms.ready -> "بينزل " + (ms.done / 1048576) + " من " +
+                            (ms.total / 1048576) + " ميجا · " + ms.percent + "٪"
+                        here -> "جاهز · " + v.licence
+                        else -> v.note + " · " + v.licence
+                    }
+                    Text(line, color = TextDim, fontSize = 11.sp)
+                    // A bar with no sentence under it is what makes a download feel like a bill.
+                    if (mine && !ms.ready && ms.error == null) {
+                        Text(
+                            if (lang == "ar") "بينزل الصوت العربي — بعد كده الردود هتتقرا من غير نت."
+                            else "Downloading the Arabic voice; after this, answers read with no network.",
+                            color = TextDim, fontSize = 11.sp
+                        )
+                    }
+                }
+                when {
+                    mine && !ms.ready && ms.error == null -> Text(
+                        if (lang == "ar") "…" else "…", color = TextDim, fontSize = 12.sp
+                    )
+                    here -> Text(
+                        if (lang == "ar") "امسح" else "Remove",
+                        color = Color(0xFFE5484D), fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { com.thomas0maged.relay.voice.Models.delete(ctx, spec) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                    else -> Text(
+                        if (lang == "ar") "نزّل" else "Download",
+                        color = Color(0xFF0A0A0A), fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Accent)
+                            .clickable {
+                                voiceScope.launch {
+                                    com.thomas0maged.relay.voice.Models.fetch(ctx, spec)
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
         Text(
             if (lang == "ar") "السرعة والصوت بيسروا على الردود اللي بتتقرا على التليفون. لو مفيش صوت عربي على الجهاز، الصوت بييجي من السيرفر."
             else "Speed and voice apply to answers read on the phone. With no Arabic voice on the device, the audio comes from the server.",
