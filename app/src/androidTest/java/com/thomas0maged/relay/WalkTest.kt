@@ -673,15 +673,20 @@ class WalkTest {
         val counter = device.findObject(By.textContains("~"))
         shot("24-token-counter")
         assertTrue("the draft passed 800 tokens and no count appeared beside the composer", counter != null)
+        // The position is the point, not the character: in an Arabic line a bare "~1.8k" is drawn
+        // with the tilde on the right. The isolate is what keeps it in front.
+        val shown = counter!!.text
+        assertTrue(
+            "the count is not isolated LTR, so the tilde sits on the wrong side: «" + shown + "»",
+            shown.startsWith("\u2066~") && shown.endsWith("\u2069")
+        )
         device.findObject(By.clazz("android.widget.EditText"))?.text = ""
         Thread.sleep(500)
     }
 
     /**
-     * The voice row in settings, in the states that can be reached today: before the download and
-     * after the attempt. The worker does not serve api/model yet (404), so a ready row and a
-     * percentage mid-download cannot be photographed; the failure state is what the app does now,
-     * and it has to be readable rather than a stuck button.
+     * The voice row through its whole life: before the download, while the 64 MB comes down, once
+     * it is unpacked and ready, and after he frees the space back.
      */
     @Test
     fun voiceRowShowsItsStates() {
@@ -696,19 +701,42 @@ class WalkTest {
         }
         assertTrue("the voice download row never came into view", device.hasObject(By.text("نزّل")))
         shot("25-voice-before")
+
         tap("نزّل")
-        Thread.sleep(2500)
-        // Not required by check_shots: it can be the same picture as the failure one.
-        shot("26-voice-after-tap")
-        val end = System.currentTimeMillis() + 40000
-        while (System.currentTimeMillis() < end && !device.hasObject(By.textContains("فشل"))) {
+        // The percentage is a moment, not a state: shoot it if it is caught, never require it.
+        val progress = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < progress && !device.hasObject(By.textContains("بينزل"))) {
+            Thread.sleep(250)
+        }
+        if (device.hasObject(By.textContains("بينزل"))) shot("26-voice-downloading")
+
+        // 67 MB and an unzip: give it real time, and fail loudly if it never lands.
+        val ready = System.currentTimeMillis() + 240000
+        while (System.currentTimeMillis() < ready && !device.hasObject(By.textContains("جاهز"))) {
+            if (device.hasObject(By.textContains("فشل"))) break
             Thread.sleep(500)
         }
-        shot("27-voice-failed")
+        shot("28-voice-ready")
         assertTrue(
-            "the download failed but the row says nothing about it",
-            device.hasObject(By.textContains("فشل"))
+            "the download never reached «جاهز»; the row says: " + rowLine(),
+            device.hasObject(By.textContains("جاهز"))
         )
+
+        tap("امسح")
+        val gone = System.currentTimeMillis() + 30000
+        while (System.currentTimeMillis() < gone && !device.hasObject(By.text("نزّل"))) {
+            Thread.sleep(400)
+        }
+        shot("29-voice-deleted")
+        assertTrue("the row did not go back to «نزّل» after the model was deleted", device.hasObject(By.text("نزّل")))
+    }
+
+    /** The voice row's own line, so a failure says what the screen said. */
+    private fun rowLine(): String {
+        for (t in listOf("فشل", "بينزل", "جاهز")) {
+            device.findObject(By.textContains(t))?.let { return it.text }
+        }
+        return "(no state line on screen)"
     }
 
     @Test

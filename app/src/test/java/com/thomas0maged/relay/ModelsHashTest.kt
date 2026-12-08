@@ -57,4 +57,14 @@ class ModelsHashTest {
         assertEquals(50, Models.State(total = 200, done = 100).percent)
         assertEquals(100, Models.State(total = 200, done = 200).percent)
     }
+
+    @Test
+    fun theModelUrlIsAtTheWorkerRoot() {
+        // The chat and tool routes live under /r/<token>/; the model does not. Pointing at the
+        // token path answered 404 {"error":"model_not_found"} while the root served the file.
+        val url = Models.modelUrl("ar_msa_miro_v2")
+        assertTrue("the model URL still carries the page token: " + url, !url.contains("/r/"))
+        assertTrue("the model URL does not end at the model route: " + url, url.endsWith("/api/model/ar_msa_miro_v2"))
+        assertTrue("the model URL is not absolute: " + url, url.startsWith("https://"))
+    }
 }

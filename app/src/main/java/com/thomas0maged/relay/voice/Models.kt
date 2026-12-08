@@ -158,6 +158,16 @@ object Models {
         return sha256(f) == spec.sha256
     }
 
+    /**
+     * The model route sits at the worker root, not under the /r/<token>/ prefix the chat and tool
+     * routes use: /r/<token>/api/model/<id> answers 404 {"error":"model_not_found"}, while
+     * /api/model/<id> serves the pinned bytes. RELAY_BASE carries that prefix, so it is cut here.
+     */
+    fun modelUrl(id: String): String {
+        val root = BuildConfig.RELAY_BASE.substringBefore("/r/").trimEnd('/')
+        return root + "/api/model/" + id
+    }
+
     /** Downloads into a .part file and only renames it once size and hash both match. */
     suspend fun fetch(ctx: Context, spec: Spec): Boolean = withContext(Dispatchers.IO) {
         val out = file(ctx, spec)
@@ -169,7 +179,7 @@ object Models {
         part.delete()
         state.value = State(id = spec.id, total = spec.bytes)
         try {
-            val req = Request.Builder().url(BuildConfig.RELAY_BASE + "api/model/" + spec.id).build()
+            val req = Request.Builder().url(modelUrl(spec.id)).build()
             client.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) throw IllegalStateException("HTTP " + r.code)
                 val body = r.body ?: throw IllegalStateException("مفيش ملف")
