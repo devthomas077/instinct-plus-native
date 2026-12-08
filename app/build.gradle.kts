@@ -96,11 +96,15 @@ dependencies {
     implementation("app.cash.sqldelight:runtime:2.1.0")
     implementation("app.cash.sqldelight:android-driver:2.1.0")
     implementation("com.halilibo.compose-richtext:richtext-commonmark:1.0.0-alpha02")
-    // On-device speech, 1.13.8: 2.0.x dropped espeak-ng and fails on Arabic (see docs/THIRD-PARTY.md).
-    // compileOnly, not implementation: the natives are ~70 MB and nothing calls the library
-    // yet, so the first build that uses it turns this into implementation. Keeps the APK
-    // deliverable (the Drive route takes 25 MB).
-    compileOnly(files("libs/sherpa-onnx-1.13.8.aar"))
+    // On-device speech, 2.0.3, the version the voice engine was written against. 2.0.x dropped
+    // espeak-ng, which is why piper-phonemize below carries its own copy: the Arabic front end
+    // is the phonemizer, not the engine. implementation, not compileOnly, now that the voice
+    // calls it: compileOnly left the natives out of the APK, which would have been a
+    // NoClassDefFoundError the first time he pressed play. The AAR carries every ABI;
+    // abiFilters above keeps only arm64-v8a and x86_64.
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    // The Arabic front end the voice needs to turn text into phonemes. Not on Maven Central.
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
     // Crashlytics and Performance are held back: they broke the provider unit tests on the
