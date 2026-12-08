@@ -712,12 +712,20 @@ class WalkTest {
         shot("25-voice-before")
 
         tap("نزّل")
-        // The percentage is a moment, not a state: shoot it if it is caught, never require it.
-        val progress = System.currentTimeMillis() + 20000
-        while (System.currentTimeMillis() < progress && !device.hasObject(By.textContains("بينزل"))) {
+        // The percentage is a moment, not a state, and the first one is always 0٪ (run 134): wait
+        // for a real number before the picture, and never require it.
+        val progress = System.currentTimeMillis() + 15000
+        var moved = false
+        while (System.currentTimeMillis() < progress) {
+            val line = device.findObjects(By.textContains("٪"))
+                ?.firstOrNull { it.text.startsWith("بينزل") }
+            if (line != null && !line.text.contains(" 0٪")) {
+                moved = true
+                break
+            }
             Thread.sleep(250)
         }
-        if (device.hasObject(By.textContains("بينزل"))) shot("26-voice-downloading")
+        if (moved) shot("26-voice-downloading")
 
         // 67 MB and an unzip: give it real time, and fail loudly if it never lands. The button
         // flips to «امسح» the moment the archive is unpacked, and unlike the state line it is
