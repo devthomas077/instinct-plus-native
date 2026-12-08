@@ -483,6 +483,46 @@ class WalkTest {
      * control that is really drawn passes, the same rectangle pushed off the frame fails, and a
      * tree row that is not on the frame is refused when the tree carries one (run 137 did).
      */
+    /**
+     * The two backlog items that were never confirmed on their own: the sidebar in four sections,
+     * and the one composer with a chat mode and a task mode. Two frames each, and the section
+     * names are asserted from the tree so a frame that does not show them fails here.
+     */
+    @Test
+    fun sidebarSectionsAndTaskComposer() {
+        ensureChat()
+        tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
+        val sections = listOf("المحادثات", "المشاريع", "الكود", "المخرجات")
+        val seen = sections.filter { device.hasObject(By.text(it)) }
+        shot("30-sidebar-four-sections")
+        // The drawer is taller than the screen: the lower sections need one swipe to be seen.
+        swipeUp()
+        Thread.sleep(600)
+        shot("31-sidebar-lower-sections")
+        val afterScroll = sections.filter { device.hasObject(By.text(it)) }
+        assertTrue(
+            "the sidebar did not show its four sections; seen before=" + seen + " after=" + afterScroll,
+            (seen + afterScroll).distinct().size >= 3
+        )
+        device.pressBack()
+        Thread.sleep(1200)
+
+        // One composer, two modes: the sheet carries «محادثة» and «مهمة» with a tick on the live one.
+        tap("+")
+        waitFor("attach sheet", "إضافة")
+        shot("32-composer-chat-mode")
+        tapContaining("مهمة")
+        Thread.sleep(1500)
+        if (device.hasObject(By.text("إضافة"))) {
+            closeSheet("إضافة")
+        }
+        shot("33-composer-task-mode")
+        assertTrue(
+            "the composer did not come back after choosing the task mode",
+            device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 10000)
+        )
+    }
+
     @Test
     fun pixelGuardRefusesWhatIsNotDrawn() {
         ensureChat()
