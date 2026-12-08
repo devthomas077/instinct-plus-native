@@ -9,15 +9,20 @@ BuildConfig constant in app/build.gradle.kts (RELAY_BASE). Never print it or put
 - Gradle:      ~/tools/gradle/gradle-8.11.1/bin/gradle
 - AGP 8.9.1, Kotlin 2.0.21, Compose BOM 2024.10.01, minSdk 24, targetSdk/compileSdk 35.
 
-## Signing key (vault, one-time restore per sandbox)
-1. tools vault write-file --name 'Relay Android signing keystore (base64 of relay.keystore)' --key password --return-channel whatsapp --json
-   tools vault write-file --name 'Relay Android signing key password (store+key password, alias relay)' --key password --return-channel whatsapp --json
-   (a sandbox_not_allowed error returns an approval_url; the user taps it, then retry)
-2. The files land in the workspace box under ~/.vault/<item>/password.
-   base64 -d "$(ls -d ~/.vault/relay-android-signing-keystore-*/password)" > ~/relay.keystore
-3. printf 'relayStoreFile=%s\nrelayStorePassword=%s\n' "$HOME/relay.keystore" "$(cat "$(ls -d ~/.vault/relay-android-signing-key-password-*/password)")" > ~/.gradle/gradle.properties
-4. Must print: SHA256 FF:17:2F:73:57:C5:AD:1A:83:7B:76:57:4D:61:8E:3E:74:21:8E:D6:54:18:48:78:93:C2:B9:65:AD:C8:F7:BC
-   ~/tools/jdk17/bin/keytool -list -v -keystore ~/relay.keystore -storepass "$(...)" -alias relay
+## Signing key (from the vault, one-time per sandbox)
+
+The release keystore and its passwords live in the vault and are never written into this
+repository, this document, or a log. To restore them for a build:
+
+1. Ask the vault for the signing items through the vault flow and let the user approve the
+   request in their own client. Do not ask anyone to paste a password into chat.
+2. Read the returned values from wherever the vault puts them for the current sandbox, and feed
+   them to Gradle through the properties file the build already expects, without echoing them.
+3. Check the certificate fingerprint against the one recorded in the delivery notes before
+   shipping anything; a build signed with a different key cannot install over the last one.
+
+Nothing in this file names a vault item, a path, or a field: the shape of the store is not a
+secret worth publishing either.
 
 ## Build
     export JAVA_HOME=$HOME/tools/jdk17 ANDROID_HOME=$HOME/tools/android-sdk ANDROID_SDK_ROOT=$HOME/tools/android-sdk

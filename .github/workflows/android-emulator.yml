@@ -81,16 +81,31 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
             -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
 
+      # A credential in a file gets copied around; the walk token lives in this repo's Actions
+      # secrets and is never written down here.
+      - name: The walk token must be a secret
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        run: |
+          if [ -z "$WALK_TOKEN" ]; then
+            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot build."
+            exit 1
+          fi
+
       - name: Build the release APK and its test APK
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
         run: |
           # The walk writes rows as it goes, so it is built against the walk token and not his
           # own: a walk row in his conversation is a mistake he has already been burned by.
           gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
-            -PrelayBase=REDACTED_WALK_TOKEN \
+            -PrelayBase="$WALK_TOKEN" \
             assembleRelease assembleReleaseAndroidTest --console=plain
 
       - name: Open every screen on the emulator and photograph it
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
         with:
           api-level: 34
           # AOSP, no Play Services: gms ANRs and covers the app on a busy runner.
