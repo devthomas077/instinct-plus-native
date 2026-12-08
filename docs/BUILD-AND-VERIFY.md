@@ -24,6 +24,13 @@ repository, this document, or a log. To restore them for a build:
 Nothing in this file names a vault item, a path, or a field: the shape of the store is not a
 secret worth publishing either.
 
+## Secrets this build needs (none of them live in the repo)
+
+- The relay page token: passed as `-PrelayBase` (a bare token or a full URL) or `RELAY_BASE` in the
+  environment. Nothing is baked in, so a build without it produces an app with no relay.
+- The Firebase config: `app/google-services.json` is not in the repository. CI writes it from the
+  `GOOGLE_SERVICES_JSON` secret before the build; a hand build needs the same file from the vault.
+
 ## Build
     export JAVA_HOME=$HOME/tools/jdk17 ANDROID_HOME=$HOME/tools/android-sdk ANDROID_SDK_ROOT=$HOME/tools/android-sdk
     cd ~/relay-native && ~/tools/gradle/gradle-8.11.1/bin/gradle assembleRelease --console=plain

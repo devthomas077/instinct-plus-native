@@ -30,12 +30,13 @@ android {
         buildConfigField("String", "GROQ_KEY", "\"" + ((project.findProperty("groqKey") as String?) ?: "") + "\"")
         buildConfigField("String", "CF_ACCOUNT", "\"" + ((project.findProperty("cfAccount") as String?) ?: "") + "\"")
         buildConfigField("String", "CF_TOKEN", "\"" + ((project.findProperty("cfToken") as String?) ?: "") + "\"")
-        // His own page token by default. The walk build passes -PrelayBase=<test token> so it
-        // writes to a thread of its own and never puts a row in his conversation.
-        val relayProp = project.findProperty("relayBase") as String?
+        // No page token is stored in this repository, in any branch or any commit. The build
+        // passes -PrelayBase (a bare token or a full URL) or sets RELAY_BASE in the environment;
+        // the value comes from wherever the build runs, an Actions secret or the vault for a
+        // hand-built delivery APK. Without it the app has no relay to talk to, and it says so.
+        val relayProp = (project.findProperty("relayBase") as String?) ?: System.getenv("RELAY_BASE")
         val relayBase = when {
-            relayProp.isNullOrBlank() ->
-                "https://relay.thomas0maged.workers.dev/r/REDACTED_RELAY_TOKEN/"
+            relayProp.isNullOrBlank() -> ""
             // A bare token is what the walk build passes; a full URL is taken as it comes.
             relayProp.startsWith("http") -> relayProp
             else -> "https://relay.thomas0maged.workers.dev/r/" + relayProp + "/"
