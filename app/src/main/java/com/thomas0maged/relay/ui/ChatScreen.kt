@@ -119,7 +119,11 @@ import java.util.TimeZone
 fun ChatScreen(
     vm: ChatViewModel,
     autoVoice: Boolean = false,
-    onVoiceConsumed: () -> Unit = {}
+    onVoiceConsumed: () -> Unit = {},
+    // A notification carries the row it is about. Opening the app from it lands on that row
+    // instead of wherever the list happened to be.
+    focusMessageId: String? = null,
+    onFocusConsumed: () -> Unit = {}
 ) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val branch by vm.branch.collectAsStateWithLifecycle()
@@ -660,6 +664,15 @@ fun ChatScreen(
                         }
                     }
                     val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
+
+                    LaunchedEffect(focusMessageId, rows.size) {
+                        val wanted = focusMessageId ?: return@LaunchedEffect
+                        val at = rows.indexOfFirst { it is Msg && it.id == wanted }
+                        if (at >= 0) {
+                            listState.animateScrollToItem(at)
+                            onFocusConsumed()
+                        }
+                    }
                     // Exactly one list is drawn. Two separate ifs could both be true, and that is
                     // how the archive and the chat ended up painted on top of each other.
                     when {

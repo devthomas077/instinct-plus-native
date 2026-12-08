@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity() {
     }
     private var wantVoice by mutableStateOf(false)
 
+    /** The row a tapped notification is about; the chat scrolls to it once and clears it. */
+    private var pendingMessage by mutableStateOf<String?>(null)
+
     /** Text shared from another app goes straight into the box; the voice shortcut starts recording. */
     private fun readIntent(intent: Intent?) {
         if (intent == null) return
@@ -72,6 +75,9 @@ class MainActivity : ComponentActivity() {
             if (!t.isNullOrBlank()) pendingText = t
         }
         if (intent.action == "com.thomas0maged.relay.VOICE") wantVoice = true
+        // Tapping the push opens the chat on the message it was about.
+        val openedMessage = intent.getStringExtra("message_id")
+        if (!openedMessage.isNullOrBlank()) pendingMessage = openedMessage
         // A topic handed in with the launch (a shortcut, a link) waits for the court to open.
         val courtTopic = intent.getStringExtra("court_topic")
         if (!courtTopic.isNullOrBlank()) {
@@ -134,7 +140,9 @@ class MainActivity : ComponentActivity() {
                     ChatScreen(
                         vm = vm,
                         autoVoice = wantVoice,
-                        onVoiceConsumed = { wantVoice = false }
+                        onVoiceConsumed = { wantVoice = false },
+                        focusMessageId = pendingMessage,
+                        onFocusConsumed = { pendingMessage = null }
                     )
                 }
             }

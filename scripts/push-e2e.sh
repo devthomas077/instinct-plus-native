@@ -57,3 +57,42 @@ if grep -qi "$APP_ID" notif.txt; then
 else
   echo "NOTIFICATION NOT FOUND IN SHADE" | tee -a result.txt
 fi
+
+# A notification that cannot be tapped is a dead end: the tap has to land on the chat.
+echo "=== tap the notification ===" | tee -a result.txt
+adb shell cmd statusbar expand-notifications || true
+sleep 3
+adb shell uiautomator dump /sdcard/shade.xml > /dev/null 2>&1 || true
+adb shell cat /sdcard/shade.xml > shade.xml 2>/dev/null || true
+TAP=$(python3 scripts/find_notification_tap.py shade.xml "$APP_ID")
+if [ -z "${TAP:-}" ]; then
+  TAP="540 320"
+  echo "no notification row in the shade tree; tapping $TAP" | tee -a result.txt
+fi
+echo "tap at $TAP" | tee -a result.txt
+adb shell input tap $TAP
+sleep 7
+adb exec-out screencap -p > screen-after-tap.png || true
+adb shell dumpsys activity activities > activities-after-tap.txt 2>&1 || true
+if grep -qiE "mResumedActivity.*$APP_ID|topResumedActivity.*$APP_ID" activities-after-tap.txt; then
+  echo "APP OPENED BY THE TAP" | tee -a result.txt
+else
+  echo "THE TAP DID NOT OPEN THE APP" | tee -a result.txt
+fi
+adb shell uiautomator dump /sdcard/after.xml > /dev/null 2>&1 || true
+adb shell cat /sdcard/after.xml > after-tap.xml 2>/dev/null || true
+python3 - "$APP_ID" <<'PY' | tee -a result.txt
+import re
+import sys
+
+app = sys.argv[1]
+try:
+    xml = open('after-tap.xml', encoding='utf-8', errors='replace').read()
+except Exception:
+    print('no ui tree after the tap')
+    raise SystemExit
+packages = set(re.findall(r'package="([^"]+)"', xml))
+texts = [t for t in re.findall(r'text="([^"]*)"', xml) if t.strip()]
+print('app_on_screen=' + str(app in packages))
+print('texts_on_screen=' + str(len(texts)))
+PY

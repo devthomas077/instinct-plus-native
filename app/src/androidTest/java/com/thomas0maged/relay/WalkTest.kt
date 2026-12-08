@@ -701,6 +701,16 @@ class WalkTest {
             longOnes.any { assertOnScreen(it.text, it.text) }
         )
         shot("17-offline-open")
+        // Reading offline is not only the newest row: scroll back and photograph what the phone
+        // holds further up, with the network still cut.
+        swipeDown()
+        Thread.sleep(900)
+        swipeDown()
+        Thread.sleep(1400)
+        val older = device.findObjects(By.clazz("android.widget.TextView"))
+            .filter { it.text != null && it.text.length > 12 }
+        assertTrue("scrolling back on a cold, offline start drew nothing", older.isNotEmpty())
+        shot("17b-offline-scrolled")
     }
 
     /** The emulator in CI has a working network, so an offline test has to cut it itself;
