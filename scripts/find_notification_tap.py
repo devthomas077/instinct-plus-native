@@ -32,7 +32,7 @@ for m in node.finditer(xml):
         if not b:
             continue
         x1, y1, x2, y2 = (int(g) for g in b.groups())
-        if x2 - x1 < 100 or y2 - y1 < 40:
+        if x2 - x1 < 300 or y2 - y1 < 60:
             continue
         best = ((x1 + x2) // 2, (y1 + y2) // 2)
         break

@@ -30,6 +30,16 @@ if [ "$DEVICES" = "0" ]; then
   exit 1
 fi
 
+# The premise is a notification on a CLOSED app, so close it for real and say so.
+echo "=== close the app before the push ===" | tee -a result.txt
+adb shell am force-stop "$APP_ID" || true
+sleep 3
+if adb shell pidof "$APP_ID" > /dev/null 2>&1; then
+  echo "APP STILL RUNNING AFTER FORCE-STOP" | tee -a result.txt
+else
+  echo "APP CLOSED" | tee -a result.txt
+fi
+
 echo "=== worker sends a real push ===" | tee -a result.txt
 curl -s -X POST "$WORKER/b/$BRIDGE_TOKEN/fcm/test" -H 'Content-Type: application/json' -d '{}' -o fcm-test.json
 cat fcm-test.json | tee -a result.txt
@@ -71,7 +81,11 @@ if [ -z "${TAP:-}" ]; then
 fi
 echo "tap at $TAP" | tee -a result.txt
 adb shell input tap $TAP
-sleep 7
+sleep 3
+# The shade can stay drawn over the app on this image; collapse it before the photograph,
+# otherwise the "after" picture is the shade again and proves nothing.
+adb shell cmd statusbar collapse || true
+sleep 6
 adb exec-out screencap -p > screen-after-tap.png || true
 adb shell dumpsys activity activities > activities-after-tap.txt 2>&1 || true
 if grep -qiE "mResumedActivity.*$APP_ID|topResumedActivity.*$APP_ID" activities-after-tap.txt; then
@@ -96,3 +110,8 @@ texts = [t for t in re.findall(r'text="([^"]*)"', xml) if t.strip()]
 print('app_on_screen=' + str(app in packages))
 print('texts_on_screen=' + str(len(texts)))
 PY
+if grep -q "app_on_screen=True" result.txt && grep -qiE "mResumedActivity.*$APP_ID" activities-after-tap.txt; then
+  echo "TAP OPENED THE CHAT" | tee -a result.txt
+else
+  echo "THE TAP DID NOT LAND ON THE CHAT" | tee -a result.txt
+fi
