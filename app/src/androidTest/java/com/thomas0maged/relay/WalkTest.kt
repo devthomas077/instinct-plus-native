@@ -447,11 +447,11 @@ class WalkTest {
         while (System.currentTimeMillis() < rowsBy) {
             treeRows = try { device.findObjects(By.textStartsWith("○ "))?.size ?: 0 } catch (e: Throwable) { 0 }
             val header = try { device.findObject(By.textStartsWith("ثيمات السيرفر"))?.visibleBounds } catch (e: Throwable) { null }
-            if (header != null) {
-                val bmp = instr.uiAutomation.takeScreenshot()
-                scale = bmp.width.toFloat() / device.displayWidth.toFloat()
-                bands = inkBands(bmp, (header.bottom * scale).toInt() + 2)
-            }
+            val bmp = instr.uiAutomation.takeScreenshot()
+            scale = bmp.width.toFloat() / device.displayWidth.toFloat()
+            // The header is missing from the tree in the same runs that lose the rows (137), so
+            // without it the scan starts at the top third rather than not happening at all.
+            bands = inkBands(bmp, if (header != null) (header.bottom * scale).toInt() + 2 else bmp.height / 3)
             if (treeRows > 0 || bands.size >= 2) break
             Thread.sleep(400)
         }
