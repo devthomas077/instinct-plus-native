@@ -16,6 +16,7 @@
 
 package com.thomas0maged.relay.preview
 
+import com.example.compose.jetchat.BuildConfig
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale

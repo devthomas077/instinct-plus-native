@@ -39,7 +39,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          build-root-directory: preview
           gradle-version: wrapper
 
       - name: Make room for the emulator

@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.thomas0maged.relay.preview.Relay
 
 /**
@@ -49,6 +48,11 @@ class ConversationViewModel(channel: String) : ViewModel() {
 
     init {
         refresh()
+    }
+
+    /** Kept from the sample: a double tap likes a row. */
+    fun toggleLike(messageId: String) {
+        uiState.toggleLike(messageId)
     }
 
     /** Reads the thread the worker serves. Nothing is invented when it cannot be read. */
