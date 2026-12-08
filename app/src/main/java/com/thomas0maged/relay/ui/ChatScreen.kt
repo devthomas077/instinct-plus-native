@@ -653,10 +653,8 @@ fun ChatScreen(
                     // anything older than the last archive lives in the archive screen.
                     val shown = remember(messages, archiveCutoff) {
                         messages.filterNot {
-                            val b = it.body.trimStart()
-                            b.startsWith("[طلب تغيير #") ||
-                                b.startsWith("You are an agent working for one person") ||
-                                b.startsWith("You are Instinct, the assistant that lives on his phone")
+                            it.body.trimStart().startsWith("[طلب تغيير #") ||
+                                com.thomas0maged.relay.data.isPromptRow(it.body)
                         }.filterNot {
                             archiveCutoff > 0L &&
                                 com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff
