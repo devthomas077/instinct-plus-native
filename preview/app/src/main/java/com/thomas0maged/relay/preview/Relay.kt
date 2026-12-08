@@ -29,6 +29,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /** One row exactly as the worker serves it: no interpretation, no invention. */
+data class Sent(val messageId: String, val inlineReply: String)
+
 data class Row(
     val id: String,
     val out: Boolean,
@@ -80,63 +82,46 @@ object Relay {
     }
 
     /**
-     * The worker writes the reply itself and streams it back as it goes. The callbacks arrive on
-     * the calling thread, so the caller marshals them to the main thread itself.
+     * The same route the app on his phone uses for the assistant: the row is written by the
+     * worker, which then answers in its own time. `chat_stream` is the raw-model path and is not
+     * this one; sending to it stored nothing and looked, on screen, like a message that vanished.
      */
-    fun streamChat(
-        text: String,
-        onDelta: (String) -> Unit,
-        onDone: () -> Unit,
-        onError: (String) -> Unit,
-    ) {
-        if (!configured) {
-            onError("no token")
-            return
-        }
-        val payload = JSONObject().put("text", text)
+    fun send(text: String): Sent {
+        if (!configured) throw IOException("no token")
+        val payload = JSONObject()
+            .put("body", text)
+            .put("model", "instinct")
+            .put("quote_id", JSONObject.NULL)
         val req = Request.Builder()
-            .url(BuildConfig.RELAY_BASE + "api/chat_stream")
-            .header("Accept", "text/event-stream")
-            .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+            .url(BuildConfig.RELAY_BASE + "api/send")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
             .build()
         client.newCall(req).execute().use { r ->
+            val body = r.body?.string().orEmpty()
             if (!r.isSuccessful) {
-                val body = r.body?.string().orEmpty()
-                onError("HTTP " + r.code + (if (body.isBlank()) "" else " " + body.take(160)))
-                return
+                throw IOException("HTTP " + r.code + (if (body.isBlank()) "" else " " + body.take(160)))
             }
-            val src = r.body?.source()
-            if (src == null) {
-                onError("no body")
-                return
-            }
-            var event = ""
-            while (true) {
-                val line = src.readUtf8Line() ?: break
-                when {
-                    line.startsWith("event:") -> event = line.removePrefix("event:").trim()
-                    line.startsWith("data:") -> {
-                        val data = line.removePrefix("data:").trim()
-                        val o = try {
-                            JSONObject(data)
-                        } catch (e: Exception) {
-                            null
-                        } ?: continue
-                        when (event) {
-                            "delta" -> onDelta(o.optString("text"))
-                            "done" -> {
-                                onDone()
-                                return
-                            }
-                            "error" -> {
-                                onError(o.optString("error", "error"))
-                                return
-                            }
-                        }
-                    }
-                }
-            }
-            onDone()
+            val o = JSONObject(body)
+            val msg = if (o.has("message") && !o.isNull("message")) o.optJSONObject("message") else null
+            val inline = o.optJSONObject("reply")?.optString("body").orEmpty()
+            return Sent(messageId = msg?.optString("id").orEmpty(), inlineReply = inline)
+        }
+    }
+
+    /** What became of a send: the reply, once the worker has one. */
+    fun replyStatus(messageId: String): JSONObject {
+        val req = Request.Builder()
+            .url(
+                BuildConfig.RELAY_BASE + "api/reply_status?message_id=" +
+                    java.net.URLEncoder.encode(messageId, "UTF-8"),
+            )
+            .header("cache-control", "no-store")
+            .get()
+            .build()
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw IOException("HTTP " + r.code)
+            return JSONObject(body)
         }
     }
 

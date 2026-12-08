@@ -78,11 +78,15 @@ class ConversationViewModel(channel: String) : ViewModel() {
         }
     }
 
-    /** Sends what he typed, then draws the reply as the worker streams it. */
+    /**
+     * Sends what he typed, then waits for the worker's own answer: the same route the app on his
+     * phone uses. Nothing is invented while it waits, and a send that never landed says so.
+     */
     fun send(text: String) {
         val body = text.trim()
         if (body.isEmpty()) return
-        val outgoingId = "out-" + System.currentTimeMillis() + "-" + (seq++)
+        val stamp = System.currentTimeMillis()
+        val outgoingId = "out-" + stamp + "-" + (seq++)
         val replyId = "reply-" + outgoingId
         uiState.upsert(
             Message(
@@ -96,48 +100,94 @@ class ConversationViewModel(channel: String) : ViewModel() {
         uiState.upsert(
             Message(
                 author = ASSISTANT,
-                content = "",
+                content = WAITING,
                 timestamp = Relay.clock(null),
                 id = replyId,
                 authorImage = R.drawable.ic_jetchat,
             ),
         )
         scope.launch {
-            val acc = StringBuilder()
-            Relay.streamChat(
-                text = body,
-                onDelta = { delta ->
-                    acc.append(delta)
-                    val drawn = acc.toString()
-                    main {
-                        uiState.upsert(
-                            Message(
-                                author = ASSISTANT,
-                                content = drawn,
-                                timestamp = Relay.clock(null),
-                                id = replyId,
-                                authorImage = R.drawable.ic_jetchat,
-                            ),
-                        )
+            val sent = try {
+                Relay.send(body)
+            } catch (e: Exception) {
+                main {
+                    uiState.removeMessage(replyId)
+                    uiState.upsert(failure(replyId, e))
+                }
+                return@launch
+            }
+            if (sent.inlineReply.isNotBlank()) {
+                answer(replyId, sent.inlineReply)
+                return@launch
+            }
+            if (sent.messageId.isBlank()) {
+                main {
+                    uiState.removeMessage(replyId)
+                    uiState.upsert(
+                        Message(
+                            author = ASSISTANT,
+                            content = "السيرفر مردش على الرسالة",
+                            timestamp = Relay.clock(null),
+                            id = "err-" + replyId,
+                            authorImage = R.drawable.ic_jetchat,
+                        ),
+                    )
+                }
+                return@launch
+            }
+            val deadline = System.currentTimeMillis() + 120_000
+            while (System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(2000)
+                val st = try {
+                    Relay.replyStatus(sent.messageId)
+                } catch (e: Exception) {
+                    null
+                } ?: continue
+                if (st.optString("state") == "done") {
+                    val reply = st.optJSONObject("reply")?.optString("body").orEmpty()
+                    if (reply.isNotBlank()) {
+                        answer(replyId, reply)
+                        return@launch
                     }
-                },
-                onDone = { refresh() },
-                onError = { why ->
-                    main {
-                        uiState.removeMessage(replyId)
-                        uiState.upsert(
-                            Message(
-                                author = ASSISTANT,
-                                content = why,
-                                timestamp = Relay.clock(null),
-                                id = "error-" + replyId,
-                            ),
-                        )
-                    }
-                },
-            )
+                }
+            }
+            main {
+                uiState.upsert(
+                    Message(
+                        author = ASSISTANT,
+                        content = "استنيت دقيقتين ومردّش لسه. رسالتك وصلت وردّه هينزل في المحادثة أول ما يجي.",
+                        timestamp = Relay.clock(null),
+                        id = replyId,
+                        authorImage = R.drawable.ic_jetchat,
+                    ),
+                )
+            }
+            refresh()
         }
     }
+
+    private fun answer(replyId: String, reply: String) {
+        main {
+            uiState.upsert(
+                Message(
+                    author = ASSISTANT,
+                    content = reply,
+                    timestamp = Relay.clock(null),
+                    id = replyId,
+                    authorImage = R.drawable.ic_jetchat,
+                ),
+            )
+        }
+        refresh()
+    }
+
+    private fun failure(replyId: String, e: Exception): Message = Message(
+        author = ASSISTANT,
+        content = "الرسالة مبعتتش: " + (e.message ?: e.javaClass.simpleName),
+        timestamp = Relay.clock(null),
+        id = "err-" + replyId,
+        authorImage = R.drawable.ic_jetchat,
+    )
 
     private fun unreachable(e: Exception): Message = Message(
         author = ASSISTANT,
@@ -154,5 +204,6 @@ class ConversationViewModel(channel: String) : ViewModel() {
         // Must match R.string.author_me in values-ar: the bubble side is decided by this.
         const val ME = "أنا"
         const val ASSISTANT = "I+"
+        const val WAITING = "بيكتب…"
     }
 }

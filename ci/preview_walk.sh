@@ -69,8 +69,12 @@ if [ -z "${SEND:-}" ]; then
 fi
 echo "send at $SEND"
 tap_center $SEND
-sleep 25
+# The worker writes the row and answers in its own time, so the frame after the tap is taken
+# late enough to hold both the sent row and the reply.
+sleep 45
 $ADB exec-out screencap -p > "$SHOTS/03-sent.png"
+sleep 20
+$ADB exec-out screencap -p > "$SHOTS/04-later.png"
 $ADB shell uiautomator dump /sdcard/ui-after.xml >/dev/null 2>&1
 $ADB shell cat /sdcard/ui-after.xml > "$SHOTS/ui-after.xml" 2>/dev/null
 
