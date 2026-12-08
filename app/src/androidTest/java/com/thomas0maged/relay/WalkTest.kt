@@ -752,6 +752,12 @@ class WalkTest {
             if (device.hasObject(By.textContains("فشل"))) break
             Thread.sleep(500)
         }
+        // The button flips when the archive is unpacked, but the state line lags behind it (run 135:
+        // 28 showed «98٪» beside «امسح»). Photograph only once the line has caught up.
+        val settled = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < settled && !device.hasObject(By.textContains("جاهز"))) {
+            Thread.sleep(300)
+        }
         shot("28-voice-ready")
         assertTrue(
             "the download never finished; the row says: " + rowLine(),
@@ -766,6 +772,11 @@ class WalkTest {
         val gone = System.currentTimeMillis() + 30000
         while (System.currentTimeMillis() < gone && !device.hasObject(By.text("نزّل"))) {
             Thread.sleep(400)
+        }
+        // Same lag in reverse: the button returns to «نزّل» before the line stops saying «جاهز».
+        val cleared = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < cleared && device.hasObject(By.textContains("جاهز"))) {
+            Thread.sleep(300)
         }
         shot("29-voice-deleted")
         assertTrue("the row did not go back to «نزّل» after the model was deleted", device.hasObject(By.text("نزّل")))
