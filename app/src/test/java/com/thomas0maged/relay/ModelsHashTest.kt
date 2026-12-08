@@ -25,8 +25,29 @@ class ModelsHashTest {
     }
 
     @Test
-    fun nothingIsListedUntilAModelIsChosen() {
-        assertTrue(Models.specs.isEmpty())
+    fun everyListedModelIsPinnedAndTheDefaultIsOneOfThem() {
+        // The old check was "nothing is listed yet". A model is listed now, so the check that
+        // still protects him is that nothing can be downloaded unless it is pinned and named:
+        // a spec without a size or a full hash would be handed to the engine unchecked.
+        assertTrue("no model is listed, so nothing can ever be downloaded", Models.specs.isNotEmpty())
+        for (spec in Models.specs) {
+            assertTrue(spec.id + " pins no size", spec.bytes > 0)
+            assertEquals(spec.id + " does not pin a full sha256", 64, spec.sha256.length)
+            assertTrue(
+                spec.id + " pins something that is not lowercase hex",
+                spec.sha256.all { it in '0'..'9' || it in 'a'..'f' }
+            )
+            assertTrue(spec.id + " is not one of the listed voices", Models.voices.any { it.id == spec.id })
+        }
+        assertEquals(
+            "two specs share an id",
+            Models.specs.size,
+            Models.specs.map { it.id }.toSet().size
+        )
+        assertTrue(
+            "the default voice has no spec, so the app would speak with nothing",
+            Models.specs.any { it.id == Models.defaultVoiceId }
+        )
         assertNull(Models.spec("anything"))
     }
 
