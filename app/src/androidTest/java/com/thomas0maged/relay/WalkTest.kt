@@ -504,8 +504,15 @@ class WalkTest {
             "the sidebar did not show its four sections; seen before=" + seen + " after=" + afterScroll,
             (seen + afterScroll).distinct().size >= 3
         )
-        device.pressBack()
-        Thread.sleep(1200)
+        // Out of the drawer by its own back button, then wait for the composer to exist before
+        // touching anything: pressBack left the app on the wrong screen and the next tap found no
+        // «+» (run 141).
+        if (device.hasObject(By.text("رجوع"))) tap("رجوع") else device.pressBack()
+        assertTrue(
+            "the chat did not come back after the drawer",
+            device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 15000)
+        )
+        Thread.sleep(800)
 
         // One composer, two modes: the sheet carries «محادثة» and «مهمة» with a tick on the live one.
         tap("+")
