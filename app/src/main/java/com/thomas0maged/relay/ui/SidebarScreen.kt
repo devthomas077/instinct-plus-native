@@ -114,239 +114,250 @@ fun SidebarScreen(
                 .background(Bg)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The way out of the drawer stays put and the sections scroll under it. When the
+            // header scrolled away with them, «رجوع» left the frame and the only way out was the
+            // system back button, which closed the app instead of the drawer (run 48059578559).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            ) {
                 TextButton(onClick = onBack) { Text(if (lang == "ar") "رجوع" else "Back", color = Accent) }
                 Spacer(Modifier.width(8.dp))
                 Text(if (lang == "ar") "الأقسام" else "Sections", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
-            if (note.isNotBlank()) Text(note, color = Danger, fontSize = 12.sp)
-
-            // The topics used to sit as a strip over the chat. They live here now: the chat is
-            // the conversation, and everything you can browse is in this drawer.
-            if (topics.isNotEmpty()) {
-                Text(
-                    if (lang == "ar") "المواضيع" else "Topics",
-                    color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
-                )
-                for (t in topics) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp)
-                            .background(SurfaceCol, RoundedCornerShape(12.dp))
-                            .clickable { onPickTopic(t.id) }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            t.name, color = TextMain, fontSize = 14.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                        )
-                        Text(t.count.toString(), color = TextDim, fontSize = 11.sp)
-                    }
-                }
-            }
-
-            for (key in keys) {
-                Text(
-                    label(key),
-                    color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
-                )
-                when (key) {
-                    "chats" -> {
-                        val list = convs
-                        if (list == null) {
-                            Text(if (lang == "ar") "بيجيب…" else "Loading…", color = TextDim, fontSize = 12.sp)
-                        } else if (list.isEmpty()) {
-                            Text(if (lang == "ar") "مفيش محادثات" else "No conversations", color = TextDim, fontSize = 12.sp)
-                        }
-                        for (c in list.orEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
-                                    .padding(12.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        // The worker sometimes sends a title that is only dots; a row of
-                                        // "..." tells him nothing, so it gets a plain name instead.
-                                        c.title.takeIf { t -> t.any { it.isLetter() } }
-                                            ?: (if (lang == "ar") "بدون عنوان" else "Untitled"),
-                                        color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(c.msgCount.toString(), color = TextDim, fontSize = 11.sp)
-                                }
-                                if (c.lastMessage.isNotBlank()) {
-                                    Text(c.lastMessage, color = TextDim, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                        Text(
-                            if (lang == "ar") "محادثاتك القديمة — بتتقرا هنا."
-                            else "Your older conversations - read here.",
-                            color = TextDim, fontSize = 11.sp
-                        )
-                    }
-
-                    "task" -> {
-                        if (tasks.isEmpty()) {
-                            Text(if (lang == "ar") "مفيش مهام" else "No tasks", color = TextDim, fontSize = 12.sp)
-                        }
-                        for (t in tasks) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(if (t.id == currentTaskId) Surface2 else SurfaceCol, RoundedCornerShape(12.dp))
-                                    .clickable { onPickTask(t.id) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(t.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                Text(
-                                    t.notes.size.toString() + (if (lang == "ar") " ملاحظة" else " notes"),
-                                    color = TextDim, fontSize = 11.sp
-                                )
-                            }
-                        }
-                    }
-
-                    "projects" -> {
-                        val list = projs
-                        if (list == null) {
-                            Text(if (lang == "ar") "بيجيب…" else "Loading…", color = TextDim, fontSize = 12.sp)
-                        } else if (list.isEmpty()) {
-                            Text(if (lang == "ar") "مفيش مشاريع" else "No projects", color = TextDim, fontSize = 12.sp)
-                        }
-                        for (p in list.orEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(p.name.ifBlank { p.key }, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-
-                    "code" -> {
-                        val snippets = messages.filter { looksLikeCode(it.body) }.takeLast(8).reversed()
-                        if (snippets.isEmpty()) {
-                            Text(
-                                if (lang == "ar") "مفيش كود في المحادثة دي لسه" else "No code in this chat yet",
-                                color = TextDim, fontSize = 12.sp
-                            )
-                        }
-                        for (m in snippets) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
-                                    .clickable { onPickMessage(m) }
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    firstCodeLine(m.body),
-                                    color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                                Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
-                            }
-                        }
-                    }
-
-                    "outputs" -> {
-                        val made = messages
-                            .filter { !it.fileId.isNullOrBlank() || !it.fileName.isNullOrBlank() }
-                            .takeLast(8).reversed()
-                        if (made.isEmpty()) {
-                            Text(
-                                if (lang == "ar") "مفيش ملفات طلعت من المحادثة دي لسه" else "No files came out of this chat yet",
-                                color = TextDim, fontSize = 12.sp
-                            )
-                        }
-                        for (m in made) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
-                                    .clickable { onPickMessage(m) }
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    m.fileName?.takeIf { it.isNotBlank() }
-                                        ?: (if (lang == "ar") "ملف" else "File"),
-                                    color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                                Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
-                            }
-                        }
-                    }
-
-                    "recent" -> {
-                        val tail = messages.takeLast(6).reversed()
-                        if (tail.isEmpty()) {
-                            Text(if (lang == "ar") "مفيش رسايل" else "No messages", color = TextDim, fontSize = 12.sp)
-                        }
-                        for (m in tail) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                                    .background(SurfaceCol, RoundedCornerShape(12.dp))
-                                    .clickable { onPickMessage(m) }
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    (if (m.isOut) (if (lang == "ar") "أنا" else "Me") else (if (lang == "ar") "الرد" else "Reply")),
-                                    color = TextDim, fontSize = 11.sp
-                                )
-                                Text(
-                                    m.body.ifBlank { if (lang == "ar") "مرفق" else "attachment" },
-                                    color = TextMain, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Surface2)
-                    .clickable { onOpenRequests() }
-                    .padding(12.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
             ) {
-                Text(
-                    if (lang == "ar") "طلب تغيير" else "Request a change",
-                    color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    if (lang == "ar") "بيروح للمساعد اللي بيطوّر التطبيق، مش للموديل."
-                    else "It goes to the assistant that builds the app, not to the model.",
-                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
-                )
+                if (note.isNotBlank()) Text(note, color = Danger, fontSize = 12.sp)
+
+                // The topics used to sit as a strip over the chat. They live here now: the chat is
+                // the conversation, and everything you can browse is in this drawer.
+                if (topics.isNotEmpty()) {
+                    Text(
+                        if (lang == "ar") "المواضيع" else "Topics",
+                        color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+                    )
+                    for (t in topics) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                                .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                .clickable { onPickTopic(t.id) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                t.name, color = TextMain, fontSize = 14.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                            )
+                            Text(t.count.toString(), color = TextDim, fontSize = 11.sp)
+                        }
+                    }
+                }
+
+                for (key in keys) {
+                    Text(
+                        label(key),
+                        color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+                    )
+                    when (key) {
+                        "chats" -> {
+                            val list = convs
+                            if (list == null) {
+                                Text(if (lang == "ar") "بيجيب…" else "Loading…", color = TextDim, fontSize = 12.sp)
+                            } else if (list.isEmpty()) {
+                                Text(if (lang == "ar") "مفيش محادثات" else "No conversations", color = TextDim, fontSize = 12.sp)
+                            }
+                            for (c in list.orEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                        .padding(12.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            // The worker sometimes sends a title that is only dots; a row of
+                                            // "..." tells him nothing, so it gets a plain name instead.
+                                            c.title.takeIf { t -> t.any { it.isLetter() } }
+                                                ?: (if (lang == "ar") "بدون عنوان" else "Untitled"),
+                                            color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(c.msgCount.toString(), color = TextDim, fontSize = 11.sp)
+                                    }
+                                    if (c.lastMessage.isNotBlank()) {
+                                        Text(c.lastMessage, color = TextDim, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            Text(
+                                if (lang == "ar") "محادثاتك القديمة — بتتقرا هنا."
+                                else "Your older conversations - read here.",
+                                color = TextDim, fontSize = 11.sp
+                            )
+                        }
+
+                        "task" -> {
+                            if (tasks.isEmpty()) {
+                                Text(if (lang == "ar") "مفيش مهام" else "No tasks", color = TextDim, fontSize = 12.sp)
+                            }
+                            for (t in tasks) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(if (t.id == currentTaskId) Surface2 else SurfaceCol, RoundedCornerShape(12.dp))
+                                        .clickable { onPickTask(t.id) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(t.title, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text(
+                                        t.notes.size.toString() + (if (lang == "ar") " ملاحظة" else " notes"),
+                                        color = TextDim, fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        "projects" -> {
+                            val list = projs
+                            if (list == null) {
+                                Text(if (lang == "ar") "بيجيب…" else "Loading…", color = TextDim, fontSize = 12.sp)
+                            } else if (list.isEmpty()) {
+                                Text(if (lang == "ar") "مفيش مشاريع" else "No projects", color = TextDim, fontSize = 12.sp)
+                            }
+                            for (p in list.orEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(p.name.ifBlank { p.key }, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+
+                        "code" -> {
+                            val snippets = messages.filter { looksLikeCode(it.body) }.takeLast(8).reversed()
+                            if (snippets.isEmpty()) {
+                                Text(
+                                    if (lang == "ar") "مفيش كود في المحادثة دي لسه" else "No code in this chat yet",
+                                    color = TextDim, fontSize = 12.sp
+                                )
+                            }
+                            for (m in snippets) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                        .clickable { onPickMessage(m) }
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        firstCodeLine(m.body),
+                                        color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
+                                }
+                            }
+                        }
+
+                        "outputs" -> {
+                            val made = messages
+                                .filter { !it.fileId.isNullOrBlank() || !it.fileName.isNullOrBlank() }
+                                .takeLast(8).reversed()
+                            if (made.isEmpty()) {
+                                Text(
+                                    if (lang == "ar") "مفيش ملفات طلعت من المحادثة دي لسه" else "No files came out of this chat yet",
+                                    color = TextDim, fontSize = 12.sp
+                                )
+                            }
+                            for (m in made) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                        .clickable { onPickMessage(m) }
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        m.fileName?.takeIf { it.isNotBlank() }
+                                            ?: (if (lang == "ar") "ملف" else "File"),
+                                        color = TextMain, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(timeOf(m.createdAt), color = TextDim, fontSize = 11.sp)
+                                }
+                            }
+                        }
+
+                        "recent" -> {
+                            val tail = messages.takeLast(6).reversed()
+                            if (tail.isEmpty()) {
+                                Text(if (lang == "ar") "مفيش رسايل" else "No messages", color = TextDim, fontSize = 12.sp)
+                            }
+                            for (m in tail) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .background(SurfaceCol, RoundedCornerShape(12.dp))
+                                        .clickable { onPickMessage(m) }
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        (if (m.isOut) (if (lang == "ar") "أنا" else "Me") else (if (lang == "ar") "الرد" else "Reply")),
+                                        color = TextDim, fontSize = 11.sp
+                                    )
+                                    Text(
+                                        m.body.ifBlank { if (lang == "ar") "مرفق" else "attachment" },
+                                        color = TextMain, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Surface2)
+                        .clickable { onOpenRequests() }
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        if (lang == "ar") "طلب تغيير" else "Request a change",
+                        color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (lang == "ar") "بيروح للمساعد اللي بيطوّر التطبيق، مش للموديل."
+                        else "It goes to the assistant that builds the app, not to the model.",
+                        color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                TextButton(onClick = onOpenMore) {
+                    Text(if (lang == "ar") "كل الأدوات في المزيد" else "All tools in More", color = Accent, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(20.dp))
             }
-            Spacer(Modifier.height(20.dp))
-            TextButton(onClick = onOpenMore) {
-                Text(if (lang == "ar") "كل الأدوات في المزيد" else "All tools in More", color = Accent, fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(20.dp))
         }
     }
 }

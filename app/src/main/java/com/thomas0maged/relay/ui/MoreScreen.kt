@@ -1,6 +1,7 @@
 package com.thomas0maged.relay.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -253,6 +254,14 @@ fun MoreScreen(
     var showTeam by remember { mutableStateOf(false) }
     var showRoom by remember { mutableStateOf(false) }
     var showCourt by remember { mutableStateOf(false) }
+    // Same rule as the chat: back closes the screen he is on, never the app.
+    BackHandler(enabled = showCourt || showRoom || showTeam) {
+        when {
+            showCourt -> showCourt = false
+            showRoom -> showRoom = false
+            showTeam -> showTeam = false
+        }
+    }
     if (showCourt) {
         CourtScreen(lang = lang, models = models, onBack = { showCourt = false })
         return

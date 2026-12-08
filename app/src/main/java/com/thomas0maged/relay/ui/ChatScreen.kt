@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -405,6 +406,18 @@ fun ChatScreen(
     CompositionLocalProvider(
         LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
     ) {
+        // Back closes the screen he opened and lands on the chat; it never leaves the app. Before
+        // this there was no back handling outside the WebShell, so the system back button went to
+        // the Activity, which finished it: back inside the drawer put him on the home screen
+        // (run 48059578559). Disabled on the chat itself, where back should leave the app.
+        BackHandler(enabled = showMore || showSettings || showRequest || showSidebar) {
+            when {
+                showMore -> showMore = false
+                showSettings -> showSettings = false
+                showRequest -> showRequest = false
+                showSidebar -> showSidebar = false
+            }
+        }
         if (showMore) {
             MoreScreen(
                 lang = lang,
@@ -3053,6 +3066,8 @@ internal fun openNotifSettings(ctx: android.content.Context) {
 
 @Composable
 private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    // A sheet is a screen too: back closes the sheet, not the app.
+    BackHandler { onDismiss() }
     Box(
         modifier = Modifier
             .fillMaxSize()

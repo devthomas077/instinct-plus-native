@@ -8,3 +8,7 @@ screenshots/
 
 # Vendored open-source trees: audit copies on disk, not in git (they are re-clonable by SHA).
 third_party/
+
+# Written by CI from a secret, or locally for a build. Never committed: it carries the
+# Firebase project ids and a client key (run 48059578559: it had to be removed from the tree).
+app/google-services.json
