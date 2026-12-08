@@ -75,6 +75,10 @@ sleep 45
 $ADB exec-out screencap -p > "$SHOTS/03-sent.png"
 sleep 20
 $ADB exec-out screencap -p > "$SHOTS/04-later.png"
+# The keyboard is only there because the walk typed: drop it and photograph the thread itself.
+$ADB shell input keyevent 4
+sleep 4
+$ADB exec-out screencap -p > "$SHOTS/05-thread.png"
 $ADB shell uiautomator dump /sdcard/ui-after.xml >/dev/null 2>&1
 $ADB shell cat /sdcard/ui-after.xml > "$SHOTS/ui-after.xml" 2>/dev/null
 
