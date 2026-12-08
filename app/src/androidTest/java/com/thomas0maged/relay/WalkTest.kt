@@ -508,6 +508,10 @@ class WalkTest {
         // touching anything: pressBack left the app on the wrong screen and the next tap found no
         // «+» (run 141).
         if (device.hasObject(By.text("رجوع"))) tap("رجوع") else device.pressBack()
+        // The frame decides where that control lands; the assertion below only says whether it is
+        // the chat. Run 142 asserted without a picture and left the question unanswerable.
+        Thread.sleep(1500)
+        shot("34-drawer-back")
         assertTrue(
             "the chat did not come back after the drawer",
             device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 15000)
