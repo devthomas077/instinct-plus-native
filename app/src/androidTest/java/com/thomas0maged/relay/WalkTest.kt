@@ -561,54 +561,55 @@ class WalkTest {
     @Test
     fun widgetShowsTheLastAnswer() {
         ensureChat()
+        // What the app hands the launcher, drawn from the app itself: deterministic, and kept
+        // first so a launcher that misbehaves still leaves this picture behind.
+        renderWidgetShot("13-widget")
+
+        // Then the real thing: drop it on the launcher's home screen. If the launcher will not
+        // take it, this fails: a widget proven only by the app drawing itself is not the widget
+        // he will see, and a green run would be a lie.
         val w = device.displayWidth
         val h = device.displayHeight
-        // First the real thing: drop the widget on the launcher's home screen.
-        try {
-            device.pressHome()
-            Thread.sleep(2000)
-            device.drag(w / 2, (h * 0.62).toInt(), w / 2, (h * 0.62).toInt(), 100)
-            Thread.sleep(1500)
-            val menu = device.wait(Until.findObject(By.textContains("Widget")), 5000)
-            if (menu != null) {
-                menu.click()
-                Thread.sleep(2000)
-                val deadline = System.currentTimeMillis() + 20000
-                while (System.currentTimeMillis() < deadline &&
-                    device.findObject(By.textContains("Instinct")) == null
-                ) {
-                    device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.30).toInt(), 10)
-                    Thread.sleep(400)
-                }
-                val card = device.findObject(By.textContains("Instinct"))
-                if (card != null) {
-                    card.click()
-                    Thread.sleep(1500)
-                    // The preview is hosted in an AppWidgetHostView; press it, hold, then drag
-                    // it onto the home screen in one gesture, the way a finger would.
-                    val preview = device.findObject(By.clazz("android.appwidget.AppWidgetHostView"))
-                    if (preview == null) {
-                        shot("fail-widget-picker")
-                    } else {
-                        // A finger: press, hold long enough for the launcher to pick the widget
-                        // up, then move it onto the home screen and let go.
-                        pressHoldDrag(
-                            preview.visibleBounds.centerX().toFloat(),
-                            preview.visibleBounds.centerY().toFloat(),
-                            w / 2f, (h * 0.42f)
-                        )
-                        Thread.sleep(3000)
-                        if (device.hasObject(By.text("Instinct+"))) shot("14-widget-home")
-                        else shot("fail-widget-place")
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            // The launcher on the emulator does not always offer widgets; the picture below is
-            // the fallback and the report says which one was taken.
+        device.pressHome()
+        Thread.sleep(2000)
+        device.drag(w / 2, (h * 0.62).toInt(), w / 2, (h * 0.62).toInt(), 100)
+        Thread.sleep(1500)
+        val menu = device.wait(Until.findObject(By.textContains("Widget")), 8000)
+        if (menu == null) {
+            shot("fail-widget-menu")
+            throw AssertionError("the launcher's long-press menu never offered Widgets")
         }
-        // Whatever the launcher did, photograph what the system is handed for the widget.
-        renderWidgetShot("13-widget")
+        menu.click()
+        Thread.sleep(2000)
+        // The picker lists the widget under the app's own label. The label is exact here on
+        // purpose: matching a part of it also matches the home screen's own icon label.
+        var card = device.findObject(By.text("Instinct+"))
+        val deadline = System.currentTimeMillis() + 20000
+        while (card == null && System.currentTimeMillis() < deadline) {
+            device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.30).toInt(), 10)
+            Thread.sleep(400)
+            card = device.findObject(By.text("Instinct+"))
+        }
+        if (card == null) {
+            shot("fail-widget-picker")
+            throw AssertionError("the widget picker never showed «Instinct+»")
+        }
+        // A finger: hold the card until the launcher picks the widget up, then drop it on the
+        // home screen. The launcher attaches the widget to the finger, so the drag starts on the
+        // card itself and there is no preview window to find first.
+        pressHoldDrag(
+            card.visibleBounds.centerX().toFloat(),
+            card.visibleBounds.centerY().toFloat(),
+            w / 2f, (h * 0.42f)
+        )
+        Thread.sleep(3000)
+        // A widget host on the home screen is the proof the widget is really there; the app's
+        // own icon label would match even when nothing was placed.
+        if (!device.wait(Until.hasObject(By.clazz("android.appwidget.AppWidgetHostView")), 10000)) {
+            shot("fail-widget-place")
+            throw AssertionError("the widget was dragged but no widget host is on the home screen")
+        }
+        shot("14-widget-home")
     }
 
     /** One gesture built by hand: down, a real hold, a slow move, up. */
@@ -654,6 +655,53 @@ class WalkTest {
         assertTrue("$name came out blank", drawn(bmp))
     }
 
+
+    /** The emoji picker opens from the composer, and its search narrows the table. */
+    @Test
+    fun emojiPickerOpensAndSearches() {
+        ensureChat()
+        tap("☺")
+        assertTrue(
+            "the emoji picker did not open",
+            device.wait(Until.hasObject(By.text("دور على إيموجي بالاسم")), 8000)
+        )
+        shot("22-emoji-picker")
+        // The picker's box is the one in its own window; the composer's sits behind it.
+        val field = device.findObjects(By.clazz("android.widget.EditText")).lastOrNull()
+        assertTrue("the emoji picker has no search box", field != null)
+        field!!.click()
+        Thread.sleep(400)
+        field.text = "heart"
+        Thread.sleep(1500)
+        shot("23-emoji-search")
+        // The table still has emoji after the search, and the empty-box hint is gone.
+        assertTrue(
+            "searching «heart» emptied the table",
+            !device.hasObject(By.text("مفيش إيموجي بالاسم ده"))
+        )
+        tap("قفل")
+        ensureChat()
+    }
+
+    /** A draft past 800 tokens shows what it will cost, before anything is sent. */
+    @Test
+    fun tokenCounterShowsOnALongDraft() {
+        ensureChat()
+        val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
+        assertTrue("there is no box to type in", box != null)
+        box!!.click()
+        Thread.sleep(500)
+        // Latin runs at about four characters a token, so this is well past the 800 that makes
+        // the count appear.
+        val long = "the quick brown fox jumps over the lazy dog ".repeat(160)
+        assertTrue("the box did not take the long draft", typeInto(long))
+        Thread.sleep(1200)
+        val counter = device.findObject(By.textStartsWith("~"))
+        shot("24-token-counter")
+        assertTrue("the draft passed 800 tokens and no count appeared beside the composer", counter != null)
+        device.findObject(By.clazz("android.widget.EditText"))?.text = ""
+        Thread.sleep(500)
+    }
 
     @Test
     fun notificationExplainerOpens() {

@@ -84,6 +84,11 @@ adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true
 
+# A test that failed or errored is a red build, whatever the OK counts say.
+if grep -qE "INSTRUMENTATION_STATUS_CODE: -|FAILURES!!!" instrumentation.txt; then
+  echo "a walk step failed - see instrumentation.txt"
+  exit 1
+fi
 ok_lines=$(grep -cE "^OK \([0-9]+ test" instrumentation.txt || true)
 if [ "${ok_lines:-0}" -lt 4 ]; then
   echo "the walk failed on the emulator - see instrumentation.txt"
