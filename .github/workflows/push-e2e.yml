@@ -71,6 +71,7 @@ jobs:
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_PREVIEW: ${{ secrets.GOOGLE_SERVICES_PREVIEW }}
         run: |
           set -e
           if [ -n "${{ inputs.apk_url }}" ]; then
@@ -85,10 +86,20 @@ jobs:
               exit 1
             fi
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            # The preview package has its own Firebase client; the Google Services plugin fails
+            # when the file has no client for the applicationId being built.
+            if [ "${{ inputs.app_id }}" = "com.thomas0maged.relay.preview" ]; then
+              if [ -z "$GOOGLE_SERVICES_PREVIEW" ]; then
+                echo "::error::GOOGLE_SERVICES_PREVIEW is not set; the preview package has no Firebase client."
+                exit 1
+              fi
+              printf '%s' "$GOOGLE_SERVICES_PREVIEW" > app/google-services.json
+            fi
             keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
               -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
             gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass \
               -PrelayBase="$WALK_TOKEN" -PbridgeToken="$BRIDGE_TOKEN" \
+              -PappId="${{ inputs.app_id }}" \
               assembleRelease --console=plain
             cp app/build/outputs/apk/release/app-release.apk app.apk
           fi
