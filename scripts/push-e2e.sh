@@ -30,15 +30,21 @@ if [ "$DEVICES" = "0" ]; then
   exit 1
 fi
 
-# The premise is a notification on a CLOSED app, so close it for real and say so.
+# The premise is a notification on a CLOSED app. Closed has to mean the process is gone while the
+# app is still allowed to receive pushes: am force-stop puts the app in the stopped state and FCM
+# cannot deliver to it at all, which is what made run 48151109127 look like a dead notification.
 echo "=== close the app before the push ===" | tee -a result.txt
-adb shell am force-stop "$APP_ID" || true
+adb shell input keyevent KEYCODE_HOME || true
 sleep 3
+adb shell am kill "$APP_ID" || true
+sleep 2
 if adb shell pidof "$APP_ID" > /dev/null 2>&1; then
-  echo "APP STILL RUNNING AFTER FORCE-STOP" | tee -a result.txt
+  echo "APP STILL RUNNING AFTER KILL" | tee -a result.txt
 else
-  echo "APP CLOSED" | tee -a result.txt
+  echo "APP CLOSED (process gone, not force-stopped: a push can still reach it)" | tee -a result.txt
 fi
+STOPPED=$(adb shell dumpsys package "$APP_ID" | grep -c "stopped=true" || true)
+echo "force_stopped_flag=$STOPPED" | tee -a result.txt
 
 echo "=== worker sends a real push ===" | tee -a result.txt
 curl -s -X POST "$WORKER/b/$BRIDGE_TOKEN/fcm/test" -H 'Content-Type: application/json' -d '{}' -o fcm-test.json
@@ -53,19 +59,25 @@ except Exception as e:
     print("fcm_test_unreadable: " + str(e))
 PY
 
-sleep 20
 echo "=== is it on the device? ===" | tee -a result.txt
-adb shell dumpsys notification --noredact > notif.txt 2>&1 || true
-grep -iE "instinct|relay" notif.txt | head -40 | tee -a result.txt || true
+# Wait for a real NotificationRecord for this package. Grepping the package name alone matched the
+# app's notification CHANNEL settings and reported NOTIFICATION PRESENT while the shade was empty.
+PRESENT=0
+for i in 1 2 3 4 5 6; do
+  adb shell dumpsys notification --noredact > notif.txt 2>&1 || true
+  if grep -qE "NotificationRecord\(.*pkg=$APP_ID" notif.txt; then PRESENT=1; break; fi
+  sleep 5
+done
+grep -E "NotificationRecord\(.*pkg=$APP_ID" notif.txt | head -5 | tee -a result.txt || true
 adb shell cmd statusbar expand-notifications || true
 sleep 3
 adb exec-out screencap -p > notif-shade.png || true
 adb shell cmd statusbar collapse || true
 adb logcat -d | grep -iE 'firebase|fcm|devicetoken' | tail -100 > logcat.txt || true
-if grep -qi "$APP_ID" notif.txt; then
+if [ "$PRESENT" = "1" ]; then
   echo "NOTIFICATION PRESENT" | tee -a result.txt
 else
-  echo "NOTIFICATION NOT FOUND IN SHADE" | tee -a result.txt
+  echo "NOTIFICATION NOT FOUND ON THE DEVICE" | tee -a result.txt
 fi
 
 # A notification that cannot be tapped is a dead end: the tap has to land on the chat.
