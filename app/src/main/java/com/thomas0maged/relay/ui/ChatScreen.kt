@@ -652,9 +652,8 @@ fun ChatScreen(
                     // What the chat actually shows: a change request is not a message, and
                     // anything older than the last archive lives in the archive screen.
                     val shown = remember(messages, archiveCutoff) {
-                        messages.filterNot {
-                            it.body.trimStart().startsWith("[طلب تغيير #") ||
-                                com.thomas0maged.relay.data.isPromptRow(it.body)
+                        com.thomas0maged.relay.data.visibleRows(messages).filterNot {
+                            it.body.trimStart().startsWith("[طلب تغيير #")
                         }.filterNot {
                             archiveCutoff > 0L &&
                                 com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff

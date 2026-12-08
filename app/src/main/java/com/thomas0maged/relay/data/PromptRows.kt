@@ -55,3 +55,29 @@ fun isPromptRow(body: String): Boolean {
     val marker = MACHINE_MARKERS.any { lower.contains(it) }
     return opens && marker
 }
+
+/**
+ * The rows the chat may show.
+ *
+ * A machine instruction goes, and so does the answer that came straight back to it: hiding only
+ * the question leaves an answer to nothing on his screen, which reads as a bug of its own and is
+ * the corpse of a different one. The answer is dropped by adjacency, never by its text, because a
+ * reply that mentions a tool is indistinguishable from a real answer about a tool.
+ */
+fun visibleRows(rows: List<Msg>): List<Msg> {
+    val kept = ArrayList<Msg>(rows.size)
+    var hideTheAnswer = false
+    for (row in rows) {
+        if (row.isOut && isPromptRow(row.body)) {
+            hideTheAnswer = true
+            continue
+        }
+        if (hideTheAnswer) {
+            hideTheAnswer = false
+            // Only the reply that answers it goes; his own next message is not collateral.
+            if (!row.isOut) continue
+        }
+        kept.add(row)
+    }
+    return kept
+}

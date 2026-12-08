@@ -137,9 +137,10 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                 )
             }
         }
-        // A machine instruction stored as if he had typed it never reaches the screen. The row is
-        // kept, not deleted: the store just stops handing it out. See PromptRows.kt.
-        return out.filterNot { it.isOut && isPromptRow(it.body) }
+        // A machine instruction stored as if he had typed it never reaches the screen, and neither
+        // does the answer that came back to it. The rows are kept, not deleted: the store just
+        // stops handing them out. See PromptRows.kt.
+        return visibleRows(out)
     }
 
     fun upsert(m: Msg) {

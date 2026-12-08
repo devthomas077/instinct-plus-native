@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.thomas0maged.relay.data.MessageStore
 import com.thomas0maged.relay.data.Msg
 import com.thomas0maged.relay.data.isPromptRow
+import com.thomas0maged.relay.data.visibleRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,12 +68,19 @@ class PromptRowsTest {
             id = "machine-1", direction = "out", body = toolInstruction,
             createdAt = "2026-12-08T00:58:01Z", state = "sent"
         )
+        val answer = Msg(
+            id = "answer-1", direction = "in",
+            body = "I don't have a convert tool available to show live output.",
+            createdAt = "2026-12-08T00:58:02Z", state = "sent"
+        )
         store.upsert(mine)
         store.upsert(machine)
+        store.upsert(answer)
 
         val shown = store.all().map { it.id }
         assertTrue("his own message must still be there", shown.contains("mine-1"))
         assertFalse("the machine instruction must not be handed out", shown.contains("machine-1"))
+        assertFalse("its answer must not be left on its own", shown.contains("answer-1"))
 
         // Nothing is deleted: the row is still in the table, it is just not read.
         val raw = store.readableDatabase.rawQuery(
@@ -82,5 +90,30 @@ class PromptRowsTest {
             it.moveToFirst()
             assertEquals("the row must still exist in the store", 1, it.getInt(0))
         }
+    }
+
+    @Test
+    fun theAnswerToAMachineInstructionGoesWithIt() {
+        val rows = listOf(
+            Msg("a", "out", "تمام ابعث الAPKs", "t1", "sent"),
+            Msg("p", "out", toolInstruction, "t2", "sent"),
+            Msg(
+                "r", "in", "I don't have a convert tool available to show live output.",
+                "t3", "sent"
+            ),
+            Msg("b", "out", "Can I get a api key from you", "t4", "sent"),
+        )
+        // The instruction and the reply that answers it both go; his own two messages stay.
+        assertEquals(listOf("a", "b"), visibleRows(rows).map { it.id })
+    }
+
+    @Test
+    fun hisOwnMessageRightAfterAMachineInstructionStays() {
+        val rows = listOf(
+            Msg("p", "out", toolInstruction, "t1", "sent"),
+            Msg("mine", "out", "What can you do", "t2", "sent"),
+            Msg("r", "in", "أقدر أساعدك في حاجات كتير", "t3", "sent"),
+        )
+        assertEquals(listOf("mine", "r"), visibleRows(rows).map { it.id })
     }
 }
