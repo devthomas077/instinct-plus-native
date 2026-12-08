@@ -668,7 +668,9 @@ class WalkTest {
         val long = "the quick brown fox jumps over the lazy dog ".repeat(160)
         assertTrue("the box did not take the long draft", typeInto(long))
         Thread.sleep(1200)
-        val counter = device.findObject(By.textStartsWith("~"))
+        // textContains, not textStartsWith: the count is wrapped in an LTR isolate, so the node's
+        // text begins with U+2066 and a prefix match on "~" never fires (run 131).
+        val counter = device.findObject(By.textContains("~"))
         shot("24-token-counter")
         assertTrue("the draft passed 800 tokens and no count appeared beside the composer", counter != null)
         device.findObject(By.clazz("android.widget.EditText"))?.text = ""
