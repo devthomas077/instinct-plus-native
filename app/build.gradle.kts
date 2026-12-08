@@ -15,9 +15,13 @@ android {
     defaultConfig {
         applicationId = "com.thomas0maged.relay"
         minSdk = 24
-        // sherpa-onnx ships every ABI; only these two are ever installed (his phone, the CI
-        // emulator). Without this the APK carried ~130 MB of unused native code.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // sherpa-onnx ships every ABI. The walk needs x86_64 for the emulator; his phone is a
+        // Galaxy A23 and runs arm64-v8a. Without a filter the APK carried ~130 MB of unused
+        // native code, so the delivery build passes -PabiFilter=arm64-v8a and ships one ABI.
+        ndk {
+            val one = (project.findProperty("abiFilter") as String?)?.trim().orEmpty()
+            abiFilters += if (one.isEmpty()) listOf("arm64-v8a", "x86_64") else listOf(one)
+        }
         targetSdk = 35
         versionCode = 105
         versionName = "1.61.42"
