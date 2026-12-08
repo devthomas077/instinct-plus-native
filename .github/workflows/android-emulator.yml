@@ -141,12 +141,14 @@ jobs:
           name: screenshots
           path: screenshots/
           if-no-files-found: error
+          retention-days: 1
 
       - name: Keep the emulator log when something failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-log
+          retention-days: 1
           path: |
             instrumentation.txt
             logcat.txt
@@ -154,9 +156,6 @@ jobs:
             windows.txt
           if-no-files-found: warn
 
-      - name: Keep the APK
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: app/build/outputs/apk/release/*.apk
+      # The APK is never uploaded. It is compiled with the relay base of the build, so an APK
+      # in a public repo's artifacts hands the walk token to anyone who downloads it. The delivery
+      # build reaches Thomas through the worker, not through GitHub.
