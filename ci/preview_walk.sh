@@ -61,7 +61,8 @@ $ADB exec-out screencap -p > "$SHOTS/02-typed.png"
 # because the keyboard moves the whole composer up.
 $ADB shell uiautomator dump /sdcard/ui-typed.xml >/dev/null 2>&1
 $ADB shell cat /sdcard/ui-typed.xml > "$SHOTS/ui-typed.xml" 2>/dev/null
-SEND=$(python3 ci/find_node.py "$SHOTS/ui-typed.xml" Send)
+SEND=$(python3 ci/find_node.py "$SHOTS/ui-typed.xml" "إرسال")
+[ -z "${SEND:-}" ] && SEND=$(python3 ci/find_node.py "$SHOTS/ui-typed.xml" Send)
 if [ -z "${SEND:-}" ]; then
   SEND="1010 $(echo "$BOUNDS" | awk '{print $2}')"
   echo "no Send control in the tree; falling back to $SEND"

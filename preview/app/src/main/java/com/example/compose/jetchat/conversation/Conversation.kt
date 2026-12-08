@@ -118,6 +118,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -880,6 +881,9 @@ fun ClickableMessage(message: Message, authorClicked: (String) -> Unit) {
         style = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
         ),
+        // The shell is Arabic and right to left, but a sentence keeps the direction of its own
+        // first letter: an English reply must not be laid out as if it were Arabic.
+        textDirection = TextDirection.Content,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
