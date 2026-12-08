@@ -24,6 +24,12 @@ MIN_BYTES_PER_PIXEL = 0.02
 MIN_SIZE = {"13-widget": (400, 200)}
 PHONE_MIN = (400, 800)
 
+# Two pictures that are the same image on purpose. Deleting the downloaded voice puts the row
+# back exactly as it looked before it was downloaded, «نزّل» and all, so 25 and 29 are meant to
+# match. Every other pair of identical pictures is the walk photographing one screen twice, and
+# that still fails: run 48062887364 failed on this pair before the exception existed.
+ALLOWED_SAME = [frozenset(("25-voice-before", "29-voice-deleted"))]
+
 
 def png_size(path):
     """Width and height from the IHDR chunk, without decoding the image."""
@@ -69,9 +75,13 @@ def main(folder):
             problems.append(f"{name}: blank or one colour ({per_pixel:.4f} bytes per pixel)")
         seen[name] = size
         hashes[name] = digest(path)
-    dupes = len(hashes) - len(set(hashes.values()))
-    if dupes:
-        problems.append(f"{dupes} picture(s) are the same image as another screen")
+    by_hash = {}
+    for name, h in hashes.items():
+        by_hash.setdefault(h, []).append(name)
+    for names in by_hash.values():
+        if len(names) < 2 or frozenset(names) in ALLOWED_SAME:
+            continue
+        problems.append("the same image for " + " and ".join(sorted(names)))
     for line in problems:
         print("FAIL " + line)
     if problems:
