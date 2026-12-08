@@ -5,7 +5,7 @@ name: preview
 # replaces it. Nothing here touches the main build or the delivery APK.
 on:
   push:
-    branches: [ 'preview/**' ]
+    branches: [ '**' ]
   workflow_dispatch:
 
 concurrency:
