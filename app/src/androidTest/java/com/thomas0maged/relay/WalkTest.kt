@@ -692,10 +692,13 @@ class WalkTest {
         val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
         assertTrue("nothing was readable with the network cut", bubbles.size > 6)
         // A count of text nodes says the tree knows about bubbles; the ink says one is on screen.
-        val firstBubble = bubbles.firstOrNull { it.text != null && it.text.length > 12 }
+        // Not "the first long node": run 48074886693 picked one that was in the tree and off the
+        // frame, and failed the run for a row that was never claimed to be visible. The check now
+        // means what its message says: any bubble is drawn.
+        val longOnes = bubbles.filter { it.text != null && it.text.length > 12 }
         assertTrue(
             "the chat bubbles are in the tree but none is drawn",
-            firstBubble != null && assertOnScreen(firstBubble.text, firstBubble.text)
+            longOnes.any { assertOnScreen(it.text, it.text) }
         )
         shot("17-offline-open")
     }
