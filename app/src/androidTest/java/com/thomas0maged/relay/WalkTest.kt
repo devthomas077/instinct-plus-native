@@ -148,6 +148,19 @@ class WalkTest {
         null
     }
 
+    // A strip of colours across one drawn row: cheap stand-in for OCR. If the tap landed on that
+    // row, its strip changes (the circle fills, the name goes bold); if the tap missed, it does not.
+    private fun bandStrip(bmp: android.graphics.Bitmap, y: Int, scale: Float): List<Int> {
+        val out = ArrayList<Int>()
+        val py = (y).coerceIn(0, bmp.height - 1)
+        var x = 0
+        while (x < bmp.width) {
+            out.add(bmp.getPixel(x, py))
+            x += 7
+        }
+        return out
+    }
+
     private fun colorDist(a: Int, b: Int): Int =
         Math.abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) +
             Math.abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) +
@@ -471,12 +484,18 @@ class WalkTest {
             while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
             applied = currentThemeLine() != before
         }
+        var tappedRowChanged = false
         var attempt = 1
         while (!applied && attempt < bands.size && attempt <= 4) {
+            val stripBefore = bandStrip(instr.uiAutomation.takeScreenshot(), bands[attempt], scale)
             device.click(device.displayWidth / 2, (bands[attempt] / scale).toInt())
             val until = System.currentTimeMillis() + 8000
             while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
             applied = currentThemeLine() != before
+            if (applied) {
+                val stripAfter = bandStrip(instr.uiAutomation.takeScreenshot(), bands[attempt], scale)
+                tappedRowChanged = stripAfter != stripBefore
+            }
             attempt++
         }
         shot("12-theme-applied")
@@ -484,6 +503,12 @@ class WalkTest {
         assertTrue(
             "the theme never changed after the tap (" + evidence + ", still " + before + ")",
             applied && after.isNotEmpty() && after != before
+        )
+        // Tapping by geometry proves a tap landed somewhere; this proves the row under the finger
+        // is the one that changed. Not OCR: a strip of colours across the tapped row, before/after.
+        assertTrue(
+            "the theme line changed but the row that was tapped did not (" + evidence + ")",
+            tappedRowChanged || treeRows > 0
         )
     }
 
