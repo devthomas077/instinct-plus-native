@@ -682,6 +682,31 @@ class WalkTest {
         )
     }
 
+    /** The text of every text node, read defensively: a list captured before a redraw goes stale. */
+    private fun textNodes(minLen: Int = 1, tries: Int = 8): List<String> {
+        repeat(tries) {
+            val out = ArrayList<String>()
+            var stale = false
+            val nodes = try {
+                device.findObjects(By.clazz("android.widget.TextView"))
+            } catch (e: Throwable) {
+                emptyList<androidx.test.uiautomator.UiObject2>()
+            }
+            for (o in nodes) {
+                try {
+                    val t = o.text ?: continue
+                    if (t.length >= minLen) out.add(t)
+                } catch (e: Throwable) {
+                    stale = true
+                    break
+                }
+            }
+            if (!stale && out.isNotEmpty()) return out
+            Thread.sleep(500)
+        }
+        return emptyList()
+    }
+
     @Test
     fun offlineStillShowsTheConversation() {
         // ci/walk.sh cuts the network and force-stops the app before running this one alone,
@@ -689,16 +714,18 @@ class WalkTest {
         ensureChat()
         Thread.sleep(6000)
         assertTrue("the app did not open with the network cut", device.hasObject(By.text("☰")))
-        val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
+        // Run 48151003492 read a node list that the app redrew under it and died on
+        // StaleObjectException; the reading is retried so the test measures the phone, not a race.
+        val bubbles = textNodes()
         assertTrue("nothing was readable with the network cut", bubbles.size > 6)
         // A count of text nodes says the tree knows about bubbles; the ink says one is on screen.
         // Not "the first long node": run 48074886693 picked one that was in the tree and off the
         // frame, and failed the run for a row that was never claimed to be visible. The check now
         // means what its message says: any bubble is drawn.
-        val longOnes = bubbles.filter { it.text != null && it.text.length > 12 }
+        val longOnes = bubbles.filter { it.length > 12 }
         assertTrue(
             "the chat bubbles are in the tree but none is drawn",
-            longOnes.any { assertOnScreen(it.text, it.text) }
+            longOnes.any { assertOnScreen(it, it) }
         )
         shot("17-offline-open")
         // Reading offline is not only the newest row: scroll back and photograph what the phone
@@ -707,8 +734,7 @@ class WalkTest {
         Thread.sleep(900)
         swipeDown()
         Thread.sleep(1400)
-        val older = device.findObjects(By.clazz("android.widget.TextView"))
-            .filter { it.text != null && it.text.length > 12 }
+        val older = textNodes(13)
         assertTrue("scrolling back on a cold, offline start drew nothing", older.isNotEmpty())
         shot("17b-offline-scrolled")
     }
