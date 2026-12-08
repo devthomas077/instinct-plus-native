@@ -675,6 +675,40 @@ class WalkTest {
         Thread.sleep(500)
     }
 
+    /**
+     * The voice row in settings, in the states that can be reached today: before the download and
+     * after the attempt. The worker does not serve api/model yet (404), so a ready row and a
+     * percentage mid-download cannot be photographed; the failure state is what the app does now,
+     * and it has to be readable rather than a stuck button.
+     */
+    @Test
+    fun voiceRowShowsItsStates() {
+        ensureChat()
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        val deadline = System.currentTimeMillis() + 60000
+        while (System.currentTimeMillis() < deadline && !device.hasObject(By.text("نزّل"))) {
+            smallSwipeUp()
+            Thread.sleep(250)
+        }
+        assertTrue("the voice download row never came into view", device.hasObject(By.text("نزّل")))
+        shot("25-voice-before")
+        tap("نزّل")
+        Thread.sleep(2500)
+        // Not required by check_shots: it can be the same picture as the failure one.
+        shot("26-voice-after-tap")
+        val end = System.currentTimeMillis() + 40000
+        while (System.currentTimeMillis() < end && !device.hasObject(By.textContains("فشل"))) {
+            Thread.sleep(500)
+        }
+        shot("27-voice-failed")
+        assertTrue(
+            "the download failed but the row says nothing about it",
+            device.hasObject(By.textContains("فشل"))
+        )
+    }
+
     @Test
     fun notificationExplainerOpens() {
         scenario?.close()

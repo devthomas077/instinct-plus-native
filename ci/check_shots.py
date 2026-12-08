@@ -13,7 +13,7 @@ import sys
 EXPECTED = [
     "01-chat", "02-files", "03-search", "04-sidebar", "05-more", "06-court", "07-room",
     "08-notif", "09-skills-ar", "10-skills-en", "11-themes", "12-theme-applied", "13-widget", "15-message-menu", "16-settings", "17-offline-open", "18-offline-queued", "19-offline-sent",
-    "20-md-en-reply", "21-slash-list", "22-emoji-picker", "23-emoji-search", "24-token-counter",
+    "20-md-en-reply", "21-slash-list", "22-emoji-picker", "23-emoji-search", "24-token-counter", "25-voice-before", "27-voice-failed",
 ]
 
 # A drawn phone screen of this app lands around 0.06-0.10 bytes per pixel; one flat colour
