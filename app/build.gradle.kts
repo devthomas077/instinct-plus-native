@@ -2,7 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.gms.google-services")
+}
+
+// The Google Services plugin needs a client for THIS applicationId in google-services.json, and it
+// fails the build when there is none. -PnoFirebase=1 builds the app without push instead of failing,
+// for a package that has no Firebase client yet.
+if ((project.findProperty("noFirebase") as String?) != "1") {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val ksPath: String = (project.findProperty("relayStoreFile") as String?) ?: System.getenv("RELAY_STORE_FILE") ?: ""
@@ -13,7 +19,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.thomas0maged.relay"
+        // A parallel build ships beside the installed app under the preview package.
+        applicationId = (project.findProperty("appId") as String?) ?: "com.thomas0maged.relay"
         minSdk = 24
         // sherpa-onnx ships every ABI. The walk needs x86_64 for the emulator; his phone is a
         // Galaxy A23 and runs arm64-v8a. Without a filter the APK carried ~130 MB of unused
