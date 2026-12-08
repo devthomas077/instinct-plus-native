@@ -57,6 +57,18 @@ jobs:
           restore-keys: |
             robolectric-${{ runner.os }}-
 
+      # The Firebase config is a credential too, so it lives in the repo's secrets and is written
+      # out only for the length of a build.
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
       - name: Unit tests
         run: |
           # The unit tests need a jar that Robolectric downloads; a runner network blip must not
@@ -80,18 +92,6 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
             -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
-
-      # The Firebase config is a credential too, so it lives in the repo's secrets and is written
-      # out only for the length of a build.
-      - name: The Firebase config comes from a secret
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
-            exit 1
-          fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
 
       # A credential in a file gets copied around; the walk token lives in this repo's Actions
       # secrets and is never written down here.
