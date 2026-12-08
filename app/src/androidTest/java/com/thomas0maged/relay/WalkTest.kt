@@ -148,6 +148,37 @@ class WalkTest {
         null
     }
 
+    private fun colorDist(a: Int, b: Int): Int =
+        Math.abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) +
+            Math.abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) +
+            Math.abs((a and 0xFF) - (b and 0xFF))
+
+    // The accessibility tree has been caught missing rows that the pixels show (run 137: eleven
+    // rows drawn, zero in the tree), so the picker is read from the picture. Ink bands under the
+    // section header are the drawn rows; the first band is the فاتح/داكن/النظام control.
+    private fun inkBands(bmp: android.graphics.Bitmap, fromY: Int): List<Int> {
+        val bg = bmp.getPixel(4, bmp.height - 220)
+        val bands = ArrayList<Int>()
+        var start = -1
+        var y = maxOf(0, fromY)
+        while (y < bmp.height - 160) {
+            var ink = 0
+            var x = 0
+            while (x < bmp.width) {
+                if (colorDist(bmp.getPixel(x, y), bg) > 70) ink++
+                x += 3
+            }
+            if (ink > 6) {
+                if (start < 0) start = y
+            } else if (start >= 0 && y - start > 16) {
+                bands.add((start + y) / 2)
+                start = -1
+            }
+            y += 2
+        }
+        return bands
+    }
+
     private fun themeRow(): androidx.test.uiautomator.UiObject2? = try {
         device.findObject(By.textStartsWith("○ "))
     } catch (e: Throwable) {
@@ -405,37 +436,55 @@ class WalkTest {
         }
         if (!themesOnScreen()) shot("fail-themes")
         smallSwipeUp()
-        // The section header lands before the worker's theme names do: run 137 photographed a
-        // picker with «ثيمات السيرفر · 60» and not one row. Wait for a row; only if the rows are
-        // below the fold does one swipe come in.
-        var pick = themeRow()
-        var rows = System.currentTimeMillis() + 20000
-        while (pick == null && System.currentTimeMillis() < rows) {
-            Thread.sleep(400)
-            pick = themeRow()
-        }
-        if (pick == null) {
-            swipeUp()
-            rows = System.currentTimeMillis() + 15000
-            while (pick == null && System.currentTimeMillis() < rows) {
-                Thread.sleep(400)
-                pick = themeRow()
+
+        // Wait for the rows as the picture shows them, and say what both instruments see. The tree
+        // is the weaker one on this screen; the pixels are the evidence.
+        var treeRows = 0
+        var bands: List<Int> = emptyList()
+        var scale = 1f
+        val headerTop: Int
+        val rowsBy = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < rowsBy) {
+            treeRows = try { device.findObjects(By.textStartsWith("○ "))?.size ?: 0 } catch (e: Throwable) { 0 }
+            val header = try { device.findObject(By.textStartsWith("ثيمات السيرفر"))?.visibleBounds } catch (e: Throwable) { null }
+            if (header != null) {
+                val bmp = instr.uiAutomation.takeScreenshot()
+                scale = bmp.width.toFloat() / device.displayWidth.toFloat()
+                bands = inkBands(bmp, (header.bottom * scale).toInt() + 2)
             }
+            if (treeRows > 0 || bands.size >= 2) break
+            Thread.sleep(400)
         }
         shot("11-themes")
-        assertTrue("the picker drew no theme rows", pick != null)
+        val evidence = "tree rows=" + treeRows + ", drawn bands under the header=" + bands.size
+        assertTrue("the picker drew no theme rows (" + evidence + ")", treeRows > 0 || bands.size >= 2)
 
         val before = currentThemeLine()
         assertTrue("the picker shows no current theme line", before.isNotEmpty())
-        pick!!.click()
-        // The proof is the line changing, not the tap landing.
-        val applied = System.currentTimeMillis() + 20000
-        while (System.currentTimeMillis() < applied && currentThemeLine() == before) {
-            Thread.sleep(300)
+
+        // Tap a row: the tree node when the tree has it, otherwise the second drawn band (the first
+        // is the فاتح/داكن/النظام control). Either way the proof is the theme line changing.
+        var applied = false
+        if (treeRows > 0) {
+            themeRow()?.click()
+            val until = System.currentTimeMillis() + 20000
+            while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
+            applied = currentThemeLine() != before
+        }
+        var attempt = 1
+        while (!applied && attempt < bands.size && attempt <= 4) {
+            device.click(device.displayWidth / 2, (bands[attempt] / scale).toInt())
+            val until = System.currentTimeMillis() + 8000
+            while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
+            applied = currentThemeLine() != before
+            attempt++
         }
         shot("12-theme-applied")
         val after = currentThemeLine()
-        assertTrue("the theme never changed after the tap, still " + before, after.isNotEmpty() && after != before)
+        assertTrue(
+            "the theme never changed after the tap (" + evidence + ", still " + before + ")",
+            applied && after.isNotEmpty() && after != before
+        )
     }
 
     @Test
