@@ -139,6 +139,11 @@ class WalkTest {
         waitForAny(what, marker)
     }
 
+    // The PNG and the tree-*.xml are captured at different instants and they can disagree: in run
+    // 135, 28-voice-ready said «جاهز · CC BY-NC-SA 4.0» with «امسح» in the pixels while its tree
+    // still said «بينزل 63 من 64 ميجا · 98٪», and 29 was the other way round. So a verdict on a
+    // frame is read from the pixels, never from the tree alone; the tree is for exact strings once
+    // the pixels have shown what is on screen.
     private fun shot(name: String) {
         device.waitForIdle()
         Thread.sleep(900)
