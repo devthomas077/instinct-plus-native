@@ -148,6 +148,18 @@ class WalkTest {
         null
     }
 
+    private fun themeRow(): androidx.test.uiautomator.UiObject2? = try {
+        device.findObject(By.textStartsWith("○ "))
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun currentThemeLine(): String = try {
+        device.findObject(By.textStartsWith("الثيم الحالي:"))?.text ?: ""
+    } catch (e: Throwable) {
+        ""
+    }
+
     private fun screenSignature(): String = try {
         device.findObjects(By.text(Pattern.compile(".+")))
             ?.mapNotNull { node -> try { node.text } catch (e: Throwable) { null } }
@@ -393,18 +405,37 @@ class WalkTest {
         }
         if (!themesOnScreen()) shot("fail-themes")
         smallSwipeUp()
-        shot("11-themes")
-
-        var pick = device.findObject(By.textStartsWith("○ "))
+        // The section header lands before the worker's theme names do: run 137 photographed a
+        // picker with «ثيمات السيرفر · 60» and not one row. Wait for a row; only if the rows are
+        // below the fold does one swipe come in.
+        var pick = themeRow()
+        var rows = System.currentTimeMillis() + 20000
+        while (pick == null && System.currentTimeMillis() < rows) {
+            Thread.sleep(400)
+            pick = themeRow()
+        }
         if (pick == null) {
             swipeUp()
-            pick = device.findObject(By.textStartsWith("○ "))
+            rows = System.currentTimeMillis() + 15000
+            while (pick == null && System.currentTimeMillis() < rows) {
+                Thread.sleep(400)
+                pick = themeRow()
+            }
         }
+        shot("11-themes")
         assertTrue("the picker drew no theme rows", pick != null)
+
+        val before = currentThemeLine()
+        assertTrue("the picker shows no current theme line", before.isNotEmpty())
         pick!!.click()
-        device.waitForIdle()
-        Thread.sleep(1500)
+        // The proof is the line changing, not the tap landing.
+        val applied = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < applied && currentThemeLine() == before) {
+            Thread.sleep(300)
+        }
         shot("12-theme-applied")
+        val after = currentThemeLine()
+        assertTrue("the theme never changed after the tap, still " + before, after.isNotEmpty() && after != before)
     }
 
     @Test
