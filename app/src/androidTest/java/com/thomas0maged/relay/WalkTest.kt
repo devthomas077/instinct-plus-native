@@ -67,8 +67,13 @@ class WalkTest {
         // Play Services on the emulator likes to put "System UI isn't responding" in the way.
         val deadline = System.currentTimeMillis() + ms
         var checked = 0
+        var sawText = false
         while (System.currentTimeMillis() < deadline) {
-            if (device.hasObject(By.text(text))) return
+            if (device.hasObject(By.text(text))) {
+                sawText = true
+                // The text being in the tree is not the same as it being on the screen.
+                if (assertOnScreen(what, text)) return
+            }
             if (checked % 8 == 0) clearSystemDialog()
             checked++
             Thread.sleep(400)
@@ -83,7 +88,10 @@ class WalkTest {
             FileOutputStream(f).use { device.dumpWindowHierarchy(it) }
         } catch (e: Exception) {
         }
-        fail("$what never appeared (looked for «$text»)")
+        fail(
+            if (sawText) "$what is in the tree but nothing is drawn at its bounds (looked for «$text»)"
+            else "$what never appeared (looked for «$text»)"
+        )
     }
 
     /**
@@ -146,6 +154,65 @@ class WalkTest {
             ?.firstOrNull { it.text.startsWith("بينزل") }?.text
     } catch (e: Throwable) {
         null
+    }
+
+    /**
+     * Ink inside a rectangle of the frame: how many sampled pixels differ from the most common
+     * colour in that same rectangle. Zero means nothing is drawn there.
+     */
+    private fun inkInside(bmp: Bitmap, r: android.graphics.Rect): Int {
+        val scale = bmp.width.toFloat() / device.displayWidth.toFloat()
+        val x0 = (r.left * scale).toInt().coerceIn(0, bmp.width - 1)
+        val x1 = (r.right * scale).toInt().coerceIn(0, bmp.width - 1)
+        val y0 = (r.top * scale).toInt().coerceIn(0, bmp.height - 1)
+        val y1 = (r.bottom * scale).toInt().coerceIn(0, bmp.height - 1)
+        if (x1 - x0 < 2 || y1 - y0 < 2) return 0
+        val counts = HashMap<Int, Int>()
+        var y = y0
+        while (y <= y1) {
+            var x = x0
+            while (x <= x1) {
+                val p = bmp.getPixel(x, y) and 0xF0F0F0
+                counts[p] = (counts[p] ?: 0) + 1
+                x += 2
+            }
+            y += 2
+        }
+        val bg = counts.maxByOrNull { it.value }?.key ?: return 0
+        var ink = 0
+        y = y0
+        while (y <= y1) {
+            var x = x0
+            while (x <= x1) {
+                if (colorDist(bmp.getPixel(x, y), bg) > 60) ink++
+                x += 2
+            }
+            y += 2
+        }
+        return ink
+    }
+
+    /**
+     * Ink inside the element's own bounds. This proves the element was DRAWN where the tree says it
+     * is. It does not prove the text reads correctly. It exists because the tree has been caught
+     * describing a screen that was not on the display (run 137: eleven theme rows drawn, none in
+     * the tree, and drawer rows in their place), and a text assertion against such a tree can pass
+     * on a screen that was never shown.
+     */
+    private fun assertOnScreen(what: String, text: String): Boolean {
+        val node = try {
+            device.findObject(By.text(text))
+        } catch (e: Throwable) {
+            null
+        } ?: return false
+        val b = try {
+            node.visibleBounds
+        } catch (e: Throwable) {
+            return false
+        }
+        val ink = inkInside(instr.uiAutomation.takeScreenshot(), b)
+        if (ink < 15) println("assertOnScreen: «" + what + "» has no ink inside its own bounds (" + ink + ")")
+        return ink >= 15
     }
 
     private fun colorDist(a: Int, b: Int): Int =
@@ -411,6 +478,43 @@ class WalkTest {
         shot("10-skills-en")
     }
 
+    /**
+     * A gate that has never refused anything has not been tested. This one refuses on purpose: a
+     * control that is really drawn passes, the same rectangle pushed off the frame fails, and a
+     * tree row that is not on the frame is refused when the tree carries one (run 137 did).
+     */
+    @Test
+    fun pixelGuardRefusesWhatIsNotDrawn() {
+        ensureChat()
+        val node = device.findObject(By.text("☰"))
+        assertTrue("no ☰ on the chat to calibrate the guard against", node != null)
+        assertTrue("the guard refused a control that is on screen", assertOnScreen("☰", "☰"))
+        val b = node!!.visibleBounds
+        val off = android.graphics.Rect(
+            b.left, b.top + device.displayHeight * 2, b.right, b.bottom + device.displayHeight * 2
+        )
+        val offInk = inkInside(instr.uiAutomation.takeScreenshot(), off)
+        assertTrue(
+            "the guard found ink in a region that is off the frame (ink=" + offInk + "): it would pass on a screen that is not shown",
+            offInk < 15
+        )
+
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1500)
+        for (row in listOf("الأرشيف", "المشاريع", "طلبات")) {
+            val drawerRow = try { device.findObject(By.text(row)) } catch (e: Throwable) { null } ?: continue
+            val rb = try { drawerRow.visibleBounds } catch (e: Throwable) { continue }
+            val onFrame = rb.width() > 2 && rb.height() > 2 && rb.top >= 0 && rb.bottom <= device.displayHeight
+            if (!onFrame) {
+                assertTrue(
+                    "the guard accepted «" + row + "», a tree row that is not on the frame",
+                    !assertOnScreen(row, row)
+                )
+            }
+        }
+    }
+
     @Test
     fun themePickerShowsTheWorkersThemes() {
         openMore()
@@ -496,6 +600,12 @@ class WalkTest {
         assertTrue("the app did not open with the network cut", device.hasObject(By.text("☰")))
         val bubbles = device.findObjects(By.clazz("android.widget.TextView"))
         assertTrue("nothing was readable with the network cut", bubbles.size > 6)
+        // A count of text nodes says the tree knows about bubbles; the ink says one is on screen.
+        val firstBubble = bubbles.firstOrNull { it.text != null && it.text.length > 12 }
+        assertTrue(
+            "the chat bubbles are in the tree but none is drawn",
+            firstBubble != null && assertOnScreen(firstBubble.text, firstBubble.text)
+        )
         shot("17-offline-open")
     }
 
@@ -645,6 +755,7 @@ class WalkTest {
                 Thread.sleep(250)
             }
             assertTrue("$group is missing from settings", device.hasObject(By.text(group)))
+            assertTrue("$group is in the tree but not drawn on the settings screen", assertOnScreen(group, group))
         }
         // Back up so the shot shows the first group and the erase row together.
         repeat(3) { swipeDown() }
@@ -877,6 +988,10 @@ class WalkTest {
             "the model is on the phone but the row does not say «جاهز» with its licence: " + rowLine(),
             device.hasObject(By.textContains("جاهز"))
         )
+        assertTrue(
+            "the row says «جاهز» in the tree but nothing is drawn where it says it: " + rowLine(),
+            assertOnScreen("جاهز", "جاهز · CC BY-NC-SA 4.0")
+        )
 
         tap("امسح")
         val gone = System.currentTimeMillis() + 30000
@@ -890,6 +1005,10 @@ class WalkTest {
         }
         shot("29-voice-deleted")
         assertTrue("the row did not go back to «نزّل» after the model was deleted", device.hasObject(By.text("نزّل")))
+        assertTrue(
+            "«نزّل» is in the tree after the delete but nothing is drawn there",
+            assertOnScreen("نزّل after delete", "نزّل")
+        )
     }
 
     /** The voice row's own line, so a failure says what the screen said. */
