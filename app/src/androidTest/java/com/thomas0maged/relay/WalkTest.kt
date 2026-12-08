@@ -212,7 +212,7 @@ class WalkTest {
             return false
         }
         val ink = inkInside(instr.uiAutomation.takeScreenshot(), b)
-        if (ink < 15) println("assertOnScreen: «" + what + "» has no ink inside its own bounds (" + ink + ")")
+        if (ink < 15) println("assertOnScreen: «" + what + "» has no ink inside its own bounds (" + ink + ") bounds=" + b)
         return ink >= 15
     }
 
@@ -854,11 +854,52 @@ class WalkTest {
         repeat(10) { swipeDown() }
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
             assertTrue("$group is missing from settings", scrollToText(group))
-            assertTrue("$group is in the tree but not drawn on the settings screen", assertOnScreen(group, group))
+            // Run 48148048713: «التطبيق» was in the tree but drew no ink. A row that sits half off
+            // the edge is in the tree with clipped bounds, so nudge it fully in and look again
+            // before calling it a regression. The assertion stays as strict as it was.
+            var drawn = assertOnScreen(group, group)
+            var nudges = 0
+            while (!drawn && nudges < 3) {
+                smallSwipeDown()
+                Thread.sleep(400)
+                drawn = assertOnScreen(group, group)
+                nudges++
+            }
+            assertTrue("$group is in the tree but not drawn on the settings screen", drawn)
         }
         // Back up so the shot shows the first group and the erase row together.
         repeat(3) { swipeDown() }
         shot("16-settings")
+    }
+
+    /** The centre of a message bubble that is really drawn on the thread, or null. */
+    private fun bubbleCenter(): android.graphics.Point? {
+        val nodes = try {
+            device.findObjects(By.clazz("android.widget.TextView"))
+        } catch (e: Throwable) {
+            return null
+        }
+        var widest: android.graphics.Rect? = null
+        for (o in nodes) {
+            val t = try {
+                o.text
+            } catch (e: Throwable) {
+                null
+            } ?: continue
+            if (t.trim().length < 4) continue
+            val b = try {
+                o.visibleBounds
+            } catch (e: Throwable) {
+                continue
+            }
+            // inside the thread: below the app bar, above the composer and the model row
+            if (b.top < device.displayHeight * 0.16f) continue
+            if (b.bottom > device.displayHeight * 0.85f) continue
+            if (b.width() < 200 || b.height() < 60) continue
+            if (widest == null || b.width() > widest!!.width()) widest = b
+        }
+        val r = widest ?: return null
+        return android.graphics.Point(r.centerX(), r.centerY())
     }
 
     @Test
@@ -866,15 +907,23 @@ class WalkTest {
         ensureChat()
         val w = device.displayWidth
         val h = device.displayHeight
-        // A long press on the conversation itself, the way a thumb does it.
+        // A long press on the conversation itself, the way a thumb does it. Run 48148048713 pressed
+        // a fixed 45% of the height, which fell in the gap between two bubbles, and reported that
+        // the menu would not open. Press a bubble that is really drawn, then fall back to the middle.
         var opened = false
-        for (attempt in 1..2) {
-            pressHoldDrag(w / 2f, (h * 0.45f), w / 2f, (h * 0.45f))
-            Thread.sleep(1500)
-            if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
-                opened = true
-                break
+        val spots = ArrayList<android.graphics.Point>()
+        bubbleCenter()?.let { spots.add(it) }
+        spots.add(android.graphics.Point((w / 2f).toInt(), (h * 0.45f).toInt()))
+        for (spot in spots) {
+            for (attempt in 1..2) {
+                pressHoldDrag(spot.x.toFloat(), spot.y.toFloat(), spot.x.toFloat(), spot.y.toFloat())
+                Thread.sleep(1500)
+                if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
+                    opened = true
+                    break
+                }
             }
+            if (opened) break
         }
         if (opened) {
             shot("15-message-menu")
