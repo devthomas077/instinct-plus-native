@@ -139,6 +139,23 @@ class WalkTest {
         waitForAny(what, marker)
     }
 
+    // Reading a node's text can throw StaleObjectException the moment the screen moves under it
+    // (run 136 killed the theme walk that way), so every poll treats a vanished node as "no answer".
+    private fun progressLine(): String? = try {
+        device.findObjects(By.textContains("٪"))
+            ?.firstOrNull { it.text.startsWith("بينزل") }?.text
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun screenSignature(): String = try {
+        device.findObjects(By.text(Pattern.compile(".+")))
+            ?.mapNotNull { node -> try { node.text } catch (e: Throwable) { null } }
+            ?.sorted()?.joinToString("|") ?: ""
+    } catch (e: Throwable) {
+        ""
+    }
+
     // The PNG and the tree-*.xml are captured at different instants and they can disagree: in run
     // 135, 28-voice-ready said «جاهز · CC BY-NC-SA 4.0» with «امسح» in the pixels while its tree
     // still said «بينزل 63 من 64 ميجا · 98٪», and 29 was the other way round. So a verdict on a
@@ -370,8 +387,7 @@ class WalkTest {
             assertTrue("the theme section never came into view", steps < 120)
             if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
             Thread.sleep(300)
-            val screen = device.findObjects(By.text(Pattern.compile(".+")))
-                ?.map { it.text }?.sorted()?.joinToString("|") ?: ""
+            val screen = screenSignature()
             if (screen.isNotEmpty() && screen == lastScreen) stalled++ else stalled = 0
             lastScreen = screen
         }
@@ -539,6 +555,9 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
+        // Start from the top: a test that crashed mid-scroll leaves settings scrolled past a group,
+        // and swiping down the list never brings it back (run 136 lost «التطبيق» that way).
+        repeat(10) { swipeDown() }
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
             val deadline = System.currentTimeMillis() + 25000
             while (System.currentTimeMillis() < deadline && !device.hasObject(By.text(group))) {
@@ -729,24 +748,30 @@ class WalkTest {
         // The percentage is a moment, not a state, and the first one is always 0٪ (run 134): wait
         // for a real number before the picture, and never require it.
         val progress = System.currentTimeMillis() + 15000
-        var moved = false
+        var first: String? = null
         while (System.currentTimeMillis() < progress) {
-            val line = device.findObjects(By.textContains("٪"))
-                ?.firstOrNull { it.text.startsWith("بينزل") }
-            if (line != null && !line.text.contains(" 0٪")) {
-                moved = true
+            val line = progressLine()
+            if (line != null && !line.contains(" 0٪")) {
+                first = line
                 break
             }
             Thread.sleep(250)
         }
-        if (moved) {
+        if (first != null) {
             shot("26-voice-downloading")
-            // Two values a few seconds apart: one number proves the row drew, two prove it moves.
-            Thread.sleep(6000)
-            if (device.findObjects(By.textContains("٪"))
-                    ?.any { it.text.startsWith("بينزل") && !it.text.contains(" 0٪") } == true) {
-                shot("26b-voice-downloading")
+            // One number proves the row drew; a second, different number proves it moves. Waiting
+            // for the change rather than for six seconds: run 136 photographed 3٪ twice.
+            val moved = System.currentTimeMillis() + 30000
+            var second: String? = null
+            while (System.currentTimeMillis() < moved) {
+                val line = progressLine()
+                if (line != null && line != first) {
+                    second = line
+                    break
+                }
+                Thread.sleep(300)
             }
+            if (second != null) shot("26b-voice-downloading")
         }
 
         // 67 MB and an unzip: give it real time, and fail loudly if it never lands. The button
