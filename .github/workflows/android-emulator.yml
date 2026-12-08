@@ -86,6 +86,8 @@ jobs:
           done
 
       - name: The speech loop, real Arabic through the worker
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
         run: python3 ci/speech_loop.py
 
       - name: A throwaway key, only so the emulator can install the release build

@@ -18,11 +18,14 @@ UA = "InstinctPlus/1.59 (Android)"
 
 
 def base():
-    src = open("app/build.gradle.kts", encoding="utf-8").read()
-    m = re.search(r'https://[^"\\\s]+workers\.dev/r/[A-Za-z0-9]+/', src)
-    if not m:
-        sys.exit("the relay base is not in app/build.gradle.kts")
-    return m.group(0)
+    """The page token is not in the repo any more, so the walk thread's token comes from the
+    environment: WALK_TOKEN is what the workflow sets, RELAY_BASE is the build's own name for it."""
+    raw = (os.environ.get("WALK_TOKEN") or os.environ.get("RELAY_BASE") or "").strip()
+    if not raw:
+        sys.exit("WALK_TOKEN is not set: the speech loop needs the walk thread's page token")
+    if raw.startswith("http"):
+        return raw if raw.endswith("/") else raw + "/"
+    return "https://relay.thomas0maged.workers.dev/r/" + raw + "/"
 
 
 def post(url, data, ctype):
