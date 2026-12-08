@@ -354,14 +354,22 @@ class WalkTest {
         // Small steps alone ran out of time before the section arrived (runs 122 and 134, while
         // 126, 127, 131 and 133 reached it): a full swipe every fifteen steps covers the distance
         // without jumping past the section.
-        val deadline = System.currentTimeMillis() + 150000
+        // Wait on a condition, not on the clock: the section appearing ends the walk, and the
+        // list stopping dead means it is at its bottom and the section will never come.
         var steps = 0
-        while (System.currentTimeMillis() < deadline && !themesOnScreen()) {
+        var stalled = 0
+        var lastScreen = ""
+        while (!themesOnScreen()) {
+            assertTrue("the list reached its bottom after $steps steps without a theme section", stalled < 3)
+            assertTrue("the theme section never came into view", steps < 120)
             if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
             Thread.sleep(300)
+            val screen = device.findObjects(By.textMatches(".+"))
+                ?.map { it.text }?.sorted()?.joinToString("|") ?: ""
+            if (screen.isNotEmpty() && screen == lastScreen) stalled++ else stalled = 0
+            lastScreen = screen
         }
         if (!themesOnScreen()) shot("fail-themes")
-        assertTrue("the theme section never came into view", themesOnScreen())
         smallSwipeUp()
         shot("11-themes")
 
@@ -725,7 +733,15 @@ class WalkTest {
             }
             Thread.sleep(250)
         }
-        if (moved) shot("26-voice-downloading")
+        if (moved) {
+            shot("26-voice-downloading")
+            // Two values a few seconds apart: one number proves the row drew, two prove it moves.
+            Thread.sleep(6000)
+            if (device.findObjects(By.textContains("٪"))
+                    ?.any { it.text.startsWith("بينزل") && !it.text.contains(" 0٪") } == true) {
+                shot("26b-voice-downloading")
+            }
+        }
 
         // 67 MB and an unzip: give it real time, and fail loudly if it never lands. The button
         // flips to «امسح» the moment the archive is unpacked, and unlike the state line it is
