@@ -334,7 +334,7 @@ fun ChannelNameBar(
     JetchatAppBar(
         modifier = modifier
             .backdropBlur(
-                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                fallbackColor = MaterialTheme.colorScheme.surface,
                 elevation = 0.dp,
                 spec = BlurRadiusSpec.verticalGradient(
                     listOf(

@@ -60,7 +60,7 @@ data class Message(
     val content: String,
     val timestamp: String,
     val image: Int? = null,
-    val authorImage: Int = if (author == "me") R.drawable.ali else R.drawable.someone_else,
+    val authorImage: Int = R.drawable.ic_baseline_person_24,
     val videoUri: String? = null,
     val id: String = "$author-$timestamp-$content",
     val isLiked: Boolean = false,

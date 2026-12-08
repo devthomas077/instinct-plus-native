@@ -57,10 +57,18 @@ $ADB shell input text "hello%sfrom%sthe%spreviews%sbuild"
 sleep 3
 $ADB exec-out screencap -p > "$SHOTS/02-typed.png"
 
-# The send control sits at the trailing end of the composer row.
-ROW_Y=$(echo "$BOUNDS" | awk '{print $2}')
-$ADB shell input tap 1010 "$ROW_Y"
-sleep 20
+# The send control carries the word "Send". Its bounds are read after the text is typed,
+# because the keyboard moves the whole composer up.
+$ADB shell uiautomator dump /sdcard/ui-typed.xml >/dev/null 2>&1
+$ADB shell cat /sdcard/ui-typed.xml > "$SHOTS/ui-typed.xml" 2>/dev/null
+SEND=$(python3 ci/find_node.py "$SHOTS/ui-typed.xml" Send)
+if [ -z "${SEND:-}" ]; then
+  SEND="1010 $(echo "$BOUNDS" | awk '{print $2}')"
+  echo "no Send control in the tree; falling back to $SEND"
+fi
+echo "send at $SEND"
+tap_center $SEND
+sleep 25
 $ADB exec-out screencap -p > "$SHOTS/03-sent.png"
 $ADB shell uiautomator dump /sdcard/ui-after.xml >/dev/null 2>&1
 $ADB shell cat /sdcard/ui-after.xml > "$SHOTS/ui-after.xml" 2>/dev/null
