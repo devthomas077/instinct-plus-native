@@ -253,6 +253,12 @@ class WalkTest {
         null
     }
 
+    /** True only when the line can be read and says something new: "" is not a change. */
+    private fun themeChangedSince(before: String): Boolean {
+        val now = currentThemeLine()
+        return now.isNotEmpty() && now != before
+    }
+
     /** The current-theme line, optionally waiting for it: the tree on this screen fills in late. */
     private fun currentThemeLine(waitMs: Long = 0): String {
         val deadline = System.currentTimeMillis() + waitMs
@@ -628,7 +634,12 @@ class WalkTest {
         var steps = 0
         var stalled = 0
         var lastScreen = ""
+        // The current-theme line lives in the Appearance card ABOVE the server themes, and walking
+        // down to them scrolls it away. Run 48156527411 looked for it after scrolling past it and
+        // failed a picker that was fine, so it is captured on the way down.
+        var before = ""
         while (!themesOnScreen()) {
+            if (before.isEmpty()) before = currentThemeLine()
             assertTrue("the list reached its bottom after $steps steps without a theme section", stalled < 3)
             assertTrue("the theme section never came into view", steps < 120)
             if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
@@ -662,9 +673,12 @@ class WalkTest {
         val evidence = "tree rows=" + treeRows + ", drawn bands under the header=" + bands.size
         assertTrue("the picker drew no theme rows (" + evidence + ")", treeRows > 0 || bands.size >= 2)
 
-        // Run 48153894815 found the rows by their pixels while this line had not reached the tree
-        // yet, and failed the run for a line that was drawn. Wait for it before calling it missing.
-        val before = currentThemeLine(10000)
+        if (before.isEmpty()) {
+            // Still not read: come back up to the card, wait for it, then return to the rows.
+            repeat(4) { smallSwipeDown() }
+            before = currentThemeLine(10000)
+            repeat(4) { smallSwipeUp() }
+        }
         assertTrue("the picker shows no current theme line", before.isNotEmpty())
 
         // Tap a row: the tree node when the tree has it, otherwise the second drawn band (the first
@@ -673,22 +687,21 @@ class WalkTest {
         if (treeRows > 0) {
             themeRow()?.click()
             val until = System.currentTimeMillis() + 20000
-            while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
-            applied = currentThemeLine() != before
+            while (System.currentTimeMillis() < until && !themeChangedSince(before)) Thread.sleep(300)
+            applied = themeChangedSince(before)
         }
         var attempt = 1
         while (!applied && attempt < bands.size && attempt <= 4) {
             device.click(device.displayWidth / 2, (bands[attempt] / scale).toInt())
             val until = System.currentTimeMillis() + 8000
-            while (System.currentTimeMillis() < until && currentThemeLine() == before) Thread.sleep(300)
-            applied = currentThemeLine() != before
+            while (System.currentTimeMillis() < until && !themeChangedSince(before)) Thread.sleep(300)
+            applied = themeChangedSince(before)
             attempt++
         }
         shot("12-theme-applied")
-        val after = currentThemeLine()
         assertTrue(
             "the theme never changed after the tap (" + evidence + ", still " + before + ")",
-            applied && after.isNotEmpty() && after != before
+            applied
         )
     }
 
