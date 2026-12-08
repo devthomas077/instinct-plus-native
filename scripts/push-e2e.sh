@@ -99,12 +99,12 @@ for attempt in 1 2; do
   sleep 2
 done
 adb exec-out screencap -p > shade-for-tap.png || true
+adb exec-out screencap > shade-for-tap.raw || true
 if [ -z "${TAP:-}" ]; then
   # The shade tree has come back without the notification rows twice while the frame shows the
-  # card. Locate it in the picture instead, and let the tap be judged by what it opens.
-  SW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
-  SH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
-  TAP=$(python3 scripts/find_notification_card.py shade-for-tap.png "${SW:-1080}" "${SH:-2400}" || true)
+  # card. Locate it in the picture instead, and let the tap be judged by what it opens. The raw
+  # screencap is read with the standard library: the runner's python3 has no Pillow.
+  TAP=$(python3 scripts/find_notification_card.py shade-for-tap.raw 2>>result.txt || true)
   echo "the shade tree had no row; the frame puts the card at ${TAP:-nowhere}" | tee -a result.txt
 fi
 if [ -z "${TAP:-}" ]; then

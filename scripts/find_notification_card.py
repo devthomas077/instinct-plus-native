@@ -1,32 +1,39 @@
 #!/usr/bin/env python3
-"""Locate the first notification card in a screenshot of the shade, in screen coordinates.
+"""Locate the first notification card in a raw screencap of the shade, in screen coordinates.
 
-The uiautomator tree of the shade has come back without the notification rows twice
-(runs 48151109127 and 48153833840) while the frame plainly shows the card, so the tap is
-located from the picture. The tap is still judged by what it does: the app must be the
-resumed activity and the after frame must show the chat, or the run says it did not land.
+Two runs (48151109127, 48153833840) came back with a shade tree that had no notification rows
+while the frame plainly showed the card, so the tap is located from the picture. This reads the
+raw screencap (adb exec-out screencap, no -p) with the standard library only: the runner's python3
+has no Pillow, which is why the first version of this found nothing at all.
 
-Usage: find_notification_card.py SHADE.png SCREEN_W SCREEN_H
-Prints "x y" on stdout, or nothing when no card is found.
+Usage: find_notification_card.py SHADE.raw
+Prints "x y", or nothing when no card is found.
 """
 import sys
 
-from PIL import Image
+
+def load(path):
+    data = open(path, "rb").read()
+    if len(data) < 12:
+        raise SystemExit("screencap file is too short: " + path)
+    w = int.from_bytes(data[0:4], "little")
+    h = int.from_bytes(data[4:8], "little")
+    for off in (16, 12):
+        if len(data) == off + w * h * 4:
+            return w, h, off, data
+    raise SystemExit("unexpected screencap layout: %d bytes for %dx%d" % (len(data), w, h))
 
 
 def main():
-    path, sw, sh = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-
-    def is_bright(x, y):
-        r, g, b = img.getpixel((x, y))
-        return r > 200 and g > 200 and b > 200
+    path = sys.argv[1]
+    w, h, off, data = load(path)
 
     def bright_width(y):
         n = 0
+        base = off + y * w * 4
         for x in range(0, w, 4):
-            if is_bright(x, y):
+            i = base + x * 4
+            if data[i] > 200 and data[i + 1] > 200 and data[i + 2] > 200:
                 n += 1
         return n * 4
 
@@ -46,12 +53,11 @@ def main():
     if start is not None and bottom_limit - start >= 60:
         bands.append((start, bottom_limit))
     if not bands:
+        print("no light card found between %d and %d px" % (top_limit, bottom_limit), file=sys.stderr)
         return 1
 
     top, bottom = bands[0]
-    cx = w // 2
-    cy = (top + bottom) // 2
-    print(int(cx * sw / w), int(cy * sh / h))
+    print(w // 2, (top + bottom) // 2)
     return 0
 
 

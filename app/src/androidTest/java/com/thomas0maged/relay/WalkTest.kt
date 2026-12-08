@@ -253,10 +253,18 @@ class WalkTest {
         null
     }
 
-    private fun currentThemeLine(): String = try {
-        device.findObject(By.textStartsWith("الثيم الحالي:"))?.text ?: ""
-    } catch (e: Throwable) {
-        ""
+    /** The current-theme line, optionally waiting for it: the tree on this screen fills in late. */
+    private fun currentThemeLine(waitMs: Long = 0): String {
+        val deadline = System.currentTimeMillis() + waitMs
+        while (true) {
+            val line = try {
+                device.findObject(By.textStartsWith("الثيم الحالي:"))?.text ?: ""
+            } catch (e: Throwable) {
+                ""
+            }
+            if (line.isNotEmpty() || System.currentTimeMillis() >= deadline) return line
+            Thread.sleep(400)
+        }
     }
 
     private fun screenSignature(): String = try {
@@ -654,7 +662,9 @@ class WalkTest {
         val evidence = "tree rows=" + treeRows + ", drawn bands under the header=" + bands.size
         assertTrue("the picker drew no theme rows (" + evidence + ")", treeRows > 0 || bands.size >= 2)
 
-        val before = currentThemeLine()
+        // Run 48153894815 found the rows by their pixels while this line had not reached the tree
+        // yet, and failed the run for a line that was drawn. Wait for it before calling it missing.
+        val before = currentThemeLine(10000)
         assertTrue("the picker shows no current theme line", before.isNotEmpty())
 
         // Tap a row: the tree node when the tree has it, otherwise the second drawn band (the first
@@ -764,7 +774,14 @@ class WalkTest {
             "no row says it is waiting for the network",
             device.wait(Until.hasObject(By.textContains("مستنية الشبكة")), 25000)
         )
-        val waiting = device.findObjects(By.textContains("مستنية الشبكة"))
+        // The second row gets its marker a moment after the first; wait for both before counting,
+        // otherwise the test measures the gap between two failures instead of the queue.
+        val byTwo = System.currentTimeMillis() + 25000
+        var waiting = device.findObjects(By.textContains("مستنية الشبكة"))
+        while (waiting.size < 2 && System.currentTimeMillis() < byTwo) {
+            Thread.sleep(1000)
+            waiting = device.findObjects(By.textContains("مستنية الشبكة"))
+        }
         assertTrue("expected two waiting rows, saw " + waiting.size, waiting.size >= 2)
         shot("18-offline-queued")
         netOn()

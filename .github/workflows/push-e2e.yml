@@ -122,6 +122,7 @@ jobs:
             notif.txt
             logcat.txt
             notif-shade.png
+            shade-for-tap.png
             screen-app.png
             screen-after-tap.png
             activities-after-tap.txt
