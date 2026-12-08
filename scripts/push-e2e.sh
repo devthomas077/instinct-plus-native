@@ -88,19 +88,27 @@ sleep 3
 # yet, scroll the list and look again. A blind tap on a guessed pixel is how the last run
 # "tapped" a quick-settings tile and reported that the chat did not open.
 TAP=""
-for attempt in 1 2 3 4; do
+for attempt in 1 2; do
   adb shell uiautomator dump /sdcard/shade.xml > /dev/null 2>&1 || true
   adb shell cat /sdcard/shade.xml > shade.xml 2>/dev/null || true
   TAP=$(python3 scripts/find_notification_tap.py shade.xml "$APP_ID")
   if [ -n "${TAP:-}" ]; then
-    echo "notification row found on attempt $attempt" | tee -a result.txt
+    echo "notification row found in the tree on attempt $attempt" | tee -a result.txt
     break
   fi
-  adb shell input swipe 540 500 540 1800 200 || true
   sleep 2
 done
+adb exec-out screencap -p > shade-for-tap.png || true
 if [ -z "${TAP:-}" ]; then
-  echo "NO NOTIFICATION ROW IN THE SHADE TREE - not tapping a guess" | tee -a result.txt
+  # The shade tree has come back without the notification rows twice while the frame shows the
+  # card. Locate it in the picture instead, and let the tap be judged by what it opens.
+  SW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
+  SH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
+  TAP=$(python3 scripts/find_notification_card.py shade-for-tap.png "${SW:-1080}" "${SH:-2400}" || true)
+  echo "the shade tree had no row; the frame puts the card at ${TAP:-nowhere}" | tee -a result.txt
+fi
+if [ -z "${TAP:-}" ]; then
+  echo "NO NOTIFICATION CARD IN THE TREE OR IN THE FRAME" | tee -a result.txt
   adb shell cmd statusbar collapse || true
   adb logcat -d > logcat.txt || true
   exit 1
