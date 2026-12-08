@@ -59,7 +59,11 @@ def main(folder):
             problems.append(f"{name}: missing")
             continue
         size = os.path.getsize(path)
-        if size < 20000:
+        # The flat floor is for a phone screen. The widget is drawn at widget size, so the same
+        # drawing is a fraction of the bytes: 13-widget came in at 17,682 bytes and failed this
+        # floor while being a perfectly drawn widget (run 48065122670). Its own size check and the
+        # bytes-per-pixel check below are what guard it.
+        if name not in MIN_SIZE and size < 20000:
             problems.append(f"{name}: only {size} bytes")
         try:
             w, h = png_size(path)

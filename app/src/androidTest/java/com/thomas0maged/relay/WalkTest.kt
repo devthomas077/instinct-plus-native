@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import java.util.regex.Pattern
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -419,19 +420,33 @@ class WalkTest {
     private fun openMore() {
         ensureChat()
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
-        var tries = 0
-        while (tries < 8 && device.findObject(By.text("كل الأدوات في المزيد")) == null &&
-            device.findObject(By.text("All tools in More")) == null
-        ) {
-            swipeUp()
-            tries++
+        // A fixed count of swipes is what made this flaky: run 48065122670 spent its eight and the
+        // row still had not come into view, while the run before it found the row after one. Small
+        // steps until a deadline, then a second pass from the top of the drawer if it is still
+        // missing, which is the shape that survives a slow emulator.
+        var moreRow = findMoreRow()
+        var deadline = System.currentTimeMillis() + 20000
+        while (moreRow == null && System.currentTimeMillis() < deadline) {
+            smallSwipeUp()
+            Thread.sleep(120)
+            moreRow = findMoreRow()
         }
-        val moreRow = device.findObject(By.text("كل الأدوات في المزيد"))
-            ?: device.findObject(By.text("All tools in More"))
-            ?: throw AssertionError("the More row never came into view")
-        moreRow.click()
+        if (moreRow == null) {
+            repeat(12) { smallSwipeUp() }
+            deadline = System.currentTimeMillis() + 20000
+            while (moreRow == null && System.currentTimeMillis() < deadline) {
+                swipeUp()
+                moreRow = findMoreRow()
+            }
+        }
+        val row = moreRow ?: throw AssertionError("the More row never came into view")
+        row.click()
         waitForAny("More screen", listOf("مهارات وأدوات", "Skills and tools"))
     }
+
+    private fun findMoreRow(): UiObject2? =
+        device.findObject(By.text("كل الأدوات في المزيد"))
+            ?: device.findObject(By.text("All tools in More"))
 
     /** The ⋯ on the header opens the sheet that carries Settings and the language row. */
     private fun openHeaderSheet() {
