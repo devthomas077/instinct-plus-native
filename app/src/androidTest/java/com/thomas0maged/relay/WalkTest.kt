@@ -700,6 +700,11 @@ class WalkTest {
             Thread.sleep(250)
         }
         assertTrue("the voice download row never came into view", device.hasObject(By.text("نزّل")))
+        // One more step: «نزّل» is found as soon as the row touches the bottom edge, and there only
+        // the title and the button are on screen. The state line sits below the fold, so without
+        // this the row is photographed half cut (run 133).
+        smallSwipeUp()
+        Thread.sleep(400)
         shot("25-voice-before")
 
         tap("نزّل")
@@ -710,15 +715,21 @@ class WalkTest {
         }
         if (device.hasObject(By.textContains("بينزل"))) shot("26-voice-downloading")
 
-        // 67 MB and an unzip: give it real time, and fail loudly if it never lands.
+        // 67 MB and an unzip: give it real time, and fail loudly if it never lands. The button
+        // flips to «امسح» the moment the archive is unpacked, and unlike the state line it is
+        // always on screen, so that is what is waited on.
         val ready = System.currentTimeMillis() + 240000
-        while (System.currentTimeMillis() < ready && !device.hasObject(By.textContains("جاهز"))) {
+        while (System.currentTimeMillis() < ready && !device.hasObject(By.text("امسح"))) {
             if (device.hasObject(By.textContains("فشل"))) break
             Thread.sleep(500)
         }
         shot("28-voice-ready")
         assertTrue(
-            "the download never reached «جاهز»; the row says: " + rowLine(),
+            "the download never finished; the row says: " + rowLine(),
+            device.hasObject(By.text("امسح"))
+        )
+        assertTrue(
+            "the model is on the phone but the row does not say «جاهز» with its licence: " + rowLine(),
             device.hasObject(By.textContains("جاهز"))
         )
 
