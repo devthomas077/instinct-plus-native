@@ -674,10 +674,17 @@ class WalkTest {
         assertTrue("the picker drew no theme rows (" + evidence + ")", treeRows > 0 || bands.size >= 2)
 
         if (before.isEmpty()) {
-            // Still not read: come back up to the card, wait for it, then return to the rows.
-            repeat(4) { smallSwipeDown() }
-            before = currentThemeLine(10000)
-            repeat(4) { smallSwipeUp() }
+            // Still not read: walk back up until the Appearance card is on screen, wait for the
+            // line, then come down to the rows again. Four swipes were not enough to cover the
+            // distance the walk above covers, and the card was missed on the way down.
+            var back = 0
+            while (before.isEmpty() && back < 14) {
+                smallSwipeDown()
+                back++
+                before = currentThemeLine()
+            }
+            if (before.isEmpty()) before = currentThemeLine(8000)
+            repeat(back) { smallSwipeUp() }
         }
         assertTrue("the picker shows no current theme line", before.isNotEmpty())
 
