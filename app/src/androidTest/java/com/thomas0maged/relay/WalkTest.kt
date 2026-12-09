@@ -344,6 +344,14 @@ class WalkTest {
         shot("03-search")
         closeSheet("✕")
 
+        // Settings: the one surface this walk never opened. A probe that made it draw nothing left
+        // the walk green (run 48340719266), because "every screen" stopped at the seven below.
+        openHeaderSheet()
+        tap("الإعدادات")
+        waitFor("settings screen", "الحساب")
+        shot("03b-settings")
+        tap("رجوع")
+
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         shot("04-sidebar")
 
