@@ -65,6 +65,11 @@ class WalkTest {
 
     @After
     fun tearDown() {
+        // The skin tests set the look before they open the app and set it back at the end of the
+        // test body. A failure before that line left the next test opening the app in a skin whose
+        // header has no ☰, so one red test turned into seven (run 48341390624, tests 15-21 all
+        // "chat header never appeared"). The reset belongs here, where a failure cannot skip it.
+        prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
     }
 
