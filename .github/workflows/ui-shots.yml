@@ -36,7 +36,7 @@ jobs:
             {"label":"skydoves","mode":"source","repo":"skydoves/chatgpt-android","pkg":"com.skydoves.chatgpt","url":""}
           ]'
           if [ -z "$ONLY" ]; then
-            echo "matrix={\"include\":$ALL}" >> "$GITHUB_OUTPUT"
+            echo "matrix=$(echo "$ALL" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
           else
             echo "matrix=$(echo "$ALL" | jq -c --arg o "$ONLY" '{include: [.[] as $e | select(($o|split(" ")) | index($e.label)) | $e]}')" >> "$GITHUB_OUTPUT"
           fi
