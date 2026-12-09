@@ -214,7 +214,8 @@ jobs:
         if: always()
         run: |
           python3 - <<'PY'
-          import hashlib, os, struct, sys
+          import hashlib, os, struct, subprocess, sys
+
           folder = "screenshots"
           problems = []
           if not os.path.isdir(folder):
@@ -223,22 +224,63 @@ jobs:
           names = sorted(n for n in os.listdir(folder) if n.endswith(".png"))
           if len(names) < 3:
               problems.append(f"only {len(names)} pictures: {names}")
+
+          def grey_pixels(path, w, h):
+              # One grey byte per pixel, the same measure the walk's own band check reads. ffmpeg
+              # ships on every runner image, so this needs no Python imaging package.
+              try:
+                  out = subprocess.run(
+                      ["ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                      capture_output=True)
+              except FileNotFoundError:
+                  return "no-ffmpeg"
+              if out.returncode != 0 or len(out.stdout) != w * h:
+                  return None
+              return out.stdout
+
+          def band_reading(px, w, h):
+              # The same rule and the same band as drawnIn in WalkTest: six or more distinct greys
+              # and a luminance range over 24 across the middle 20% to 80% of the screen. Bytes per
+              # pixel used to stand in for this and meant different things at different sizes, so a
+              # blank office passed on the 480x800 phone and failed on the Pixel 5.
+              from_y, to_y = int(h * 0.20), int(h * 0.80)
+              buckets, samples, low, high = set(), 0, 255, 0
+              for y in range(from_y, to_y, 7):
+                  row = y * w
+                  for x in range(0, w, 7):
+                      v = px[row + x]
+                      samples += 1
+                      if v < low: low = v
+                      if v > high: high = v
+                      buckets.add(v // 16)
+              ok = len(buckets) >= 6 and (high - low) > 24
+              text = (f"band 20%-80% of {w}x{h}: {samples} samples, {len(buckets)} distinct greys, "
+                      f"luminance {low}..{high}")
+              return ok, text
+
           hashes = {}
           for n in names:
               p = os.path.join(folder, n)
-              size = os.path.getsize(p)
               with open(p, "rb") as f:
                   head = f.read(24)
               if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
                   problems.append(f"{n}: not a PNG")
                   continue
               w, h = struct.unpack(">II", head[16:24])
-              long_side, short_side = max(w, h), min(w, h)
-              if long_side < 800 or short_side < 400:
+              if max(w, h) < 800 or min(w, h) < 400:
                   problems.append(f"{n}: {w}x{h} is smaller than a phone screen")
-              per_pixel = size / float(w * h)
-              if per_pixel < 0.02:
-                  problems.append(f"{n}: blank or one colour ({per_pixel:.4f} bytes per pixel)")
+              px = grey_pixels(p, w, h)
+              if px == "no-ffmpeg":
+                  print("::warning::ffmpeg is not on this runner, so the band check could not run")
+                  break
+              if px is None:
+                  problems.append(f"{n}: could not be read into pixels")
+              else:
+                  ok, text = band_reading(px, w, h)
+                  print(f"{n}: {text} ok={ok}")
+                  if not ok:
+                      problems.append(f"{n}: the middle of the screen is a flat fill, so nothing "
+                                      f"is drawn where the content belongs - {text}")
               hashes.setdefault(hashlib.sha256(open(p, "rb").read()).hexdigest(), []).append(n)
           for same in hashes.values():
               if len(same) > 1:
