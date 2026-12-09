@@ -1,9 +1,20 @@
 package com.thomas0maged.relay.ui.maqar
 
+import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Engine
 import io.github.sceneview.Scene
 import io.github.sceneview.SceneView
@@ -17,7 +28,6 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberNodes
-import io.github.sceneview.rememberRenderer
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -27,9 +37,19 @@ import kotlin.math.sin
  * Everything above this file speaks [MaqarScene]; everything below it is Filament, through
  * SceneView. Swapping the engine means replacing this file and nothing else. Nothing is fetched:
  * the geometry is built here, so the room opens with the phone offline.
+ *
+ * Two things here are about the difference between rendering and being seen, which cost a night:
+ * the engine can render hundreds of frames into a surface that the screen never shows, so a frame
+ * callback is not proof of anything. [onDrawn] is called only after the surface's own pixels have
+ * been read back and found to contain more than one colour, and [onBlank] when they have not.
  */
 @Composable
-fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () -> Unit = {}) {
+fun MaqarRenderer(
+    scene: MaqarScene,
+    modifier: Modifier = Modifier,
+    onDrawn: () -> Unit = {},
+    onBlank: () -> Unit = {}
+) {
     val engine = rememberEngine()
     val materials = rememberMaterialLoader(engine)
     val nodes = rememberNodes { addAll(build(scene, engine, materials)) }
@@ -38,78 +58,118 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
     val cameraNode = rememberCameraNode(engine) { position = eye }
     // Orbit and pinch come from the library's own manipulator, aimed at the floor centre.
     val manipulator = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = target)
-    // PROBE: a clear colour no theme in this app produces. If the band stays white, the surface is
-    // not on screen at all and the scene is not the question; if it turns red, the surface is fine.
-    val renderer = rememberRenderer(engine) {
-        SceneView.createRenderer(engine).apply {
-            clearOptions = clearOptions.apply {
-                clearColor = floatArrayOf(1f, 0f, 0f, 1f)
-                clear = true
-            }
+    val drawn = remember { intArrayOf(0) }
+    val viewRef = remember { arrayOfNulls<SceneView>(1) }
+    val tvRef = remember { arrayOfNulls<TextureView>(1) }
+    val mirror = remember { arrayOfNulls<Surface>(1) }
+    val checked = remember { booleanArrayOf(false) }
+    val main = remember { Handler(Looper.getMainLooper()) }
+
+    // Copies the surface into the TextureView once both exist, which the frame callback can only do
+    // after layout has given them a size.
+    fun startMirror() {
+        val tv = tvRef[0] ?: return
+        val v = viewRef[0] ?: return
+        val st: SurfaceTexture = tv.surfaceTexture ?: return
+        if (mirror[0] != null || !tv.isAvailable || v.width == 0) return
+        val s = Surface(st)
+        mirror[0] = s
+        v.startMirroring(s, 0, 0, v.width, v.height)
+        android.util.Log.i("MaqarProbe", "mirror started " + v.width + "x" + v.height)
+    }
+
+    // Reads the surface's own pixels. A picture of one colour is a surface with nothing in it, and
+    // that is what the screen has to say out loud rather than leave as a white rectangle.
+    fun readBack() {
+        val v = viewRef[0] ?: return
+        if (v.width == 0 || v.height == 0) return
+        val w = (v.width / 8).coerceAtLeast(1)
+        val h = (v.height / 8).coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(v, bmp, { result ->
+                if (result != PixelCopy.SUCCESS) {
+                    android.util.Log.i("MaqarProbe", "read back failed " + result)
+                } else {
+                    val seen = HashMap<Int, Int>()
+                    var total = 0
+                    var y = 0
+                    while (y < h) {
+                        var x = 0
+                        while (x < w) {
+                            val p = bmp.getPixel(x, y)
+                            val q = (p and 0xF0F0F0) or ((p shr 4) and 0x0F0F0F)
+                            seen[q] = (seen[q] ?: 0) + 1
+                            total++
+                            x++
+                        }
+                        y++
+                    }
+                    val top = seen.values.maxOrNull() ?: 0
+                    val ink = if (total == 0) 0.0 else (total - top).toDouble() / total
+                    android.util.Log.i("MaqarProbe", "surface ink=" + ink + " colours=" + seen.size)
+                    if (ink < 0.02) onBlank() else onDrawn()
+                }
+            }, main)
+        } catch (e: Throwable) {
+            android.util.Log.i("MaqarProbe", "read back threw " + e)
         }
     }
-    // A frame that actually reached the screen is the only proof the renderer works: an engine can
-    // be created and still draw nothing, and a surface with no frame in it looks like a loading
-    // state. The screen watches this and says so instead of leaving a white void.
-    val drawn = remember { intArrayOf(0) }
-    // The view is handed to us in the factory, before layout, so its size there says nothing. Kept so
-    // the size, the window and the surface can be read once frames are actually arriving.
-    val viewRef = remember { arrayOfNulls<SceneView>(1) }
-    Scene(
-        modifier = modifier,
-        engine = engine,
-        materialLoader = materials,
-        childNodes = nodes,
-        renderer = renderer,
-        cameraNode = cameraNode,
-        cameraManipulator = manipulator,
-        // The camera node's world transform is only committed once the view exists, so the aim is
-        // set there rather than in the builder, where it would be computed from the origin.
-        onViewCreated = {
-            viewRef[0] = this
-            // A SurfaceView inside a Compose AndroidView sits in its own layer, and on a compositor
-            // that will not sample it the surface stays empty while the engine renders into it.
-            // Media overlay keeps the surface above the app's other layers and still below the
-            // window, so the chrome drawn in Compose stays on top of it.
-            setZOrderMediaOverlay(true)
-            cameraNode.lookAt(target)
-            val at = IntArray(2)
-            getLocationOnScreen(at)
-            android.util.Log.i(
-                "MaqarProbe",
-                "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z +
-                    " attached=" + isAttachedToWindow + " size=" + width + "x" + height +
-                    " at=" + at[0] + "," + at[1] + " visible=" + visibility +
-                    " surfaceValid=" + holder.surface.isValid
-            )
-        },
-        onFrame = {
-            drawn[0]++
-            if (drawn[0] == 1) {
-                android.util.Log.i("MaqarProbe", "first frame")
-                onDrawn()
-            } else if (drawn[0] == 2) {
-                // Where the camera actually is, once a frame has been applied to it: the node's own
-                // position is what was asked for, and this is what the renderer used.
-                val p = cameraNode.worldPosition
-                val r = cameraNode.rotation
+    Box(modifier) {
+        Scene(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
+            materialLoader = materials,
+            childNodes = nodes,
+            cameraNode = cameraNode,
+            cameraManipulator = manipulator,
+            // The camera node's world transform is only committed once the view exists, so the aim
+            // is set there rather than in the builder, where it would be computed from the origin.
+            onViewCreated = {
+                viewRef[0] = this
+                cameraNode.lookAt(target)
                 android.util.Log.i(
                     "MaqarProbe",
-                    "camera node at " + p.x + "," + p.y + "," + p.z +
-                        " rotation " + r.x + "," + r.y + "," + r.z
+                    "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z
                 )
-            } else if (drawn[0] % 60 == 0) {
-                val v = viewRef[0]
-                android.util.Log.i(
-                    "MaqarProbe",
-                    "frames=" + drawn[0] + " attached=" + (v?.isAttachedToWindow) +
-                        " size=" + (v?.width ?: -1) + "x" + (v?.height ?: -1) +
-                        " surfaceValid=" + (v?.holder?.surface?.isValid) +
-                        " windowVisible=" + (v?.windowVisibility)
-                )
+            },
+            onFrame = {
+                drawn[0]++
+                if (drawn[0] == 2) {
+                    val p = cameraNode.worldPosition
+                    val r = cameraNode.rotation
+                    android.util.Log.i(
+                        "MaqarProbe",
+                        "camera node at " + p.x + "," + p.y + "," + p.z +
+                            " rotation " + r.x + "," + r.y + "," + r.z
+                    )
+                }
+                if (drawn[0] == 3) startMirror()
+                if (drawn[0] == 90 && !checked[0]) {
+                    checked[0] = true
+                    readBack()
+                }
+                if (drawn[0] % 300 == 0) {
+                    val v = viewRef[0]
+                    android.util.Log.i(
+                        "MaqarProbe",
+                        "frames=" + drawn[0] + " attached=" + (v?.isAttachedToWindow) +
+                            " size=" + (v?.width ?: -1) + "x" + (v?.height ?: -1) +
+                            " surfaceValid=" + (v?.holder?.surface?.isValid) +
+                            " mirrored=" + (mirror[0] != null)
+                    )
+                }
             }
-        }
-    )
+        )
+        // The library can copy its surface into another one. A TextureView is drawn in the app's own
+        // layer, so it is visible on screen and in a screenshot without the compositor having to
+        // sample a separate surface layer.
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { c -> TextureView(c).also { tvRef[0] = it } }
+        )
+    }
+
 }
 
 /** Section 9: the camera stands on the orbit at the spec's elevation and yaw, looking at the target. */
@@ -177,9 +237,6 @@ private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader):
     block(Size(0.06f, doorH, t), Position(doorTo - 0.03f, doorH / 2f, t / 2f), scene.doorFrameColour)
     block(Size(doorTo - doorFrom, 0.06f, t), Position((doorFrom + doorTo) / 2f, doorH - 0.03f, t / 2f), scene.doorFrameColour)
 
-    // Two window bands on the north wall, 1.600 x 1.200 m with a 0.900 m sill. They are panes on
-    // the wall's inner face, not holes in it: the wall is one box, so the band reads as glass
-    // without cutting the geometry in this phase.
     // Two window bands, 1.600 x 1.200 m with a 0.900 m sill. The spec puts them on the north wall,
     // which is a cutaway wall in this view, so they live on the east wall instead: same size, same
     // sill, and in frame at the spec's angle. Panes on the wall's inner face, not holes in it.

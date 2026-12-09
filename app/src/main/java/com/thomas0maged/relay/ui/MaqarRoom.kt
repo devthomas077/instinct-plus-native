@@ -70,7 +70,10 @@ fun MaqarRoom(lang: String, onExit: () -> Unit, onBrowser: () -> Unit) {
                     onDrawn = {
                         drawn = true
                         cannotDraw = false
-                    }
+                    },
+                    // The engine's own pixels were read back and were one flat colour. That is a
+                    // frame that reached the surface and had nothing in it, and it has to be said.
+                    onBlank = { cannotDraw = true }
                 )
             }
         }

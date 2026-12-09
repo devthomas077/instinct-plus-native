@@ -1813,7 +1813,10 @@ class WalkTest {
             it.write(("roomInk=" + ink + " fallbackSaid=" + said + " px=" + frame.width + "x" + frame.height).toByteArray())
         }
         assertTrue("the room drew nothing and said nothing: ink=" + ink, ink > 0.02 || said)
-        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02)
+        // The fallback card is ink too, so a blank room with the Arabic state up would pass a plain
+        // ink check: the room counts as drawn only when there is ink and the screen is not saying
+        // it could not draw.
+        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02 && !said)
 
         // The browser stays behind it, with the link he gave.
         tapContaining("نسخة المتصفح")
