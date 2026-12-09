@@ -6,6 +6,7 @@ import android.net.Network
 import com.thomas0maged.relay.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -433,10 +434,21 @@ class Repo(context: Context) {
         // A recalled block is sent as its own message so the model reads it as context, and removed
         // again on every way out of here, including a failure or a cancel.
         var blockId: String? = null
+        // The worker reads history when it assembles the prompt, not when api/send is called, so the
+        // block has to outlive the send. It is removed when the reply lands, and the finally still
+        // covers every other way out, including a failure.
+        var inboundBefore = 0
         try {
         withContext(Dispatchers.IO) { store.claimed(m.id) }
         try {
             if (memory.isNotEmpty()) {
+                inboundBefore = withContext(Dispatchers.IO) {
+                    try {
+                        api.messages().count { !it.isOut }
+                    } catch (e: Exception) {
+                        0
+                    }
+                }
                 val b = withContext(Dispatchers.IO) { api.send(memory, null, null) }
                 if (b.has("message") && !b.isNull("message")) {
                     blockId = b.getJSONObject("message").optString("id").ifEmpty { null }
@@ -453,6 +465,7 @@ class Repo(context: Context) {
                 _net.value = _net.value.copy(online = true, error = null)
             }
             onStage?.invoke("اتسجل")
+            if (blockId != null) awaitReply(inboundBefore)
         } catch (e: Exception) {
             val offline = isNetworkError(e)
             // A timeout can mean the server took the message and only the answer was lost.
@@ -486,6 +499,21 @@ class Repo(context: Context) {
                 }
             }
             inFlight.remove(m.id)
+        }
+    }
+
+    /**
+     * Waits until an inbound message arrives that was not there before the block was sent, or three
+     * minutes pass. Deleting the block earlier than this removes it before the model reads it.
+     */
+    private suspend fun awaitReply(inboundBefore: Int) = withContext(Dispatchers.IO) {
+        val until = System.currentTimeMillis() + 180_000
+        while (System.currentTimeMillis() < until) {
+            delay(1500)
+            try {
+                if (api.messages().count { !it.isOut } > inboundBefore) return@withContext
+            } catch (e: Exception) {
+            }
         }
     }
 
