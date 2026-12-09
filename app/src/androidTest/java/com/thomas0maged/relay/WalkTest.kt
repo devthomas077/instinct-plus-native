@@ -948,6 +948,30 @@ class WalkTest {
         waitFor("chat header", "☰", 60000)
     }
 
+    /** The LastChat look: the assistant speaks full width with its name, only his rows sit right. */
+    @Test
+    fun lastChatSkinDrawsTheSameChat() {
+        prefs().edit().putString("ui.skin", "lastchat").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        assertTrue(
+            "the LastChat look did not come up",
+            device.wait(Until.hasObject(By.text("Settings")), 30000)
+        )
+        netOn()
+        Thread.sleep(3000)
+        typeAndSend("فحص سكن لاست شات")
+        // Give the reply time to land, so the picture shows a question and an answer, not one row.
+        Thread.sleep(25000)
+        shot("37-skin-lastchat")
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2000)
+        waitFor("chat header", "☰", 60000)
+    }
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
