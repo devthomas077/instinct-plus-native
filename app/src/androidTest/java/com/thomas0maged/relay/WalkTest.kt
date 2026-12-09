@@ -912,6 +912,31 @@ class WalkTest {
         )
     }
 
+    /**
+     * The Muse skin, drawn over the same chat: the same message goes through the same send path,
+     * and only the drawing changes. The picture is the proof, not the code.
+     */
+    @Test
+    fun museSkinDrawsTheSameChat() {
+        prefs().edit().putString("ui.skin", "muse").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        // The skin's own composer, not the classic one.
+        assertTrue(
+            "the Muse composer did not come up",
+            device.wait(Until.hasObject(By.text("Settings")), 30000)
+        )
+        typeAndSend("فحص سكن ميوز")
+        Thread.sleep(2500)
+        shot("35-skin-muse")
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2000)
+        waitFor("chat header", "☰", 60000)
+    }
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
