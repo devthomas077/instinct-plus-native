@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# One path through the app, on its own emulator, with the same three moments photographed as every
+# other walk so ten pictures of one moment line up in a grid.
+#
+#   ci/walks.sh <name> "WalkTest#method [WalkTest#method ...]"
+#
+# The moments, identical for every walk:
+#   01-start     the app after the link is handed to it: the chat, before the path is run
+#   02-after-path  the app opened again after its own path
+#   03-rotated   the phone turned while that state is loaded, which is where state bugs show
+set -euo pipefail
+
+NAME=${1:?walk name}
+shift
+METHODS=${*:?at least one test method}
+PKG=com.thomas0maged.relay
+TESTER=$PKG.test
+APK=$(ls app/build/outputs/apk/release/app-release.apk 2>/dev/null || ls app/build/outputs/apk/release/*.apk | head -1)
+TESTAPK=$(ls app/build/outputs/apk/androidTest/release/*.apk | head -1)
+
+adb wait-for-device
+for i in $(seq 1 120); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+  sleep 2
+done
+adb shell input keyevent 82 || true
+# A loaded runner makes System UI and the launcher ANR, and their dialog covers the app.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+sleep 3
+
+echo "installing $APK"
+adb install -r -t "$APK"
+echo "installing $TESTAPK"
+adb install -r -t "$TESTAPK"
+
+rm -rf screenshots && mkdir -p screenshots
+adb logcat -c || true
+
+snap() {
+  local point="$1"
+  adb exec-out screencap -p > "screenshots/${NAME}-${point}.png" || true
+  echo "photographed ${NAME}-${point}"
+}
+
+# Every walk starts from the same screen: the chat, with the link handed over by the runner rather
+# than typed, so nothing about it is in the APK.
+adb shell am instrument -w -r -e class "$PKG.LinkGateTest#aRightLinkOpensTheChat" \
+  -e relayLink "${WALK_TOKEN:?WALK_TOKEN must be set in the environment}" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" > link.txt || true
+snap 01-start
+
+set +e
+for m in $METHODS; do
+  echo "== $m"
+  adb shell am instrument -w -r -e class "$PKG.$m" \
+    -e relayLink "$WALK_TOKEN" \
+    "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
+done
+set -e
+
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1 || true
+sleep 8
+snap 02-after-path
+
+adb shell settings put system accelerometer_rotation 0 || true
+adb shell settings put system user_rotation 1 || true
+sleep 4
+snap 03-rotated
+adb shell settings put system user_rotation 0 || true
+sleep 2
+
+adb logcat -d > logcat.txt || true
+adb shell dumpsys activity activities > activities.txt || true
+adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
+adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
+ls -l screenshots || true
+
+# A test that failed or errored is a red walk, whatever the OK counts say.
+if grep -qE "INSTRUMENTATION_STATUS_CODE: -|FAILURES!!!" instrumentation.txt; then
+  echo "walk $NAME failed - see instrumentation.txt"
+  exit 1
+fi
+echo "walk $NAME finished"

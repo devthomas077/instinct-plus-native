@@ -1,0 +1,153 @@
+name: walks
+
+# Ten paths through the app at the same time, one emulator each, instead of one long walk that
+# finds one defect at a time. Every walk photographs the same three moments so the ten pictures of
+# one moment line up: 01-start, 02-after-path, 03-rotated.
+#
+# A walk that finds nothing has to be able to find something, so each one runs real assertions and
+# its own test frames are kept beside the three grid frames.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: walks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          # 1. The gate: what the app shows before and instead of a working link.
+          - name: link
+            methods: "WalkTest#nothingSavedOpensTheLinkScreenNotTheChat WalkTest#aWrongLinkIsRefusedAndSavesNothing"
+          # 2. Every screen, opened and photographed in one pass.
+          - name: screens
+            methods: "WalkTest#everyScreenOpens"
+          # 3. Switching looks: the three skins over the same chat.
+          - name: skins
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat"
+          # 4. Settings end to end, and the theme picker inside it.
+          - name: settings
+            methods: "WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes"
+          # 5. The network cut mid-send, then back.
+          - name: network
+            methods: "WalkTest#offlineQueuesWhileTheNetworkIsOff WalkTest#queuedMessagesGoOutWhenTheNetworkReturns"
+          # 6. Rotation and reopen, which is where the crash lived.
+          - name: rotation
+            methods: "WalkTest#rotationAndReopenKeepTheChatUsable WalkTest#englishMarkdownReplyShowsItsShape"
+          # 7. Cold start with the network off, and the way back through the older rows.
+          - name: offline
+            methods: "WalkTest#offlineStillShowsTheConversation"
+          # 8. The composer: a long draft, the slash list, the emoji search.
+          - name: composer
+            methods: "WalkTest#tokenCounterShowsOnALongDraft WalkTest#slashListsTheTwoCommands WalkTest#emojiPickerOpensAndSearches"
+          # 9. The surfaces around the chat: sidebar and task composer, message menu, voice, the
+          #    notification explainer, the widget.
+          - name: surfaces
+            methods: "WalkTest#sidebarSectionsAndTaskComposer WalkTest#messageMenuOffersTheActions WalkTest#voiceRowShowsItsStates WalkTest#notificationExplainerOpens WalkTest#widgetShowsTheLastAnswer"
+          # 10. Text and pixels: both languages, and the guard that refuses a frame with no ink.
+          - name: text
+            methods: "WalkTest#skillsListInBothLanguages WalkTest#pixelGuardRefusesWhatIsNotDrawn"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept the Android SDK licences
+        run: |
+          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: Give the emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cache the Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: A throwaway key, only so the emulator can install the release build
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
+            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+
+      - name: The walk token must be a secret
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        run: |
+          if [ -z "$WALK_TOKEN" ]; then
+            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot build."
+            exit 1
+          fi
+
+      - name: Build the release APK and its test APK
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+        run: |
+          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+            -PbridgeToken="$BRIDGE_TOKEN" \
+            assembleRelease assembleReleaseAndroidTest --console=plain
+
+      - name: Walk the ${{ matrix.name }} path
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          ram-size: 4096
+          cores: 2
+          script: bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
+
+      # Every walk keeps its own pictures and its own log, so a defect comes back with the frame and
+      # the step that produced it, and the ten grids can be read side by side.
+      - name: Keep what the ${{ matrix.name }} walk saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walks-${{ matrix.name }}
+          path: |
+            screenshots/
+            instrumentation.txt
+            link.txt
+            logcat.txt
+            activities.txt
+          if-no-files-found: warn
+          retention-days: 2
