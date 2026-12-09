@@ -1,14 +1,19 @@
 name: walk-devices
 
-# One fixed journey, the same on every phone shape: hand the app its link, open
-# every screen, open the مقر card and its browser door, then photograph the three
-# moments every walk photographs. The only thing that changes between jobs is the
-# device: a Pixel 5, a small Nexus One and a 7-inch Nexus 7, on two Android
-# versions. A layout that only breaks on one of them turns that job red instead of
-# reaching his phone. Nothing here talks to a model; the journey is WalkTest's own.
+# The same fixed journey on more than one phone shape, so a layout or a surface that only breaks
+# on a small screen, a tablet or another Android version turns a job red instead of reaching his
+# phone. Nothing here talks to a model; the journey is WalkTest's own.
 #
-# workflow_dispatch only appears once this file is on the default branch, so until
-# then a push to this branch is the trigger: git push origin walk-devices
+# Three things this run exists to answer, all of them from run 48419643243:
+#   1. the مقر room came back as a flat white panel on the Pixel 5, so the same test runs with the
+#      emulator's GPU in two modes and the frame is compared between them;
+#   2. the start frame was the launcher, and on API 30 the app's own shots could not be pulled, so
+#      ci/devices.sh waits for the app and roots the phone before pulling;
+#   3. the 480x800 phone never reached the settings screen, and the same phone now runs again with
+#      a picture of the step, plus a run with the system locale in Arabic.
+#
+# workflow_dispatch only appears once this file is on the default branch, so until then a push to
+# this branch is the trigger: git push origin walk-devices
 on:
   push:
     branches: [ 'walk-devices' ]
@@ -18,9 +23,8 @@ concurrency:
   group: walk-devices-${{ github.ref }}
   cancel-in-progress: true
 
-# contents: write is only for the frames step at the end, which puts the pictures
-# on this branch so they can be looked at. A push made with GITHUB_TOKEN does not
-# start another run.
+# contents: write is only for the frames step at the end, which puts the pictures on this branch so
+# they can be opened without a GitHub sign-in. A push made with GITHUB_TOKEN starts no new run.
 permissions:
   contents: write
 
@@ -28,21 +32,46 @@ jobs:
   walk:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 5
       matrix:
         include:
-          - name: pixel5-api34
+          # The مقر room, on the device that showed it blank, in both GPU modes.
+          - name: pixel5-gpu-swiftshader
             api: 34
             profile: pixel_5
+            gpu: swiftshader_indirect
+            locale: ''
+            methods: "WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+          - name: pixel5-gpu-host
+            api: 34
+            profile: pixel_5
+            gpu: host
+            locale: ''
+            methods: "WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+          # The 480x800 phone, again, with a picture of the step that failed.
           - name: nexusone-api30
             api: 30
             profile: Nexus One
+            gpu: swiftshader_indirect
+            locale: ''
+            methods: "WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+          # The same phone with the system locale in Arabic: RTL mirroring and insets.
+          - name: nexusone-ar-eg
+            api: 30
+            profile: Nexus One
+            gpu: swiftshader_indirect
+            locale: ar-EG
+            methods: "WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+          # The tablet, which passed, kept as the regression that proves a fix does not break it.
           - name: nexus7-api30
             api: 30
             profile: Nexus 7
+            gpu: swiftshader_indirect
+            locale: ''
+            methods: "WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
     steps:
       - uses: actions/checkout@v4
 
@@ -111,27 +140,27 @@ jobs:
             -PbridgeToken="$BRIDGE_TOKEN" \
             assembleRelease assembleReleaseAndroidTest --console=plain
 
-      - name: Walk the same journey on ${{ matrix.name }}
+      - name: Walk on ${{ matrix.name }} (gpu ${{ matrix.gpu }})
         uses: reactivecircus/android-emulator-runner@v2
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          LOCALE: ${{ matrix.locale }}
         with:
           api-level: ${{ matrix.api }}
           target: default
           arch: x86_64
           profile: ${{ matrix.profile }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          emulator-boot-timeout: 480
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -partition-size 4096
           ram-size: 4096
           cores: 2
           script: |
-            echo "device: $(adb shell getprop ro.product.model | tr -d '\r') / api $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            adb shell wm size
-            adb shell wm density
-            bash ci/walks.sh ${{ matrix.name }} "WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+            echo "gpu: ${{ matrix.gpu }}"
+            bash ci/devices.sh ${{ matrix.name }} "${{ matrix.methods }}"
 
-      # A picture that is missing, tiny, blank, or the same as another one is a
-      # failed walk: a screen that drew nothing is a defect, not a pass.
+      # A picture that is missing, tiny, blank, or the same as another one is a failed walk: a
+      # screen that drew nothing is a defect, not a pass.
       - name: Look at the pictures
         if: always()
         run: |
@@ -197,9 +226,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-      # The artifacts need a sign-in to download, so the frames are also put on
-      # this branch where they can be opened in a browser. Test-thread pictures
-      # only; nothing of his own conversation is in them.
+      # The artifacts need a sign-in to download, so the frames are also put on this branch where
+      # they can be opened in a browser. Test-thread pictures only.
       - name: Put the frames on this branch
         if: always()
         continue-on-error: true
