@@ -905,7 +905,14 @@ class WalkTest {
         }
         swipeUp()
         Thread.sleep(600)
+        // The frame is the point of this test, so a missing one fails the test itself: run
+        // 48337331597 passed every test and then failed the run afterwards because 20-md-en-reply was
+        // never shot, which is a test reporting success without the artefact it exists to produce.
         shot(if (shaped) "20-md-en-reply" else "fail-md-en-reply")
+        assertTrue(
+            "the English markdown reply never came back in a shape: no heading and no bullet inside 90 s",
+            shaped
+        )
         switchLanguage()
     }
 
