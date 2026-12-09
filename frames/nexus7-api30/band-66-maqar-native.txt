@@ -1,0 +1,1 @@
+band 20%-80% of 800x1280: 12650 samples, 1 distinct greys, luminance 255..255, ok=false
