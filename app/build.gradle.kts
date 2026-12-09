@@ -130,7 +130,10 @@ dependencies {
     // Crashlytics and Performance are held back: they broke the provider unit tests on the
     // release classpath. They come back once the APK is out and the cause is fixed.
     // Leaks are caught in debug, before they become a slow app.
-    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+    // LeakCanary is debug-only and was the one dependency that failed a build from a registry rate
+    // limit (Maven Central 429), not from our code. The app is delivered as a debug-type build, so a
+    // dependency that can stop the build and cannot ship is not worth carrying.
+    // debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.test:core:1.6.1")
