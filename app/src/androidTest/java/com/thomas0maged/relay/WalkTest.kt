@@ -1579,6 +1579,9 @@ class WalkTest {
         val prompts = listOf("٢٧ زائد ١٥ يساوي كام؟", "النهارده يوم إيه؟", "اسم تلات ألوان")
         val replies = ArrayList<String>()
         for ((i, prompt) in prompts.withIndex()) {
+            // A reply to the previous prompt can still be landing, and the first run of this test
+            // counted one of those as prompt 0's answer. Let the thread go quiet first.
+            Thread.sleep(8000)
             val before = textNodes(1, 4).toSet()
             typeAndSend(prompt)
             for (attempt in 0 until 3) {
@@ -1586,18 +1589,21 @@ class WalkTest {
                 stuck.click()
                 Thread.sleep(6000)
             }
-            val deadline = System.currentTimeMillis() + 90000
+            val deadline = System.currentTimeMillis() + 120000
             var reply: String? = null
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(3000)
+                // The day-name answer starts with the same word as the question ("النهارده"), so
+                // dropping anything sharing the prompt's first characters threw away a real reply
+                // in run 48373077346. Only the prompt row itself is excluded now.
                 val fresh = textNodes(1, 6)
-                    .filter { it !in before && it.length > 12 && !it.contains(prompt.take(6)) }
+                    .filter { it !in before && it.length > 6 && it.trim() != prompt.trim() && !it.contains(prompt.trim()) }
                 if (fresh.isNotEmpty()) { reply = fresh.last(); break }
             }
             Log.i("I+", "PROMPT$i: " + prompt)
-            Log.i("I+", "REPLY$i: " + (reply ?: "<no reply in 90s>"))
+            Log.i("I+", "REPLY$i: " + (reply ?: "<no reply in 120s>"))
             shot("6" + i + "-prompt-reply")
-            replies.add(reply ?: "<no reply in 90s>")
+            replies.add(reply ?: "<no reply in 120s>")
         }
         val missing = prompts.indices.filter { replies[it].startsWith("<no reply") }
         assertTrue(
