@@ -927,8 +927,19 @@ class WalkTest {
             "the Muse composer did not come up",
             device.wait(Until.hasObject(By.text("Settings")), 30000)
         )
+        // The network has to be on for this frame: a picture of three "not sent" rows reads as a
+        // broken send button, whatever it actually proves about the offline state.
+        netOn()
+        Thread.sleep(3000)
         typeAndSend("فحص سكن ميوز")
-        Thread.sleep(2500)
+        // Wait until the row carries a clock instead of "not sent", so the frame shows a message
+        // that went out, and give the reply time to land under it.
+        val until = System.currentTimeMillis() + 60000
+        while (System.currentTimeMillis() < until && !device.hasObject(By.textContains("·"))) {
+            Thread.sleep(1500)
+        }
+        Thread.sleep(20000)
+        shot("36-skin-muse-sent")
         shot("35-skin-muse")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
