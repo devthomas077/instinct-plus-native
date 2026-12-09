@@ -302,7 +302,7 @@ class WalkTest {
     // still said «بينزل 63 من 64 ميجا · 98٪», and 29 was the other way round. So a verdict on a
     // frame is read from the pixels, never from the tree alone; the tree is for exact strings once
     // the pixels have shown what is on screen.
-    private fun shot(name: String) {
+    private fun shot(name: String): android.graphics.Bitmap {
         device.waitForIdle()
         Thread.sleep(900)
         val bmp = instr.uiAutomation.takeScreenshot()
@@ -314,6 +314,41 @@ class WalkTest {
             }
         } catch (e: Exception) { }
         assertTrue("$name came out blank", drawn(bmp))
+        return bmp
+    }
+
+    /**
+     * How much of the middle of the screen is anything but its most common colour, 0.0 to 1.0.
+     *
+     * A screen of chrome around an empty surface passes [drawn] and every text assertion the walk
+     * has: the title and the buttons are real, and the void between them is one flat colour. This
+     * measures the part that is supposed to be the drawing, so "the room is blank" is a number the
+     * walk can fail on instead of something only a person looking at the picture would catch.
+     */
+    private fun roomInk(bmp: android.graphics.Bitmap): Double {
+        val x0 = (bmp.width * 0.05).toInt()
+        val x1 = (bmp.width * 0.95).toInt()
+        val y0 = (bmp.height * 0.18).toInt()
+        val y1 = (bmp.height * 0.82).toInt()
+        val counts = HashMap<Int, Int>()
+        var total = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                // Colours are grouped into 16 levels per channel: a renderer's shading survives it,
+                // compression noise does not count as ink.
+                val p = bmp.getPixel(x, y)
+                val q = (p and 0xF0F0F0) or ((p shr 4) and 0x0F0F0F)
+                counts[q] = (counts[q] ?: 0) + 1
+                total++
+                x += 3
+            }
+            y += 3
+        }
+        if (total == 0) return 0.0
+        val top = counts.values.maxOrNull() ?: 0
+        return (total - top).toDouble() / total
     }
 
     /** A picture of one colour is not a screen; a crash or a blank frame fails the build. */
@@ -358,7 +393,12 @@ class WalkTest {
         // the walk green (run 48340719266), because "every screen" stopped at the seven below.
         openHeaderSheet()
         tap("الإعدادات")
-        waitFor("settings screen", "الحساب")
+        // «الحساب» is the third group of a long scrolling list, not the top of it. On a 480 x 800
+        // screen it is not composed at all until the list is scrolled, so waiting for it made a
+        // healthy settings screen read as a missing one (device matrix, nexusone-api30). The screen
+        // is identified by its own first row, and the group is then scrolled into view.
+        waitFor("settings screen", "Relay link")
+        assertTrue("the settings screen has no account group", scrollToText("الحساب", 20000))
         shot("03b-settings")
         tap("رجوع")
 
@@ -1747,8 +1787,17 @@ class WalkTest {
         tapContaining("المقر")
         val room = device.wait(Until.hasObject(By.textContains("نسخة المتصفح")), 30000)
         Thread.sleep(3500) // Filament needs more than one frame before the pixels mean anything
-        shot(if (room) "66-maqar-native" else "fail-maqar-native")
+        val frame = shot(if (room) "66-maqar-native" else "fail-maqar-native")
         assertTrue("the المقر card did not open the room the app draws", room)
+        // The chrome being there says nothing about the surface under it: this walk stayed green
+        // over a white void twice. So the drawing itself is measured, and the number is kept next
+        // to the frame it came from.
+        val ink = roomInk(frame)
+        val said = device.hasObject(By.textContains("مش قادر يرسم"))
+        FileOutputStream(File(File(ctx.getExternalFilesDir(null), "shots"), "66-maqar-ink.txt")).use {
+            it.write(("roomInk=" + ink + " fallbackSaid=" + said + " px=" + frame.width + "x" + frame.height).toByteArray())
+        }
+        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02 || said)
 
         // The browser stays behind it, with the link he gave.
         tapContaining("نسخة المتصفح")

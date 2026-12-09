@@ -1,6 +1,7 @@
 package com.thomas0maged.relay.ui.maqar
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
@@ -26,7 +27,7 @@ import kotlin.math.sin
  * the geometry is built here, so the room opens with the phone offline.
  */
 @Composable
-fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier) {
+fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () -> Unit = {}) {
     val engine = rememberEngine()
     val materials = rememberMaterialLoader(engine)
     val nodes = rememberNodes { addAll(build(scene, engine, materials)) }
@@ -35,6 +36,10 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier) {
     val cameraNode = rememberCameraNode(engine) { position = eye }
     // Orbit and pinch come from the library's own manipulator, aimed at the floor centre.
     val manipulator = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = target)
+    // A frame that actually reached the screen is the only proof the renderer works: an engine can
+    // be created and still draw nothing, and a surface with no frame in it looks like a loading
+    // state. The screen watches this and says so instead of leaving a white void.
+    val drawn = remember { intArrayOf(0) }
     Scene(
         modifier = modifier,
         engine = engine,
@@ -44,7 +49,23 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier) {
         cameraManipulator = manipulator,
         // The camera node's world transform is only committed once the view exists, so the aim is
         // set there rather than in the builder, where it would be computed from the origin.
-        onViewCreated = { cameraNode.lookAt(target) }
+        onViewCreated = {
+            cameraNode.lookAt(target)
+            android.util.Log.i(
+                "MaqarProbe",
+                "view created: nodes=" + nodes.size + " ready=" + uiHelper.isReadyToRender +
+                    " eye=" + eye.x + "," + eye.y + "," + eye.z
+            )
+        },
+        onFrame = {
+            drawn[0]++
+            if (drawn[0] == 1) {
+                android.util.Log.i("MaqarProbe", "first frame")
+                onDrawn()
+            } else if (drawn[0] % 60 == 0) {
+                android.util.Log.i("MaqarProbe", "frames=" + drawn[0] + " ready=" + uiHelper.isReadyToRender)
+            }
+        }
     )
 }
 

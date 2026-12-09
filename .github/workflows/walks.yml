@@ -57,6 +57,12 @@ jobs:
           # 10. Text and pixels: both languages, and the guard that refuses a frame with no ink.
           - name: text
             methods: "WalkTest#skillsListInBothLanguages WalkTest#pixelGuardRefusesWhatIsNotDrawn"
+          # 11. The smallest screen the app supports. «الحساب» is the third group of a scrolling
+          #     list, so this is the device that shows whether a deep row is still reachable.
+          - name: small
+            api: 30
+            profile: nexusone
+            methods: "WalkTest#everyScreenOpens WalkTest#settingsHasTheThreeGroups WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
     steps:
       - uses: actions/checkout@v4
 
@@ -130,10 +136,10 @@ jobs:
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
         with:
-          api-level: 34
+          api-level: ${{ matrix.api || 34 }}
           target: default
           arch: x86_64
-          profile: pixel_5
+          profile: ${{ matrix.profile || 'pixel_5' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
           ram-size: 4096

@@ -49,7 +49,9 @@ data class MaqarScene(
     val floorDepth: Float = 8.4f,
     val floorColour: Int = 0xFFFBF8F5.toInt(),
     val gridPitch: Float = 0.6f,
-    val gridColour: Int = 0x0D251F21,
+    // The web draws the grid at 5% alpha on a 1000 x 520 px stage. At phone size the same alpha is
+    // invisible, so the native frame carries it at 24%: the line is the same colour, only legible.
+    val gridColour: Int = 0x3D251F21,
     val wallHeight: Float = 2.8f,
     val wallThickness: Float = 0.15f,
     val wallColour: Int = 0xFFF3EEEA.toInt(),
@@ -79,8 +81,8 @@ object MaqarSpec {
      * wall starts at z 4.800), so it stays as measured until the zones move.
      */
     fun rooms(): List<MaqarPlate> = listOf(
-        MaqarPlate("reception", "الاستقبال", 0.600f, 6.300f, 2.550f, 1.500f, 0x08251F21),
-        MaqarPlate("meeting", "غرفة الاجتماعات", 6.150f, 6.300f, 4.650f, 1.500f, 0x08251F21),
+        MaqarPlate("reception", "الاستقبال", 0.600f, 6.300f, 2.550f, 1.500f, 0x26251F21),
+        MaqarPlate("meeting", "غرفة الاجتماعات", 6.150f, 6.300f, 4.650f, 1.500f, 0x26251F21),
         MaqarPlate("board", "لوحة المهام", 3.375f, 6.300f, 2.550f, 1.500f, 0xFFFFFFFF.toInt())
     )
 
