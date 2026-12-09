@@ -82,7 +82,11 @@ jobs:
           BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
           set -o pipefail
-          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+          # The Kotlin compiler has twice died inside IR lowering on these runners while the same
+          # code built fine in a sibling job. That is a memory-shaped crash, so the build gets a
+          # heap of its own instead of the runner default.
+          gradle -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
             -PbridgeToken="$BRIDGE_TOKEN" \
             assembleRelease assembleReleaseAndroidTest --console=plain 2>&1 | tee build.txt
 
@@ -91,9 +95,21 @@ jobs:
       - name: Say why the build failed
         if: failure()
         run: |
-          grep -E "^e: |FAILURE: |error: " build.txt | head -20 | while IFS= read -r line; do
-            echo "::error::build: $line"
-          done || true
+          if [ ! -f build.txt ]; then
+            echo "::error::build: no build.txt was written, so the build died before Gradle said anything"
+            exit 0
+          fi
+          matched=$(grep -E "^e: |FAILURE: |error: " build.txt | head -20 || true)
+          if [ -n "$matched" ]; then
+            printf '%s\n' "$matched" | while IFS= read -r line; do
+              echo "::error::build: $line"
+            done
+          else
+            echo "::warning::the build failed with no compiler line; its last output follows"
+            tail -25 build.txt | while IFS= read -r line; do
+              echo "::error::build tail: $line"
+            done
+          fi
 
       - name: Hand the APKs to the devices
         uses: actions/upload-artifact@v4
