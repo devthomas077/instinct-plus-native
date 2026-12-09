@@ -387,7 +387,13 @@ class Repo(context: Context) {
         try {
         withContext(Dispatchers.IO) { store.claimed(m.id) }
         try {
-            val r = api.send(m.body, null, m.quoteId)
+            // The call is blocking and Android refuses network on the main thread. This path is
+            // reached from the skin composers (vm.send) and from retry -> flush, both of which run on
+            // the main dispatcher, so every send from Muse, LastChat and MiniChat threw
+            // NetworkOnMainThreadException and was marked "not sent" without a packet leaving the
+            // phone (run 48358400720, logcat: send failed | NetworkOnMainThreadException).
+            // streamText wraps itself in IO, which is why the classic composer never showed this.
+            val r = withContext(Dispatchers.IO) { api.send(m.body, null, m.quoteId) }
             onStage?.invoke("اتصال")
             withContext(Dispatchers.IO) {
                 store.delete(m.id)

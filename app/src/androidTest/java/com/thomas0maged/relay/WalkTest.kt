@@ -739,10 +739,24 @@ class WalkTest {
         val original = prefs().getString("theme", "") ?: ""
         var lastTheme = original
         for (label in labels) {
-            val row = device.findObject(By.text("○ " + label))
-                ?: device.findObject(By.text("● " + label))
-                ?: continue
-            row.click()
+            // The rows sit in a long settings list: the tree can hold a row that is not on the frame,
+            // and a click on it lands where the row is not. Run 48358400720 tapped «الداكن الأصلي»
+            // this way and the pref never moved. Bring it on screen first, then tap.
+            var row: androidx.test.uiautomator.UiObject2? = null
+            var tries = 0
+            while (row == null && tries < 5) {
+                val found = device.findObject(By.text("○ " + label))
+                    ?: device.findObject(By.text("● " + label))
+                if (found != null) {
+                    val b = try { found.visibleBounds } catch (e: Throwable) { null }
+                    val onFrame = b != null && b.height() > 2 && b.top >= 0 && b.bottom <= device.displayHeight
+                    if (onFrame) row = found else smallSwipeUp()
+                }
+                tries++
+                if (row == null) Thread.sleep(400)
+            }
+            assertTrue("the theme row «" + label + "» never came on screen to be tapped", row != null)
+            row!!.click()
             var applied = false
             val until = System.currentTimeMillis() + 15000
             while (System.currentTimeMillis() < until && !applied) {
