@@ -1596,9 +1596,16 @@ class WalkTest {
                 // The day-name answer starts with the same word as the question ("النهارده"), so
                 // dropping anything sharing the prompt's first characters threw away a real reply
                 // in run 48373077346. Only the prompt row itself is excluded now.
-                val fresh = textNodes(1, 6)
-                    .filter { it !in before && it.length > 6 && it.trim() != prompt.trim() && !it.contains(prompt.trim()) }
-                if (fresh.isNotEmpty()) { reply = fresh.last(); break }
+                // Status chips (" · بيتبعت", "ردّ بـ gem:flashlite") are fresh text nodes too, and in
+                // run 48376701654 two of those were captured as answers. The answer is the longest
+                // fresh node that is not the prompt row and not one of the app's own status chips.
+                val fresh = textNodes(1, 6).filter {
+                    it !in before && it.length > 6 && it.trim() != prompt.trim() &&
+                        !it.contains(prompt.trim()) && !it.contains("بيتبعت") &&
+                        !it.startsWith("·") && !it.contains("ردّ بـ")
+                }
+                val longest = fresh.maxByOrNull { it.length }
+                if (longest != null) { reply = longest; break }
             }
             Log.i("I+", "PROMPT$i: " + prompt)
             Log.i("I+", "REPLY$i: " + (reply ?: "<no reply in 120s>"))
