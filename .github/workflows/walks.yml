@@ -7,6 +7,10 @@ name: walks
 # A walk that finds nothing has to be able to find something, so each one runs real assertions and
 # its own test frames are kept beside the three grid frames.
 on:
+  # workflow_dispatch only works once this file is on the default branch, and nothing goes to main
+  # without an order. Until then a push to this branch is the trigger: git push origin net/link:ci/walks
+  push:
+    branches: [ 'ci/walks' ]
   workflow_dispatch:
 
 concurrency:
