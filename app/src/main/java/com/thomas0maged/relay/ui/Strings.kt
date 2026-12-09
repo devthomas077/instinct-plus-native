@@ -5,6 +5,7 @@ object Strings {
 
     private fun en(key: String) = when (key) {
         "online" -> "Connected"
+        "connecting" -> "Connecting..."
         "offline" -> "Offline - reading from this phone"
         "placeholder" -> "Message…"
         "send" -> "Send"
@@ -67,6 +68,7 @@ object Strings {
 
     private fun ar(key: String) = when (key) {
         "online" -> "متصل"
+        "connecting" -> "بيتصل..."
         "offline" -> "غير متصل — بتقرا من الجهاز"
         "placeholder" -> "اكتب رسالة…"
         "send" -> "إرسال"

@@ -543,7 +543,13 @@ fun ChatScreen(
                     .imePadding()
             ) {
                 Header(
-                    online = net.online,
+                    // Three states, not two: a link that just answered is not "offline" while the first
+                    // load is still running, and saying so on a working link reads as broken.
+                    netState = when {
+                        net.online -> "online"
+                        net.error != null -> "offline"
+                        else -> "connecting"
+                    },
                     lang = lang,
                     title = ui.text(lang, "app_title", ""),
                     onSwitchLang = { vm.toggleLang() },
@@ -1829,7 +1835,7 @@ internal fun prettyModelLabel(label: String): String {
 
 @Composable
 private fun Header(
-    online: Boolean,
+    netState: String,
     lang: String,
     title: String,
     onSwitchLang: () -> Unit,
@@ -1875,11 +1881,17 @@ private fun Header(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(if (online) Accent else TextDim)
+                        .background(
+                            when (netState) {
+                                "online" -> Accent
+                                "offline" -> Danger
+                                else -> TextDim
+                            }
+                        )
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = Strings.t(lang, if (online) "online" else "offline"),
+                    text = Strings.t(lang, netState),
                     color = TextDim,
                     fontSize = 11.5.sp
                 )
