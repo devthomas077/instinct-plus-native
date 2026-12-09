@@ -1,0 +1,133 @@
+package com.thomas0maged.relay.ui.maqar
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.Engine
+import io.github.sceneview.Scene
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberNodes
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * The one door into the renderer.
+ *
+ * Everything above this file speaks [MaqarScene]; everything below it is Filament, through
+ * SceneView. Swapping the engine means replacing this file and nothing else. Nothing is fetched:
+ * the geometry is built here, so the room opens with the phone offline.
+ */
+@Composable
+fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier) {
+    val engine = rememberEngine()
+    val materials = rememberMaterialLoader(engine)
+    val nodes = rememberNodes { addAll(build(scene, engine, materials)) }
+    val target = Position(scene.camera.target.x, scene.camera.target.y, scene.camera.target.z)
+    val eye = eyeFor(scene.camera, target)
+    val cameraNode = rememberCameraNode(engine) { position = eye }
+    // Orbit and pinch come from the library's own manipulator, aimed at the floor centre.
+    val manipulator = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = target)
+    Scene(
+        modifier = modifier,
+        engine = engine,
+        materialLoader = materials,
+        childNodes = nodes,
+        cameraNode = cameraNode,
+        cameraManipulator = manipulator,
+        // The camera node's world transform is only committed once the view exists, so the aim is
+        // set there rather than in the builder, where it would be computed from the origin.
+        onViewCreated = { cameraNode.lookAt(target) }
+    )
+}
+
+/** Section 9: the camera stands on the orbit at the spec's elevation and yaw, looking at the target. */
+private fun eyeFor(camera: MaqarCamera, target: Position): Position {
+    val elevation = Math.toRadians(camera.elevationDeg.toDouble())
+    val yaw = Math.toRadians(camera.yawDeg.toDouble())
+    val radius = camera.distance * cos(elevation)
+    return Position(
+        target.x + (radius * sin(yaw)).toFloat(),
+        target.y + (camera.distance * sin(elevation)).toFloat(),
+        target.z + (radius * cos(yaw)).toFloat()
+    )
+}
+
+private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader): List<Node> {
+    val out = mutableListOf<Node>()
+
+    fun block(size: Size, centre: Position, colour: Int, roughness: Float = 0.9f) {
+        out += CubeNode(
+            engine = engine,
+            size = size,
+            center = centre,
+            materialInstance = materials.createColorInstance(Color(colour), metallic = 0f, roughness = roughness)
+        )
+    }
+
+    val w = scene.floorWidth
+    val d = scene.floorDepth
+    val cx = w / 2f
+    val cz = d / 2f
+
+    // Section 1: the slab, its top face at y = 0, and the 0.600 m grid drawn as 0.010 m strips
+    // rather than a texture, which is what the web does.
+    block(Size(w, 0.1f, d), Position(cx, -0.05f, cz), scene.floorColour)
+    var x = 0f
+    while (x <= w + 0.001f) {
+        block(Size(0.01f, 0.002f, d), Position(x, 0.001f, cz), scene.gridColour)
+        x += scene.gridPitch
+    }
+    var z = 0f
+    while (z <= d + 0.001f) {
+        block(Size(w, 0.002f, 0.01f), Position(cx, 0.001f, z), scene.gridColour)
+        z += scene.gridPitch
+    }
+
+    // Section 1: perimeter walls inside the floor edge, 2.800 m high and 0.150 m thick.
+    val t = scene.wallThickness
+    val h = scene.wallHeight
+    val wallY = h / 2f
+    block(Size(0.15f, h, d - 2 * t), Position(t / 2f, wallY, cz), scene.wallColour)
+    block(Size(0.15f, h, d - 2 * t), Position(w - t / 2f, wallY, cz), scene.wallColour)
+    block(Size(w, h, t), Position(cx, wallY, d - t / 2f), scene.wallColour)
+
+    // The south wall carries the door at x 0.900-1.800, so it is built in two pieces with a lintel
+    // over the opening. The leaf and its frame sit inside the opening.
+    val doorFrom = 0.9f
+    val doorTo = 1.8f
+    val doorH = 2.1f
+    block(Size(doorFrom, h, t), Position(doorFrom / 2f, wallY, t / 2f), scene.wallColour)
+    block(Size(w - doorTo, h, t), Position((doorTo + w) / 2f, wallY, t / 2f), scene.wallColour)
+    block(Size(doorTo - doorFrom, h - doorH, t), Position((doorFrom + doorTo) / 2f, doorH + (h - doorH) / 2f, t / 2f), scene.wallColour)
+    block(Size(doorTo - doorFrom - 0.08f, doorH - 0.04f, 0.05f), Position((doorFrom + doorTo) / 2f, (doorH - 0.04f) / 2f, t / 2f), scene.doorColour)
+    block(Size(0.06f, doorH, t), Position(doorFrom + 0.03f, doorH / 2f, t / 2f), scene.doorFrameColour)
+    block(Size(0.06f, doorH, t), Position(doorTo - 0.03f, doorH / 2f, t / 2f), scene.doorFrameColour)
+    block(Size(doorTo - doorFrom, 0.06f, t), Position((doorFrom + doorTo) / 2f, doorH - 0.03f, t / 2f), scene.doorFrameColour)
+
+    // Two window bands on the north wall, 1.600 x 1.200 m with a 0.900 m sill. They are panes on
+    // the wall's inner face, not holes in it: the wall is one box, so the band reads as glass
+    // without cutting the geometry in this phase.
+    for (from in listOf(1.2f, 7.6f)) {
+        block(Size(1.6f, 1.2f, 0.02f), Position(from + 0.8f, 1.5f, d - t - 0.01f), scene.glassColour, roughness = 0.2f)
+    }
+
+    // Section 2: the room plates, 0.020 m thick so they sit on the slab without z-fighting.
+    for (plate in scene.plates) {
+        block(
+            Size(plate.width, 0.02f, plate.depth),
+            Position(plate.x + plate.width / 2f, 0.011f, plate.z + plate.depth / 2f),
+            plate.colour,
+            roughness = 0.9f
+        )
+    }
+
+    return out
+}

@@ -97,6 +97,10 @@ dependencies {
     // The المقر has to open top-level in a browser that has his session: its link answers
     // x-frame-options: DENY and frame-ancestors 'none', so an embedded WebView cannot show it.
     implementation("androidx.browser:browser:1.8.0")
+    // The native المقر: Filament through SceneView. 2.3.0 is the newest release built against this
+    // project's Kotlin (2.0.21) and Compose (1.7.x); 2.3.1 and later need Kotlin 2.2+ metadata and
+    // 3.x/4.x need Compose 2026.x, which would mean moving the whole toolchain to draw boxes.
+    implementation("io.github.sceneview:sceneview:2.3.0")
     // Lint refuses the ActivityResult APIs on an old fragment; this pins a current one.
     implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -319,8 +319,8 @@ fun MoreScreen(
         Card(clickable = true, onClick = onOpenMaqar) {
             Text(if (lang == "ar") "المقر" else "The Maqar", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
-                if (lang == "ar") "بيفتح في المتصفح اللي عليه جلستك، مش جوه التطبيق"
-                else "Opens in the browser that has your session, not inside the app",
+                if (lang == "ar") "التطبيق بيرسمه بنفسه، ومن جواه فيه زرار للمتصفح"
+                else "The app draws it itself, with a browser door inside",
                 color = TextDim, fontSize = 12.sp
             )
         }

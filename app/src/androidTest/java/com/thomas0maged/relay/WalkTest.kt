@@ -1736,66 +1736,50 @@ class WalkTest {
      * the app for the browser and back returns, and a missing link is said out loud.
      */
     @Test
-    fun theMaqarOpensInTheBrowserAndBackReturnsToTheApp() {
+    fun theMaqarDrawsItselfAndTheBrowserDoorStillWorks() {
         ensureChat()
 
-        // Case 1: the link he actually uses. No pref at all, so the app's own fixed link is what
-        // the door opens. The file behind it is private and needs his browser session, so a sign-in
-        // page is a correct answer here; what the frame has to show is the browser holding HIS
-        // address, not an app screen.
+        // The room itself: the phone draws it, so the card no longer leaves the app. The frame has
+        // to show the office drawn by the app, not a browser and not a blank surface.
         prefs().edit().remove("maqar.url").commit()
-        val real = maqarLeftTheApp()
-        if (real) {
-            Thread.sleep(2500)
-            shot("66-maqar-real")
-            device.pressBack()
-            assertTrue("back from the browser did not return to the app", device.wait(Until.hasObject(By.text("☰")), 25000))
-        } else {
-            shot("fail-maqar-real")
-        }
-        assertTrue("the fixed المقر link did not open a browser", real)
-
-        // Case 2: a plain test address, so the door is proven with a page that cannot be confused
-        // with a session problem.
-        prefs().edit().putString("maqar.url", "https://example.com").commit()
-        val left = maqarLeftTheApp()
-        if (left) {
-            Thread.sleep(2500)
-            shot("64-maqar-browser")
-            device.pressBack()
-            Thread.sleep(2000)
-            val back = device.wait(Until.hasObject(By.text("☰")), 25000)
-            shot(if (back) "64b-maqar-back" else "fail-maqar-back")
-            assertTrue("back from the browser did not return to the app", back)
-        } else {
-            val said = device.hasObject(By.textContains("المقر مفتحش"))
-            shot(if (said) "64-maqar-nobrowser" else "fail-maqar-nothing")
-            assertTrue("tapping المقر neither opened a browser nor said why", said)
-        }
-
-        // Case 3: a link he cleared himself. The pref is set and empty, which is different from
-        // never set, and the screen says so instead of opening white.
-        prefs().edit().putString("maqar.url", "").commit()
         openMore()
         assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
         tapContaining("المقر")
-        val empty = device.wait(Until.hasObject(By.textContains("ملهوش لينك")), 15000)
-        shot(if (empty) "65-maqar-nolink" else "fail-maqar-nolink")
-        device.pressBack()
-        assertTrue("an empty link did not say so", empty)
-    }
+        val room = device.wait(Until.hasObject(By.textContains("نسخة المتصفح")), 30000)
+        Thread.sleep(3500) // Filament needs more than one frame before the pixels mean anything
+        shot(if (room) "66-maqar-native" else "fail-maqar-native")
+        assertTrue("the المقر card did not open the room the app draws", room)
 
-    /** Open the door from the more screen and say whether the app handed off to a browser. */
-    private fun maqarLeftTheApp(): Boolean {
-        openMore()
-        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
-        tapContaining("المقر")
+        // The browser stays behind it, with the link he gave.
+        tapContaining("نسخة المتصفح")
         var left = false
         val until = System.currentTimeMillis() + 25000
         while (System.currentTimeMillis() < until && !left) {
             left = device.currentPackageName != null && device.currentPackageName != ctx.packageName
             if (!left) Thread.sleep(500)
         }
-        return left
+        if (left) {
+            Thread.sleep(2500)
+            shot("66b-maqar-browser")
+            device.pressBack()
+            assertTrue("back from the browser did not return to the app", device.wait(Until.hasObject(By.text("☰")), 25000))
+            shot("66c-maqar-back")
+        } else {
+            shot("fail-maqar-browser")
+        }
+        assertTrue("the browser door inside the room did not leave the app", left)
+
+        // A link he cleared himself: the room still draws, because it needs no link at all, and the
+        // browser door says why it cannot open instead of showing white.
+        prefs().edit().putString("maqar.url", "").commit()
+        openMore()
+        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
+        tapContaining("المقر")
+        assertTrue("the room did not open the second time", device.wait(Until.hasObject(By.textContains("نسخة المتصفح")), 30000))
+        tapContaining("نسخة المتصفح")
+        val empty = device.wait(Until.hasObject(By.textContains("ملهوش لينك")), 15000)
+        shot(if (empty) "65-maqar-nolink" else "fail-maqar-nolink")
+        assertTrue("an empty link did not say so", empty)
+        device.pressBack()
     }
 }

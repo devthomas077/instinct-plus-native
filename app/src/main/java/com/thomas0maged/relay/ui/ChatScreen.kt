@@ -302,6 +302,7 @@ fun ChatScreen(
     var arcLoading by remember { mutableStateOf(false) }
     var arcAllMode by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
+    var showRoom by remember { mutableStateOf(false) }
     var showMaqar by remember { mutableStateOf(false) }
     var maqarWhy by remember { mutableStateOf("") }
     var arcFiles by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcFile>?>(null) }
@@ -470,11 +471,11 @@ fun ChatScreen(
                 // The المقر opens in the phone's browser (Custom Tab), because its link forbids
                 // being framed and needs the session the browser already has. The in-app screen is
                 // kept for the two cases that need saying out loud: no link yet, and it did not open.
+                // The card opens the room the phone draws itself. The browser is still one tap
+                // away inside that screen, for as long as the web build shows more than this one.
                 onOpenMaqar = {
                     showMore = false
-                    val u = maqarUrl(ui, ctx, lang)
-                    val why = if (u.isBlank()) "مفيش لينك متظبط" else openMaqar(ctx, u)
-                    if (why != null) { maqarWhy = why; showMaqar = true }
+                    showRoom = true
                 },
                 models = models,
                 quota = quota,
@@ -486,6 +487,19 @@ fun ChatScreen(
                 themeMode = themeMode,
                 onThemeName = { n -> themeName = n; Prefs.put(ctx, "theme.name", n) },
                 onThemeMode = { m -> themeMode = m; Prefs.put(ctx, "theme.mode", m) }
+            )
+            return@CompositionLocalProvider
+        }
+        if (showRoom) {
+            MaqarRoom(
+                lang = lang,
+                onExit = { showRoom = false },
+                onBrowser = {
+                    val u = maqarUrl(ui, ctx, lang)
+                    val why = if (u.isBlank()) "مفيش لينك متظبط" else openMaqar(ctx, u)
+                    showRoom = false
+                    if (why != null) { maqarWhy = why; showMaqar = true }
+                }
             )
             return@CompositionLocalProvider
         }
