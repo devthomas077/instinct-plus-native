@@ -233,6 +233,33 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
 
     fun loadOlder() = viewModelScope.launch { repo.older() }
 
+    /**
+     * The chat reached its top. WhatsApp loads the page above by itself there, and so does this:
+     * a conversation with hundreds of rows opens at the bottom, so a row at the very top would
+     * never be seen. The guard is the point: while one page is in flight, further arrivals at the
+     * top ask for nothing, so one scroll cannot queue the same page three times.
+     */
+    fun reachedTop() {
+        if (olderInFlight) return
+        olderInFlight = true
+        _olderRequests.value = _olderRequests.value + 1
+        viewModelScope.launch {
+            try {
+                repo.older()
+            } catch (e: Exception) {
+                // Offline, the phone holds what it holds; the row at the top stays as the way to ask.
+            } finally {
+                olderInFlight = false
+            }
+        }
+    }
+
+    private val _olderRequests = MutableStateFlow(0)
+
+    /** Pages asked for by reaching the top. Read by the test that keeps the guard honest. */
+    val olderRequests: StateFlow<Int> = _olderRequests
+    private var olderInFlight = false
+
     /** Normal / Balanced / Deep, remembered on the phone like the model pick. */
     private val _effort = MutableStateFlow(Prefs.get(context, "effort", EFFORT_NORMAL))
     val effort: StateFlow<String> = _effort

@@ -226,6 +226,14 @@ fun ChatScreen(
             applyTheme(Prefs.get(ctx, "theme", THEME_OLED))
         }
     }
+    // Reaching the top of the chat loads the page above by itself, the way WhatsApp does. The
+    // «عرض الرسائل الأقدم» row stays: it is the visible way to ask for that page when a tap is
+    // easier than a scroll, and the way back in if the automatic load had nothing to give.
+    val atTopOfChat = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24
+    LaunchedEffect(atTopOfChat) {
+        if (atTopOfChat) vm.reachedTop()
+    }
+
     // "فكر أعمق" lasts one message: as soon as his own message is on the list, the level goes back.
     LaunchedEffect(messages.size) {
         if (deeperOnce && messages.any { it.isOut }) {
