@@ -88,6 +88,10 @@ fun MaqarRenderer(
  * view's own bitmap is read back once after ninety frames: a picture of one colour means the room
  * has nothing in it, and the screen says so instead of showing a white rectangle.
  */
+/** Frame numbers at which the view is photographed: early, then further out while it is empty. */
+private val ATTEMPTS = setOf(2, 4, 6, 10, 20, 40, 70, 100)
+private const val LAST_ATTEMPT = 100
+
 private class MaqarGl(
     private val ctx: Context,
     private val spec: MaqarScene,
@@ -106,6 +110,7 @@ private class MaqarGl(
     private var swapChain: SwapChain? = null
     private var running = false
     private var frames = 0
+    private var refused = 0
     private var checked = false
     private var texture: TextureView? = null
 
@@ -175,7 +180,13 @@ private class MaqarGl(
 
     private fun draw(frameTimeNanos: Long) {
         val swap = swapChain ?: return
-        if (!renderer.beginFrame(swap, frameTimeNanos)) return
+        if (!renderer.beginFrame(swap, frameTimeNanos)) {
+            // A swapchain that is not ready is not a blank room, and the difference matters: this
+            // count is the only way to tell "slow" from "stalled" from the log alone.
+            refused++
+            if (refused <= 3) android.util.Log.i("MaqarProbe", "beginFrame refused #" + refused)
+            return
+        }
         renderer.render(view)
         renderer.endFrame()
         frames++
@@ -188,17 +199,29 @@ private class MaqarGl(
                     " rotation " + r.x + "," + r.y + "," + r.z
             )
         }
-        if (frames == 90 && !checked) {
-            checked = true
-            readBack()
-        }
+        // The emulator draws this room at a few frames a second, so a readback that waits for a
+        // round number of frames can arrive after the screen has already given up. The first
+        // picture is taken as soon as there is one, and it is retried while the room is empty.
+        if (!checked && frames in ATTEMPTS) readBack()
     }
 
     /** The picture the view is actually showing, read from the view itself. */
     private fun readBack() {
         val tv = texture ?: return
-        val bmp: Bitmap = runCatching { tv.bitmap }.getOrNull() ?: return
-        if (bmp.width == 0 || bmp.height == 0) return
+        val got = runCatching { tv.bitmap }
+        val bmp: Bitmap? = got.getOrNull()
+        if (bmp == null) {
+            android.util.Log.i(
+                "MaqarProbe",
+                "view readback failed at frames=" + frames + " avail=" + tv.isAvailable +
+                    " size=" + tv.width + "x" + tv.height + " err=" + got.exceptionOrNull()
+            )
+            return
+        }
+        if (bmp.width == 0 || bmp.height == 0) {
+            android.util.Log.i("MaqarProbe", "view readback empty at frames=" + frames)
+            return
+        }
         val seen = HashMap<Int, Int>()
         var total = 0
         var y = 0
@@ -215,9 +238,19 @@ private class MaqarGl(
         }
         val top = seen.values.maxOrNull() ?: 0
         val ink = if (total == 0) 0.0 else (total - top).toDouble() / total
-        android.util.Log.i("MaqarProbe", "view ink=" + ink + " colours=" + seen.size + " px=" + bmp.width + "x" + bmp.height)
+        val dominant = seen.maxByOrNull { it.value }?.key ?: 0
+        android.util.Log.i(
+            "MaqarProbe",
+            "view ink=" + ink + " colours=" + seen.size + " frames=" + frames + " refused=" + refused +
+                " dominant=#" + Integer.toHexString(dominant) + " px=" + bmp.width + "x" + bmp.height
+        )
         bmp.recycle()
-        if (ink < 0.02) onBlank() else onDrawn()
+        if (ink < 0.02) {
+            if (frames >= LAST_ATTEMPT) onBlank()
+        } else {
+            checked = true
+            onDrawn()
+        }
     }
 }
 
