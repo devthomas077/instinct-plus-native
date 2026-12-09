@@ -11,7 +11,7 @@ on:
         default: ''
   push:
     branches: [ ui/survey ]
-    paths: [ '.github/workflows/ui-shots.yml', 'tools/ui-shots/**' ]
+    paths: [ '.github/workflows/ui-shots.yml' ]
 
 concurrency:
   group: ui-shots-${{ github.ref }}

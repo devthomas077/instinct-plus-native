@@ -24,7 +24,16 @@ taparrow() {
   local xy; xy=$(python3 "$here/arrow.py" "$1") || return 1
   echo "tap arrow -> $xy"; adb shell input tap $xy; sleep 3; return 0
 }
-ischat() { grep -qiE 'EditText|type a message|send a message|ask anything|message\.\.\.|رسالة' "$1" 2>/dev/null; }
+ischat() { grep -qE 'class="android.widget.EditText"' "$1" 2>/dev/null; }
+focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/.*u0 //;s/}.*//'; }
+# A signup link can throw the app into a browser; come back to the app.
+away() {
+  case "$(focus)" in
+    *"$pkg"*) return 1 ;;
+    *hrome*|*rowser*|*android*) adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; return 0 ;;
+    *) return 1 ;;
+  esac
+}
 
 echo "== package $pkg"
 adb shell pm list packages | grep -i "$pkg" || echo "NOT INSTALLED"
@@ -33,12 +42,14 @@ sleep 9
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true
 
 i=0
-while [ $i -lt 10 ]; do
+while [ $i -lt 14 ]; do
   i=$((i+1))
   shot "step$i"
   if ischat "$out/step$i.xml"; then echo "reached a chat screen at step$i"; break; fi
+  away
   tapkw "$out/step$i.xml" "skip" "not now" "maybe later" "later" "start setup" "get started" "start" "continue" "next" "done" "got it" "ok" "allow" "agree" "accept" "i understand" "close" "dismiss" "تخطي" "التالي" "متابعة" "ابدأ" "موافق" "سماح" && continue
   taparrow "$out/step$i.xml" && continue
+  away && continue
   echo "nothing to advance at step$i"; break
 done
 
