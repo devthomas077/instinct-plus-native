@@ -348,11 +348,12 @@ class WalkTest {
      * only the band the surface is supposed to fill and counts how many different greys are in it.
      * A flat fill is one or two; anything actually drawn is many.
      */
-    private fun drawnIn(bmp: Bitmap, fromFraction: Double, toFraction: Double): Boolean {
+    private fun bandReading(bmp: Bitmap, fromFraction: Double, toFraction: Double): Pair<Boolean, String> {
         val fromY = (bmp.height * fromFraction).toInt()
         val toY = (bmp.height * toFraction).toInt()
         val buckets = BooleanArray(16)
-        var seen = 0
+        var greys = 0
+        var samples = 0
         var low = 255
         var high = 0
         var y = fromY
@@ -366,14 +367,22 @@ class WalkTest {
                 val b = v / 16
                 if (!buckets[b]) {
                     buckets[b] = true
-                    seen++
+                    greys++
                 }
+                samples++
                 x += 7
             }
             y += 7
         }
-        return seen >= 6 && high - low > 24
+        val ok = greys >= 6 && high - low > 24
+        val text = "band ${(fromFraction * 100).toInt()}%-${(toFraction * 100).toInt()}% of " +
+            "${bmp.width}x${bmp.height}: $samples samples, $greys distinct greys, " +
+            "luminance $low..$high, ok=$ok"
+        return Pair(ok, text)
     }
+
+    private fun drawnIn(bmp: Bitmap, fromFraction: Double, toFraction: Double): Boolean =
+        bandReading(bmp, fromFraction, toFraction).first
 
     @Test
     fun everyScreenOpens() {
@@ -1792,10 +1801,17 @@ class WalkTest {
         // The room is the middle of the screen, and the chrome around it has ink whatever the room
         // does, which is how a white surface stayed green. This reads the band the office is meant
         // to fill: it has to hold more than a flat fill.
+        // The reading is printed and written beside the frames, so the verdict is in the log
+        // instead of being inferred from the pictures step afterwards.
+        val reading = bandReading(roomFrame, 0.20, 0.80)
+        try {
+            File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(reading.second + "\n")
+        } catch (e: Exception) { }
+        println("BAND 66-maqar-native " + reading.second)
         assertTrue(
-            "the مقر room drew nothing: the middle band of the screen is a flat fill, so the " +
-                "office that should be drawn there is missing (see frame 66-maqar-native)",
-            drawnIn(roomFrame, 0.20, 0.80)
+            "the مقر room drew nothing: " + reading.second + ". A flat fill is one or two greys, " +
+                "so the office that should be drawn there is missing (see frame 66-maqar-native)",
+            reading.first
         )
 
         // The browser stays behind it, with the link he gave.
