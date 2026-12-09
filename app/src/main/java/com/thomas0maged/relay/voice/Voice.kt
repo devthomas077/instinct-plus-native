@@ -222,9 +222,16 @@ object Voice {
         if (Engine.ready(ctx)) {
             val said = speakable(text)
             if (said.isNotBlank()) {
+                // The reader guesses the vowels when the text has none. This puts them back first,
+                // and only when he asked for it, because it costs a moment before the sound.
+                val marked = if (com.thomas0maged.relay.data.Prefs.get(ctx, "voice.tashkeel", "0") == "1") {
+                    Tashkeel.apply(ctx, said)
+                } else {
+                    said
+                }
                 state.value = state.value.copy(mode = Mode.SPEAKING, partial = "", error = null)
                 speaking = true
-                Engine.speak(ctx, said, rate(ctx)) {
+                Engine.speak(ctx, marked, rate(ctx)) {
                     speaking = false
                     if (state.value.mode == Mode.SPEAKING) {
                         state.value = state.value.copy(mode = Mode.OFF)
@@ -534,6 +541,8 @@ object Voice {
         s = s.replace(Regex("\\s*،\\s*$"), "")
         s = s.replace("**", "").replace("__", "")
         s = stripEmoji(s)
+        // Tatweel and invisible controls are not sound; the engine reads around them badly.
+        s = com.thomas0maged.relay.data.ArabicText.forSpeech(s)
         s = s.replace(Regex("\\s+"), " ")
         return s.trim().take(cap)
     }

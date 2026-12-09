@@ -367,7 +367,49 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 )
             }
         }
+        // Whether a note ends by itself once the room has been quiet for a while.
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (lang == "ar") "التسجيل يقفل لوحده لما أسكت" else "Stop recording when I go quiet",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            for ((value, label) in listOf(
+                "1" to (if (lang == "ar") "شغال" else "On"),
+                "0" to (if (lang == "ar") "مقفول" else "Off")
+            )) {
+                val on = Prefs.get(ctx, "voice.autostop", "1") == value
+                var tick by remember { mutableStateOf(0) }
+                Text(
+                    label,
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable {
+                            Prefs.put(ctx, "voice.autostop", value)
+                            tick++
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
         ArabicVoiceRow(ctx, lang)
+        // Which ONNX Runtime the app actually loaded. The Java API comes from a jar and the
+        // native library from sherpa's AAR (see app/build.gradle.kts), so a wrong merge shows
+        // up here as a number instead of as silence at the call.
+        val ortVersion = remember {
+            try {
+                ai.onnxruntime.OrtEnvironment.getEnvironment().version
+            } catch (t: Throwable) {
+                "not loaded: " + (t.message ?: t.javaClass.simpleName)
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Text("ONNX Runtime", color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(ortVersion, color = TextDim, fontSize = 12.sp)
+        }
         // The voice that actually speaks: its size, its download, and a way to free the space back.
         val voiceScope = rememberCoroutineScope()
         val ms by com.thomas0maged.relay.voice.Models.state.collectAsStateWithLifecycle()
@@ -427,6 +469,80 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
+            }
+        }
+        // التشكيل: a small model that puts the vowels back before the reader sees the words.
+        var tashkeelOn by remember { mutableStateOf(Prefs.get(ctx, "voice.tashkeel", "0") == "1") }
+        val tSpecs = com.thomas0maged.relay.voice.Models.tashkeelSpecs
+        val tReady = tSpecs.isNotEmpty() && tSpecs.all { com.thomas0maged.relay.voice.Models.have(ctx, it) }
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (lang == "ar") "شكّل الرد قبل القراءة" else "Add the vowels before reading",
+                color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            for ((value, label) in listOf(
+                "1" to (if (lang == "ar") "شغال" else "On"),
+                "0" to (if (lang == "ar") "مقفول" else "Off")
+            )) {
+                val on = tashkeelOn == (value == "1")
+                Text(
+                    label,
+                    color = if (on) Color(0xFF0A0A0A) else TextDim,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Accent else Surface2)
+                        .clickable {
+                            tashkeelOn = value == "1"
+                            Prefs.put(ctx, "voice.tashkeel", value)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (lang == "ar") "موديل التشكيل · ١٠ ميجا" else "Diacritizer model · 10 MB",
+                    color = TextMain, fontSize = 14.sp
+                )
+                val tState = if (tSpecs.any { it.id == ms.id }) ms else null
+                val tLine = when {
+                    tState?.error != null -> (if (lang == "ar") "فشل: " else "Failed: ") + tState.error
+                    tState != null && !tState.ready ->
+                        (if (lang == "ar") "بينزل " else "downloading ") + (tState.done / 1048576) + " / " +
+                            (tState.total / 1048576) + (if (lang == "ar") " ميجا" else " MB")
+                    tReady -> if (lang == "ar") "جاهز · MIT" else "ready · MIT"
+                    else -> if (lang == "ar") "بيحط الحركات قبل ما الرد يتقرا" else "puts the vowels back before the reader"
+                }
+                Text(tLine, color = TextDim, fontSize = 11.sp)
+            }
+            if (tReady) {
+                Text(
+                    if (lang == "ar") "امسح" else "Remove",
+                    color = Color(0xFFE5484D), fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            for (spec in tSpecs) com.thomas0maged.relay.voice.Models.delete(ctx, spec)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            } else {
+                Text(
+                    if (lang == "ar") "نزّل" else "Download",
+                    color = Color(0xFF0A0A0A), fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Accent)
+                        .clickable {
+                            voiceScope.launch {
+                                com.thomas0maged.relay.voice.Models.fetchAll(ctx, tSpecs)
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
         Text(

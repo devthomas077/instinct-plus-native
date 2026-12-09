@@ -70,15 +70,20 @@ object Engine {
                     if (stopped) {
                         0
                     } else {
-                        if (!heardSound && samples.isNotEmpty()) {
+                        if (!heardSound && Loudness.audible(samples)) {
                             heardSound = true
                             Timing.firstSound(tapAt)
                         }
-                        track?.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+                        // The model is quiet on its own; this is what makes it audible.
+                        val loud = Loudness.amplify(samples)
+                        track?.write(loud, 0, loud.size, AudioTrack.WRITE_BLOCKING)
                         1
                     }
                 }
                 if (audio.samples.isEmpty() && !stopped) throw IllegalStateException("مفيش صوت")
+                // A wrong phoneme list does not throw: the engine quietly returns near-silence, so
+                // a run that never crossed the audible floor is a failure, not a success.
+                if (!heardSound && !stopped) throw IllegalStateException("الصوت طلع ساكت")
                 Timing.mark("engine_done", tapAt)
             } catch (e: Exception) {
                 Timing.mark("engine_error", tapAt)
