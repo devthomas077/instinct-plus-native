@@ -468,21 +468,29 @@ class Repo(context: Context) {
         }
     }
 
-    /** A failure said in words he can act on, never a class name and a hostname. */
+    /**
+     * A failure said in words he can act on, never a class name and a hostname, and always with the
+     * side it happened on. "Something went wrong" reads as a server problem whatever the cause was,
+     * and that is how a client-side exception sent a whole evening of looking at the worker.
+     */
     private fun describe(e: Exception): String {
         var c: Throwable? = e
         while (c != null) {
             when (c) {
+                is android.os.NetworkOnMainThreadException ->
+                    return "غلطة في التطبيق: الإرسال اتعمل على الـmain thread — مش من السيرفر"
                 is java.net.UnknownHostException -> return "مفيش نت — هيتبعت لوحده أول ما الشبكة ترجع"
                 is java.net.ConnectException -> return "مش قادر أوصل للسيرفر — هجرّب تاني"
                 is java.net.SocketTimeoutException -> return "السيرفر اتأخر — هجرّب تاني"
                 is java.net.NoRouteToHostException -> return "مفيش طريق للشبكة دلوقتي"
                 is java.net.SocketException -> return "الشبكة قطعت — هجرّب تاني"
+                is java.io.IOException -> return "الاتصال قطع في النص — هيتبعت تاني"
             }
             c = c.cause
         }
         val msg = e.message ?: ""
-        return if (msg.startsWith("HTTP ")) msg else "حصلت مشكلة — جرّب تاني"
+        // An HTTP answer is the other side talking. Anything else here never reached it.
+        return if (msg.startsWith("HTTP ")) "السيرفر رد: " + msg else "التطبيق ماعرفش يبعت — مش مشكلة سيرفر"
     }
 
     /** Retry one failed message after the user taps it, then push the queue. */
