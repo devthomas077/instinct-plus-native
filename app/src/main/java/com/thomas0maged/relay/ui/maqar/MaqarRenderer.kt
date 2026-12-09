@@ -17,6 +17,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
+import com.google.android.filament.Viewport
 import io.github.sceneview.SceneView
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
@@ -120,7 +121,7 @@ private class MaqarGl(
         if (nodes.isEmpty()) buildScene()
         swapChain?.let { runCatching { engine.destroySwapChain(it) } }
         swapChain = engine.createSwapChain(Surface(st))
-        view.setViewport(0, 0, w, h)
+        view.setViewport(Viewport(0, 0, w, h))
         android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
         if (!running) {
             running = true
@@ -129,7 +130,7 @@ private class MaqarGl(
     }
 
     fun resize(w: Int, h: Int) {
-        view.setViewport(0, 0, w, h)
+        view.setViewport(Viewport(0, 0, w, h))
     }
 
     fun stop() {
