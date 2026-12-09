@@ -474,6 +474,11 @@ class Repo(context: Context) {
      * and that is how a client-side exception sent a whole evening of looking at the worker.
      */
     private fun describe(e: Exception): String {
+        // First, before the IOException branch below: an HTTP rejection is thrown as an IOException
+        // too, and reporting "the connection cut" for a 401 the server sent would name the wrong
+        // side again, which is the defect this whole function was rewritten to stop.
+        val raw = e.message ?: ""
+        if (raw.startsWith("HTTP ")) return "السيرفر رد: " + raw
         var c: Throwable? = e
         while (c != null) {
             when (c) {

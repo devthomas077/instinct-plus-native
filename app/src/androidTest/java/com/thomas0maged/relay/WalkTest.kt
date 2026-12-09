@@ -736,7 +736,9 @@ class WalkTest {
             emptyList()
         }
         assertTrue("the picker drew no theme rows to tap (" + evidence + ")", labels.isNotEmpty())
-        val original = prefs().getString("theme", "") ?: ""
+        // The picker writes "theme.name"; "theme" is the built-in dark/site pair that /theme sets.
+        // Reading the wrong key is what made run 48365361298 call a working picker broken.
+        val original = prefs().getString("theme.name", "") ?: ""
         var lastTheme = original
         for (label in labels) {
             // The rows sit in a long settings list: the tree can hold a row that is not on the frame,
@@ -760,7 +762,7 @@ class WalkTest {
             var applied = false
             val until = System.currentTimeMillis() + 15000
             while (System.currentTimeMillis() < until && !applied) {
-                val now = prefs().getString("theme", "")
+                val now = prefs().getString("theme.name", "")
                 applied = !now.isNullOrEmpty() && now != lastTheme
                 if (!applied) Thread.sleep(300)
             }
@@ -776,10 +778,10 @@ class WalkTest {
             }
             shot("12-theme-" + labels.indexOf(label))
             assertTrue("«" + label + "» was applied but its row still reads as unselected", marked)
-            lastTheme = prefs().getString("theme", "") ?: ""
+            lastTheme = prefs().getString("theme.name", "") ?: ""
         }
         // Put the look back so the rest of the suite is not reading a theme this test chose.
-        prefs().edit().putString("theme", original).commit()
+        prefs().edit().putString("theme.name", original).commit()
         Thread.sleep(600)
     }
 
@@ -889,8 +891,11 @@ class WalkTest {
             // still in the conversation, so the walk goes back to the newest rows and looks for it.
             val newest = atRow.filter { it.length > 12 }.lastOrNull().orEmpty()
             var stillThere = after!!.any { it == newest }
+            // 12 swipes was not enough once the queued rows went out and the thread grew past the
+            // row this test picked (run 48365361298: the row was «4:22 العصر» and the list now ends
+            // at 17:49). The bound is a guard against a hang, not a guess about the list length.
             var back = 0
-            while (!stillThere && back < 12) {
+            while (!stillThere && back < 40) {
                 swipeUp()
                 Thread.sleep(400)
                 stillThere = textNodes(1).any { it == newest }
