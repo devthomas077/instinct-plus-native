@@ -430,7 +430,17 @@ class WalkTest {
         // the walk green (run 48340719266), because "every screen" stopped at the seven below.
         openHeaderSheet()
         tap("الإعدادات")
-        waitFor("settings screen", "الحساب")
+        // The settings screen opens at every size, but at 480x800 the account group sits below the
+        // fold. A wait that only reads the first screenful called a working screen broken (run
+        // 48422194009, and the frame it saved showed الإعدادات fully drawn), so the group is
+        // scrolled to before it is called missing.
+        if (!device.wait(Until.hasObject(By.textContains("الحساب")), 3000)) {
+            assertTrue(
+                "the settings screen opened but «الحساب» is not on it, even after scrolling; " +
+                    "the frame 03b-settings shows what is drawn",
+                scrollToContaining("الحساب", 20000)
+            )
+        }
         shot("03b-settings")
         tap("رجوع")
 
