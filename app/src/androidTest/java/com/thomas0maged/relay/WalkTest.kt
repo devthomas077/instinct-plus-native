@@ -775,45 +775,56 @@ class WalkTest {
         // the list is back at the top, so the walk goes there to find it. With the network cut there is
         // no page to fetch, so new rows are not what is asserted: what must hold is that the row is
         // there at the top and that pressing it neither blanks the chat nor loses a row that was drawn.
+        // Going back brings up what the phone holds, either by the chat loading the page above by
+        // itself (the WhatsApp behaviour) or by the «عرض الرسائل الأقدم» row, which is the fallback
+        // and is only composed when the list is really at its top. Both count; neither is a failure.
+        val before = textNodes(1)
         var rowSeen = false
+        var grew = false
         for (attempt in 0 until 10) {
             if (device.hasObject(By.text("عرض الرسائل الأقدم"))) {
                 rowSeen = true
                 break
             }
             swipeDown()
-            Thread.sleep(500)
+            Thread.sleep(700)
+            if (textNodes(1).any { it !in before }) {
+                grew = true
+                break
+            }
         }
-        if (!rowSeen) {
+        if (!rowSeen && !grew) {
             shot("17b-offline-fail")
             fail(
-                "the show-older row never came up while scrolling back offline; on screen: " +
+                "going back on a cold, offline start brought up nothing and never reached the row; on screen: " +
                     textNodes(1).take(25).joinToString(" | ")
             )
         }
-        val before = textNodes(1)
-        tap("عرض الرسائل الأقدم")
-        Thread.sleep(2500)
-        // The read itself can fail under a loaded runner (seven "Failed to refresh
-        // AccessibilityNodeInfo" retries in run 48315553235), so this waits for one read that
-        // actually succeeds rather than reading a failed read as an empty screen.
-        var after: List<String>? = null
-        for (attempt in 0 until 8) {
-            val read = textNodes(1)
-            if (read.isNotEmpty()) {
-                after = read
-                break
+        if (rowSeen) {
+            val atRow = textNodes(1)
+            tap("عرض الرسائل الأقدم")
+            Thread.sleep(2500)
+            // The read itself can fail under a loaded runner (seven "Failed to refresh
+            // AccessibilityNodeInfo" retries in run 48315553235), so this waits for one read that
+            // actually succeeds rather than reading a failed read as an empty screen.
+            var after: List<String>? = null
+            for (attempt in 0 until 8) {
+                val read = textNodes(1)
+                if (read.isNotEmpty()) {
+                    after = read
+                    break
+                }
+                Thread.sleep(700)
             }
-            Thread.sleep(700)
-        }
-        assertTrue("the offline chat could not be read at all after pressing show-older", after != null)
-        if (after!!.count { it.length > 12 } < before.count { it.length > 12 }) {
-            shot("17b-offline-fail")
-            fail(
-                "pressing show-older offline lost rows: " + before.count { it.length > 12 } +
-                    " before, " + after!!.count { it.length > 12 } + " after; on screen: " +
-                    after!!.take(25).joinToString(" | ")
-            )
+            assertTrue("the offline chat could not be read at all after pressing show-older", after != null)
+            if (after!!.count { it.length > 12 } < atRow.count { it.length > 12 }) {
+                shot("17b-offline-fail")
+                fail(
+                    "pressing show-older offline lost rows: " + atRow.count { it.length > 12 } +
+                        " before, " + after!!.count { it.length > 12 } + " after; on screen: " +
+                        after!!.take(25).joinToString(" | ")
+                )
+            }
         }
         shot("17b-offline-scrolled")
     }

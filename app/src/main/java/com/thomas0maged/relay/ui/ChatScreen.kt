@@ -230,8 +230,13 @@ fun ChatScreen(
     // «عرض الرسائل الأقدم» row stays: it is the visible way to ask for that page when a tap is
     // easier than a scroll, and the way back in if the automatic load had nothing to give.
     val atTopOfChat = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24
+    // Only the move into the top asks for a page, never the first draw: an empty or short list is
+    // already "at the top" when the chat opens, and asking there would fetch a page on every open
+    // and keep asking as the list fills (run 48328524951: that made the walk's own screens late).
+    val wasAtTop = remember { booleanArrayOf(true) }
     LaunchedEffect(atTopOfChat) {
-        if (atTopOfChat) vm.reachedTop()
+        if (atTopOfChat && !wasAtTop[0] && messages.isNotEmpty()) vm.reachedTop()
+        wasAtTop[0] = atTopOfChat
     }
 
     // "فكر أعمق" lasts one message: as soon as his own message is on the list, the level goes back.
