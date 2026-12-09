@@ -303,6 +303,7 @@ fun ChatScreen(
     var arcAllMode by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showMaqar by remember { mutableStateOf(false) }
+    var maqarWhy by remember { mutableStateOf("") }
     var arcFiles by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcFile>?>(null) }
     var filesNote by remember { mutableStateOf("") }
     var arcDocs by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcDoc>>(emptyList()) }
@@ -466,7 +467,15 @@ fun ChatScreen(
                 onNotif = { showMore = false; askNotif = true },
                 onOpenSettings = { showMore = false; showSettings = true },
                 onOpenRequests = { showMore = false; showRequest = true },
-                onOpenMaqar = { showMore = false; showMaqar = true },
+                // The المقر opens in the phone's browser (Custom Tab), because its link forbids
+                // being framed and needs the session the browser already has. The in-app screen is
+                // kept for the two cases that need saying out loud: no link yet, and it did not open.
+                onOpenMaqar = {
+                    showMore = false
+                    val u = maqarUrl(ui, ctx, lang)
+                    val why = if (u.isBlank()) "مفيش لينك متظبط" else openMaqar(ctx, u)
+                    if (why != null) { maqarWhy = why; showMaqar = true }
+                },
                 models = models,
                 quota = quota,
                 onAskModel = { id, p -> vm.askModel(id, p) },
@@ -483,7 +492,16 @@ fun ChatScreen(
         if (showMaqar) {
             // The address comes from the live UI config first, so the link can change without a
             // build; the phone's own pref is the fallback.
-            MaqarScreen(url = maqarUrl(ui, ctx, lang), onExit = { showMaqar = false })
+            MaqarScreen(
+                url = maqarUrl(ui, ctx, lang),
+                why = maqarWhy,
+                onRetry = {
+                    val why = openMaqar(ctx, maqarUrl(ui, ctx, lang))
+                    maqarWhy = why ?: ""
+                    if (why == null) showMaqar = false
+                },
+                onExit = { showMaqar = false }
+            )
             return@CompositionLocalProvider
         }
         if (showSettings) {

@@ -94,6 +94,9 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // The المقر has to open top-level in a browser that has his session: its link answers
+    // x-frame-options: DENY and frame-ancestors 'none', so an embedded WebView cannot show it.
+    implementation("androidx.browser:browser:1.8.0")
     // Lint refuses the ActivityResult APIs on an old fragment; this pins a current one.
     implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.activity:activity-compose:1.9.3")

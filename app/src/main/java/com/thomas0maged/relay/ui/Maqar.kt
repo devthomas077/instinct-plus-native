@@ -27,8 +27,31 @@ fun maqarUrl(ui: UiConfig, ctx: Context, lang: String): String {
     return Prefs.get(ctx, "maqar.url", "").trim()
 }
 
+/**
+ * Opens the المقر top-level in the phone's own browser, through a Chrome Custom Tab. An embedded
+ * WebView cannot show this page: the link answers `x-frame-options: DENY` and
+ * `frame-ancestors 'none'`, and the file is private so the page needs the session that only the
+ * browser has. Returns null when it opened, or the reason it did not.
+ */
+fun openMaqar(ctx: Context, url: String): String? {
+    if (url.isBlank()) return "مفيش لينك"
+    return try {
+        val tab = androidx.browser.customtabs.CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .setUrlBarHidingEnabled(true)
+            .build()
+        tab.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        tab.launchUrl(ctx, android.net.Uri.parse(url))
+        null
+    } catch (e: android.content.ActivityNotFoundException) {
+        "مفيش متصفح على الجهاز يفتح اللينك"
+    } catch (e: Exception) {
+        e.javaClass.simpleName + ": " + (e.message ?: "")
+    }
+}
+
 @Composable
-fun MaqarScreen(url: String, onExit: () -> Unit) {
+fun MaqarScreen(url: String, why: String = "", onRetry: () -> Unit = {}, onExit: () -> Unit) {
     if (url.isBlank()) {
         Column(
             modifier = Modifier.fillMaxSize().background(Bg).padding(24.dp),
@@ -43,5 +66,15 @@ fun MaqarScreen(url: String, onExit: () -> Unit) {
         }
         return
     }
-    WebShell(url = url, onExit = onExit)
+    // The page did not open: say which step failed, and retry the Custom Tab rather than sitting in
+    // an embedded view that this page will never render in.
+    Column(
+        modifier = Modifier.fillMaxSize().background(Bg).padding(24.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("المقر مفتحش", color = TextMain, fontSize = 17.sp)
+        if (why.isNotBlank()) Text(why, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        TextButton(onClick = onRetry) { Text("إعادة المحاولة", color = Accent) }
+        TextButton(onClick = onExit) { Text("رجوع", color = Accent) }
+    }
 }

@@ -12,6 +12,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -72,6 +73,10 @@ fun WebShell(url: String, onExit: () -> Unit) {
         cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
     }
 
+    // Debug builds only: it lets `chrome://inspect` see this page, which is how a blank frame gets
+    // a reason instead of a theory.
+    if (com.thomas0maged.relay.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+
     val web = remember {
         WebView(ctx).apply {
             settings.javaScriptEnabled = true
@@ -105,10 +110,31 @@ fun WebShell(url: String, onExit: () -> Unit) {
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) pageError.value = error.description?.toString().orEmpty()
+                    if (!request.isForMainFrame) return
+                    val why = (error.description?.toString().orEmpty()) + " (" + error.errorCode + ") " + request.url
+                    android.util.Log.w("I+", "web main frame failed: " + why)
+                    pageError.value = why
+                }
+
+                /**
+                 * A page that answers 401/403 loads "successfully" as an error page or as nothing,
+                 * and a page whose headers forbid embedding comes back blank with a 200. Both look
+                 * like a broken app, so the status and the console are logged by name instead of
+                 * being guessed at later from a white rectangle.
+                 */
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                    if (!request.isForMainFrame) return
+                    val why = "HTTP " + response.statusCode + " " + (response.reasonPhrase ?: "") + " — " + request.url
+                    android.util.Log.w("I+", "web main frame answered: " + why)
+                    pageError.value = why
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: android.webkit.ConsoleMessage?): Boolean {
+                    if (m != null) android.util.Log.i("I+", "web console " + m.messageLevel() + ": " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber())
+                    return true
+                }
+
                 override fun onShowFileChooser(
                     view: WebView?,
                     callback: ValueCallback<Array<Uri>>?,
