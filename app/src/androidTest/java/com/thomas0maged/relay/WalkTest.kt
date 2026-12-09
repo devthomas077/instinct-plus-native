@@ -724,28 +724,49 @@ class WalkTest {
         }
         assertTrue("the picker shows no current theme line", before.isNotEmpty())
 
-        // Tap a row: the tree node when the tree has it, otherwise the second drawn band (the first
-        // is the فاتح/داكن/النظام control). Either way the proof is the theme line changing.
-        var applied = false
-        if (treeRows > 0) {
-            themeRow()?.click()
-            val until = System.currentTimeMillis() + 20000
-            while (System.currentTimeMillis() < until && !themeChangedSince(before)) Thread.sleep(300)
-            applied = themeChangedSince(before)
+        // Every named theme, one at a time. A count of drawn bands says the picker drew something;
+        // it cannot say that tapping «X» applies X. Each row is tapped by its own name, and the row
+        // has to come back marked as the current one, so a picker that silently ignores one theme
+        // fails on that theme and says which.
+        val labels = try {
+            device.findObjects(By.textStartsWith("○ ")).mapNotNull { n ->
+                try { n.text.removePrefix("○ ").trim() } catch (e: Throwable) { null }
+            }
+        } catch (e: Throwable) {
+            emptyList()
         }
-        var attempt = 1
-        while (!applied && attempt < bands.size && attempt <= 4) {
-            device.click(device.displayWidth / 2, (bands[attempt] / scale).toInt())
-            val until = System.currentTimeMillis() + 8000
-            while (System.currentTimeMillis() < until && !themeChangedSince(before)) Thread.sleep(300)
-            applied = themeChangedSince(before)
-            attempt++
+        assertTrue("the picker drew no theme rows to tap (" + evidence + ")", labels.isNotEmpty())
+        val original = prefs().getString("theme", "") ?: ""
+        var lastTheme = original
+        for (label in labels) {
+            val row = device.findObject(By.text("○ " + label))
+                ?: device.findObject(By.text("● " + label))
+                ?: continue
+            row.click()
+            var applied = false
+            val until = System.currentTimeMillis() + 15000
+            while (System.currentTimeMillis() < until && !applied) {
+                val now = prefs().getString("theme", "")
+                applied = !now.isNullOrEmpty() && now != lastTheme
+                if (!applied) Thread.sleep(300)
+            }
+            assertTrue(
+                "the picker did not change the theme when «" + label + "» was tapped (pref still " + lastTheme + ")",
+                applied
+            )
+            var marked = false
+            val markUntil = System.currentTimeMillis() + 8000
+            while (System.currentTimeMillis() < markUntil && !marked) {
+                marked = device.hasObject(By.text("● " + label))
+                if (!marked) Thread.sleep(250)
+            }
+            shot("12-theme-" + labels.indexOf(label))
+            assertTrue("«" + label + "» was applied but its row still reads as unselected", marked)
+            lastTheme = prefs().getString("theme", "") ?: ""
         }
-        shot("12-theme-applied")
-        assertTrue(
-            "the theme never changed after the tap (" + evidence + ", still " + before + ")",
-            applied
-        )
+        // Put the look back so the rest of the suite is not reading a theme this test chose.
+        prefs().edit().putString("theme", original).commit()
+        Thread.sleep(600)
     }
 
     /** The text of every text node, read defensively: a list captured before a redraw goes stale. */

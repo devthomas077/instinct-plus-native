@@ -46,6 +46,31 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         if (oldVersion < 5) db.execSQL("ALTER TABLE messages ADD COLUMN branch TEXT NOT NULL DEFAULT 'main'")
     }
 
+    /**
+     * The columns read() asks for by name. A name that is not there reads as null, which looks like
+     * a message with no reason rather than a broken schema, so the check at open says which one is
+     * missing instead of letting a blank through.
+     */
+    private val expected = listOf(
+        "id", "direction", "body", "created_at", "state", "pending", "failed", "deleted", "pinned",
+        "file_id", "quote_id", "reactions", "error", "file_kind", "file_name", "file_size", "model", "branch"
+    )
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        val have = HashSet<String>()
+        db.rawQuery("PRAGMA table_info(messages)", null).use { c ->
+            val nameAt = c.getColumnIndex("name")
+            while (c.moveToNext()) if (nameAt >= 0) have.add(c.getString(nameAt))
+        }
+        val missing = expected.filter { it !in have }
+        if (missing.isNotEmpty()) {
+            val why = "relay.db messages is missing " + missing.joinToString(", ") + "; the app reads them by name"
+            android.util.Log.w("I+", why)
+            error(why)
+        }
+    }
+
     fun all(): List<Msg> = read("SELECT * FROM messages ORDER BY created_at ASC, rowid ASC", null)
 
     /** One branch, oldest first. A fork lives beside the chat it came from, never inside it. */
