@@ -136,9 +136,19 @@ jobs:
         env:
           BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
+          set -o pipefail
           gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
             -PbridgeToken="$BRIDGE_TOKEN" \
-            assembleRelease assembleReleaseAndroidTest --console=plain
+            assembleRelease assembleReleaseAndroidTest --console=plain 2>&1 | tee build.txt
+
+      # A build that dies has to say why in the annotations, because the job log cannot be read
+      # from outside a signed-in browser. The compiler lines are copied out as errors of their own.
+      - name: Say why the build failed
+        if: failure()
+        run: |
+          grep -E "^e: |FAILURE: |error: " build.txt | head -20 | while IFS= read -r line; do
+            echo "::error::build: $line"
+          done || true
 
       - name: Walk on ${{ matrix.name }} (gpu ${{ matrix.gpu }})
         uses: reactivecircus/android-emulator-runner@v2
