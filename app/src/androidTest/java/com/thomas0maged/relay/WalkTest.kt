@@ -440,14 +440,20 @@ class WalkTest {
      * direction and then pressed at the end of the list for the rest of the deadline. A pass that
      * finds nothing now reverses, so an overshoot is recoverable instead of fatal.
      */
-    private fun scrollToText(text: String, deadlineMs: Long = 25000): Boolean {
+    private fun scrollToText(text: String, deadlineMs: Long = 45000): Boolean {
         if (device.hasObject(By.text(text))) return true
+        // A burst up and the same burst down explores one band and lands back where it started, so a
+        // row further down the list is never reached: run 48315553235 spent 24 seconds swiping and
+        // never saw «التطبيق». This walks the whole list one step at a time, then walks back.
         val deadline = System.currentTimeMillis() + deadlineMs
-        var up = true
+        var forward = true
         while (System.currentTimeMillis() < deadline) {
-            repeat(4) { if (up) smallSwipeUp() else smallSwipeDown() }
-            if (device.hasObject(By.text(text))) return true
-            up = !up
+            for (i in 0 until 30) {
+                if (forward) smallSwipeUp() else smallSwipeDown()
+                if (device.hasObject(By.text(text))) return true
+                if (System.currentTimeMillis() > deadline) return false
+            }
+            forward = !forward
         }
         return device.hasObject(By.text(text))
     }
@@ -766,12 +772,35 @@ class WalkTest {
         shot("17-offline-open")
         // Reading offline is not only the newest row: scroll back and photograph what the phone
         // holds further up, with the network still cut.
+        val before = textNodes(1).toSet()
         swipeDown()
         Thread.sleep(900)
         swipeDown()
         Thread.sleep(1400)
-        val older = textNodes(13)
-        assertTrue("scrolling back on a cold, offline start drew nothing", older.isNotEmpty())
+        // The question the message asks is whether anything came up that was not drawn before: a
+        // length filter answered a different one and went red on a screen that had rows on it.
+        // The read itself can fail under a loaded runner (seven "Failed to refresh
+        // AccessibilityNodeInfo" retries in run 48315553235), so this waits for one read that
+        // actually succeeds rather than reading a failed read as an empty screen. Once a read
+        // succeeds its answer stands: it is not retried until something new turns up, so a screen
+        // that did not move still fails, and it fails with its picture and its node dump kept.
+        var after: List<String>? = null
+        for (attempt in 0 until 8) {
+            val read = textNodes(1)
+            if (read.isNotEmpty()) {
+                after = read
+                break
+            }
+            Thread.sleep(700)
+        }
+        assertTrue("the offline chat could not be read at all after scrolling back", after != null)
+        if (after!!.all { it in before }) {
+            shot("17b-offline-fail")
+            fail(
+                "scrolling back on a cold, offline start drew nothing new; on screen: " +
+                    after!!.take(25).joinToString(" | ")
+            )
+        }
         shot("17b-offline-scrolled")
     }
 
@@ -992,11 +1021,28 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
+        // Photographed on the way in, so the run leaves a picture of the settings screen even when a
+        // group cannot be found and the test stops before its own shot.
+        shot("16-settings")
         // Start from the top: a test that crashed mid-scroll leaves settings scrolled past a group,
         // and swiping down the list never brings it back (run 136 lost «التطبيق» that way).
         repeat(10) { swipeDown() }
         for (group in listOf("الحساب", "التطبيق", "المظهر")) {
-            assertTrue("$group is missing from settings", scrollToText(group))
+            val found = scrollToText(group)
+            if (!found) {
+                try {
+                    shot("fail-settings")
+                } catch (e: Exception) {
+                }
+                fail(
+                    "$group is missing from settings; on screen: " +
+                        try {
+                            textNodes(1).take(25).joinToString(" | ")
+                        } catch (e: Throwable) {
+                            "unreadable"
+                        }
+                )
+            }
             // Run 48148048713: «التطبيق» was in the tree but drew no ink. A row that sits half off
             // the edge is in the tree with clipped bounds, so nudge it fully in and look again
             // before calling it a regression. The assertion stays as strict as it was.
