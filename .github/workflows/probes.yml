@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - name: link
-            methods: "WalkTest#nothingSavedOpensTheLinkScreenNotTheChat WalkTest#aWrongLinkIsRefusedAndSavesNothing"
+            methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing"
             defect: "the link gate always passes, so the chat opens with no link saved"
           - name: screens
             methods: "WalkTest#everyScreenOpens"

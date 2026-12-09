@@ -53,9 +53,18 @@ snap 01-start
 set +e
 for m in $METHODS; do
   echo "== $m"
+  # Kept per method: a class#method that no longer exists runs nothing and still prints "OK (0
+  # tests)", which reads exactly like a pass. Run 48340719266 proved it: the link probe named
+  # WalkTest for a method that lives in LinkGateTest, zero tests ran, and the probe called the
+  # walk blind. A walk that ran no test has not looked at anything.
+  one="instrumentation-${NAME}-$(echo "$m" | tr '#/' '__').txt"
   adb shell am instrument -w -r -e class "$PKG.$m" \
     -e relayLink "$WALK_TOKEN" \
-    "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
+    "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt | tee "$one"
+  if ! grep -qE "OK \(1 test\)|Tests run: 1" "$one"; then
+    echo "::error::NO TEST RAN: «$m» matched no test in this build - the walk looked at nothing"
+    exit 1
+  fi
 done
 set -e
 
