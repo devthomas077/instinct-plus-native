@@ -579,9 +579,20 @@ class WalkTest {
         Thread.sleep(600)
         shot("31-sidebar-lower-sections")
         val afterScroll = sections.filter { device.hasObject(By.text(it)) }
+        // Named sections, all four of them: "three of four" would pass with a section missing, and
+        // the drawer is allowed to need more than one swipe to show the lower ones (run 48349276096
+        // was the last count-shaped assertion that could pass on furniture rather than content).
+        var union = (seen + afterScroll).distinct()
+        var swipes = 0
+        while (union.size < sections.size && swipes < 3) {
+            swipeUp()
+            Thread.sleep(500)
+            union = (union + sections.filter { device.hasObject(By.text(it)) }).distinct()
+            swipes++
+        }
         assertTrue(
-            "the sidebar did not show its four sections; seen before=" + seen + " after=" + afterScroll,
-            (seen + afterScroll).distinct().size >= 3
+            "the sidebar did not show its four sections; seen=" + union + " missing=" + sections.filter { it !in union },
+            union.size == sections.size
         )
         // Out of the drawer by its own back button, then wait for the composer to exist before
         // touching anything: pressBack left the app on the wrong screen and the next tap found no
@@ -772,7 +783,13 @@ class WalkTest {
         // Run 48151003492 read a node list that the app redrew under it and died on
         // StaleObjectException; the reading is retried so the test measures the phone, not a race.
         val bubbles = textNodes()
-        assertTrue("nothing was readable with the network cut", bubbles.size > 6)
+        // The count is a diagnostic, not the assertion: seven texts on screen cannot tell a
+        // conversation from seven labels. The specific thing is a bubble that is really drawn,
+        // which is checked on the next line.
+        assertTrue(
+            "nothing was readable with the network cut: the tree held " + bubbles.size + " texts",
+            bubbles.isNotEmpty()
+        )
         // A count of text nodes says the tree knows about bubbles; the ink says one is on screen.
         // Not "the first long node": run 48074886693 picked one that was in the tree and off the
         // frame, and failed the run for a row that was never claimed to be visible. The check now

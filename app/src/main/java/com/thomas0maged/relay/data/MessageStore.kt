@@ -105,46 +105,35 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
     private fun read(sql: String, args: Array<String>?): List<Msg> {
         val out = ArrayList<Msg>()
         readableDatabase.rawQuery(sql, args).use { c ->
+            // Every column by name. The table gained columns over five schema versions, and a
+            // position that is right on a fresh install is wrong on an upgraded one: that is how
+            // the reason for a failed send came out as the attempt count ("1") while file_kind
+            // held the reason. A name costs one lookup per row and cannot slide.
+            fun text(name: String): String? = c.getColumnIndex(name).let { i ->
+                if (i < 0 || c.isNull(i)) null else c.getString(i)
+            }
+            fun flag(name: String): Boolean = c.getColumnIndex(name).let { i -> i >= 0 && c.getInt(i) == 1 }
             while (c.moveToNext()) {
                 out.add(
                     Msg(
-                        id = c.getString(0),
-                        direction = c.getString(1),
-                        body = c.getString(2) ?: "",
-                        createdAt = if (c.isNull(3)) null else c.getString(3),
-                        state = if (c.isNull(4)) null else c.getString(4),
-                        pending = c.getInt(5) == 1,
-                        failed = c.getInt(6) == 1,
-                        deleted = c.getInt(7) == 1,
-                        pinned = c.getInt(8) == 1,
-                        fileId = if (c.isNull(9)) null else c.getString(9),
-                        quoteId = if (c.isNull(10)) null else c.getString(10),
-                        reactions = if (c.isNull(11)) null else c.getString(11),
-                        // By name for the same reason as model below, and it was already wrong: the
-                        // table puts attempts before error, so index 12 read the attempt count as the
-                        // reason and everything after it slid by one. The frame that showed why a send
-                        // failed printed "1" (run 48349276096). A column that moves must be read by name.
-                        error = c.getColumnIndex("error").let { i ->
-                            if (i < 0 || c.isNull(i)) null else c.getString(i)
-                        },
-                        fileKind = c.getColumnIndex("file_kind").let { i ->
-                            if (i < 0 || c.isNull(i)) null else c.getString(i)
-                        },
-                        fileName = c.getColumnIndex("file_name").let { i ->
-                            if (i < 0 || c.isNull(i)) null else c.getString(i)
-                        },
-                        fileSize = c.getColumnIndex("file_size").let { i ->
-                            if (i < 0) 0L else c.getLong(i)
-                        },
-                        // By name, not by position: the column sits in a different place on a
-                        // fresh install and on an upgraded one, and a wrong index read the file
-                        // size as the model ("ردّ بـ 0").
-                        model = c.getColumnIndex("model").let { i ->
-                            if (i < 0 || c.isNull(i)) null else c.getString(i)
-                        },
-                        branch = c.getColumnIndex("branch").let { i ->
-                            if (i < 0 || c.isNull(i)) "main" else c.getString(i)
-                        }
+                        id = text("id") ?: "",
+                        direction = text("direction") ?: "",
+                        body = text("body") ?: "",
+                        createdAt = text("created_at"),
+                        state = text("state"),
+                        pending = flag("pending"),
+                        failed = flag("failed"),
+                        deleted = flag("deleted"),
+                        pinned = flag("pinned"),
+                        fileId = text("file_id"),
+                        quoteId = text("quote_id"),
+                        reactions = text("reactions"),
+                        error = text("error"),
+                        fileKind = text("file_kind"),
+                        fileName = text("file_name"),
+                        fileSize = c.getColumnIndex("file_size").let { i -> if (i < 0) 0L else c.getLong(i) },
+                        model = text("model"),
+                        branch = text("branch") ?: "main"
                     )
                 )
             }
