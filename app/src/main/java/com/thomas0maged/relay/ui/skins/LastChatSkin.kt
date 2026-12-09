@@ -105,10 +105,7 @@ fun LastChatSkinScreen(
             ) {
                 items(list, key = { it.id }) { m ->
                     if (m.isOut) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                             Box(
                                 modifier = Modifier
                                     .widthIn(max = 290.dp)
@@ -117,6 +114,31 @@ fun LastChatSkinScreen(
                                     .padding(horizontal = 14.dp, vertical = 10.dp)
                             ) {
                                 Text(m.body, color = ink, fontSize = 15.sp, lineHeight = 21.sp)
+                            }
+                            // This look drew a failed message exactly like one that went out, with no
+                            // marker and nothing to tap: the worst of the four, because it hides the
+                            // failure instead of mislabelling it. Same shape as the classic chat now.
+                            if (m.failed || m.pending) {
+                                Text(
+                                    text = when {
+                                        m.failed -> "not sent · tap to retry"
+                                        !m.error.isNullOrBlank() -> "waiting for the network"
+                                        else -> "sending"
+                                    },
+                                    color = if (m.failed) LastChat.Accent else dim,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier
+                                        .padding(top = 3.dp, end = 6.dp)
+                                        .then(if (m.failed) Modifier.clickable { vm.retry(m.id) } else Modifier)
+                                )
+                            }
+                            if (m.failed && !m.error.isNullOrBlank()) {
+                                Text(
+                                    text = m.error,
+                                    color = dim,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(top = 1.dp, end = 6.dp)
+                                )
                             }
                         }
                     } else {
