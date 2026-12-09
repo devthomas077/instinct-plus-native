@@ -280,6 +280,14 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     fun edit(id: String, body: String) = viewModelScope.launch { repo.edit(id, body); _selected.value = null }
     fun delete(id: String) = viewModelScope.launch { repo.delete(id); _selected.value = null }
 
+    /**
+     * Everything at or before this moment belongs to a conversation that was archived. The chat
+     * hides those rows and the archive screen still shows them; nothing is deleted from the
+     * worker or from the phone.
+     */
+    private val _archiveCutoff = MutableStateFlow(0L)
+    val archiveCutoff: StateFlow<Long> = _archiveCutoff
+
     init {
         // The phone says what it is, once, so he is never asked for his model or his RAM.
         com.thomas0maged.relay.data.Device.pingOnce(context)
@@ -361,14 +369,6 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     suspend fun projects(): List<com.thomas0maged.relay.data.Project> = repo.projects()
 
     suspend fun archives(): List<com.thomas0maged.relay.data.Archive> = repo.archives()
-
-    /**
-     * Everything at or before this moment belongs to a conversation that was archived. The chat
-     * hides those rows and the archive screen still shows them; nothing is deleted from the
-     * worker or from the phone.
-     */
-    private val _archiveCutoff = MutableStateFlow(0L)
-    val archiveCutoff: StateFlow<Long> = _archiveCutoff
 
     fun refreshArchiveCutoff() = viewModelScope.launch {
         val list = try { repo.archives() } catch (e: Exception) { emptyList() }
