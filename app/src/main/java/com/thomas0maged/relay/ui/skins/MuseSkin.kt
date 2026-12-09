@@ -115,7 +115,7 @@ fun MuseChatScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(list, key = { it.id }) { m ->
-                    MuseBubble(m, dark = dark, brand = brand, aiBubble = aiBubble, ink = ink)
+                    MuseBubble(m, dark = dark, brand = brand, aiBubble = aiBubble, ink = ink, onRetry = { vm.retry(m.id) })
                 }
             }
         }
@@ -158,7 +158,7 @@ fun MuseChatScreen(
 }
 
 @Composable
-private fun MuseBubble(m: Msg, dark: Boolean, brand: Color, aiBubble: Color, ink: Color) {
+private fun MuseBubble(m: Msg, dark: Boolean, brand: Color, aiBubble: Color, ink: Color, onRetry: () -> Unit) {
     val out = m.isOut
     val shape = if (out) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp)
@@ -187,14 +187,21 @@ private fun MuseBubble(m: Msg, dark: Boolean, brand: Color, aiBubble: Color, ink
             val meta = listOfNotNull(
                 m.model?.takeIf { !out && it.isNotBlank() },
                 m.createdAt?.let { clock(it) },
-                if (m.state == "failed" || m.failed) "not sent" else null
+                // Same dead end as MiniChat had: "not sent" with no way to send it again. The
+                // classic chat's label says "tap to retry", so this one is a tap too.
+                if (m.state == "failed" || m.failed) "not sent · tap to retry" else null
             ).joinToString(" · ")
             if (meta.isNotBlank()) {
                 Text(
                     meta,
                     color = Muse.Secondary,
                     fontSize = 10.5.sp,
-                    modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp)
+                    modifier = Modifier
+                        .padding(top = 3.dp, start = 4.dp, end = 4.dp)
+                        .then(
+                            if (m.state == "failed" || m.failed) Modifier.clickableText { onRetry() }
+                            else Modifier
+                        )
                 )
             }
         }

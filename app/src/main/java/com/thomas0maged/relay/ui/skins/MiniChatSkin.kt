@@ -115,7 +115,7 @@ fun MiniChatSkinScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(list, key = { it.id }) { m ->
-                    MiniRow(m = m, ink = ink, dim = dim, inBg = inBg)
+                    MiniRow(m = m, ink = ink, dim = dim, inBg = inBg, onRetry = { vm.retry(m.id) })
                 }
             }
         }
@@ -155,7 +155,7 @@ fun MiniChatSkinScreen(
 }
 
 @Composable
-private fun MiniRow(m: Msg, ink: Color, dim: Color, inBg: Color) {
+private fun MiniRow(m: Msg, ink: Color, dim: Color, inBg: Color, onRetry: () -> Unit) {
     val shape = if (m.isOut) {
         RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 4.dp, bottomStart = 14.dp)
     } else {
@@ -180,11 +180,16 @@ private fun MiniRow(m: Msg, ink: Color, dim: Color, inBg: Color) {
                 lineHeight = 19.sp
             )
             if (time.isNotEmpty() || m.failed) {
+                // A row that says "not sent" has to be a way out of that state: the classic chat says
+                // "not sent - tap to retry", and this skin said the first half only, so a tap did
+                // nothing and the walk's three retries were three taps on a label (run 48341390624).
                 Text(
-                    if (m.failed) "$time · not sent" else time,
+                    if (m.failed) "$time · not sent · tap to retry" else time,
                     color = if (m.isOut) Color.White.copy(alpha = 0.75f) else dim,
                     fontSize = 9.sp,
-                    modifier = Modifier.align(Alignment.End)
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .then(if (m.failed) Modifier.clickable { onRetry() } else Modifier)
                 )
             }
         }

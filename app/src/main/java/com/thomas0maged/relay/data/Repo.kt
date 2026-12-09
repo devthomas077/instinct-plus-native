@@ -409,6 +409,10 @@ class Repo(context: Context) {
                 }
                 return
             }
+            // The row keeps the reason for the UI, but nothing on the phone said it out loud, so a
+            // walk that found a failed send could only report the state and not the cause. One line,
+            // with the link redacted the way every other message that reaches a log is.
+            android.util.Log.w("I+", "send failed: " + RelayLink.redact(describe(e)).take(200))
             onStage?.invoke("وقف: " + describe(e).take(80))
             withContext(Dispatchers.IO) {
                 if (offline) store.markQueued(m.id, describe(e)) else store.markFailed(m.id, describe(e))
