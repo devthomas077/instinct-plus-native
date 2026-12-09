@@ -73,11 +73,23 @@ class RelayApi(private val base: String, private val provider: (() -> String)? =
         dialect: String? = null,
         history: List<Pair<String, String>>? = null,
         fork: Boolean = false,
-        onStart: (org.json.JSONObject) -> Unit = {}
+        onStart: (org.json.JSONObject) -> Unit = {},
+        clientNow: String? = null,
+        clientTz: String? = null,
+        clientLocale: String? = null
     ) {
         val payload = JSONObject().put("text", text)
         if (!model.isNullOrBlank()) payload.put("model", model)
         if (!dialect.isNullOrBlank()) payload.put("dialect", dialect)
+        // What the worker needs to answer in the right language and on the right date. The worker
+        // treats the message's own language as the ruler and these as the fallback when the text is
+        // ambiguous ("تمام", an emoji), so they travel with every turn. It also reads its own clock
+        // for the date and uses client_now only to cross-check: a phone with a wrong clock must not
+        // be why a reply is dated wrong. An empty value is sent as absent, and a worker that does
+        // not know these fields yet ignores them, which is why old builds keep working.
+        if (!clientNow.isNullOrBlank()) payload.put("client_now", clientNow)
+        if (!clientTz.isNullOrBlank()) payload.put("client_tz", clientTz)
+        if (!clientLocale.isNullOrBlank()) payload.put("client_locale", clientLocale)
         // A fork sends the branch it is standing in; the plain chat sends nothing and the
         // server reads the thread itself.
         // A fork is generated but never stored: the server thread stays exactly as it was.

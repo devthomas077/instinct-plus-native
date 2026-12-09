@@ -242,7 +242,10 @@ class Repo(context: Context) {
                     onReplyId(o.optString("reply_id")); onDone(o.optString("message_id"))
                 },
                 onError, onOpen,
-                dialect = Prefs.dialect(appCtx), history = hist, fork = fork
+                dialect = Prefs.dialect(appCtx), history = hist, fork = fork,
+                clientNow = clientNowIso(),
+                clientTz = TimeZone.getDefault().id,
+                clientLocale = Prefs.lang(appCtx)
             )
         } catch (e: Exception) {
             onError(describe(e))
@@ -755,6 +758,13 @@ class Repo(context: Context) {
             api.markRead(ids)
         } catch (e: Exception) {
         }
+    }
+
+    /** The phone's own clock with its offset, for the worker to cross-check its own date against. */
+    private fun clientNowIso(): String {
+        val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+        f.timeZone = TimeZone.getDefault()
+        return f.format(Date())
     }
 
     companion object {
