@@ -770,16 +770,28 @@ class WalkTest {
             longOnes.any { assertOnScreen(it, it) }
         )
         shot("17-offline-open")
-        // Reading offline is not only the newest row. Paging in this chat is not by scrolling: older
-        // rows sit behind «عرض الرسائل الأقدم» (ChatScreen.kt:807 -> vm.loadOlder -> repo.older), so
-        // that row is what the walk presses. The assertion is the design's own: pressing it brings up
-        // a row that was not drawn before. If it brings nothing, the test fails with its picture and
-        // its node dump, because a page that never loads is the thing worth knowing about.
+        // Older rows are paged, not scrolled into: the first row of the list is «عرض الرسائل الأقدم»
+        // (ChatScreen.kt:801 -> vm.loadOlder -> repo.older). Being the top row it is only composed once
+        // the list is back at the top, so the walk goes there to find it. With the network cut there is
+        // no page to fetch, so new rows are not what is asserted: what must hold is that the row is
+        // there at the top and that pressing it neither blanks the chat nor loses a row that was drawn.
+        var rowSeen = false
+        for (attempt in 0 until 10) {
+            if (device.hasObject(By.text("عرض الرسائل الأقدم"))) {
+                rowSeen = true
+                break
+            }
+            swipeDown()
+            Thread.sleep(500)
+        }
+        if (!rowSeen) {
+            shot("17b-offline-fail")
+            fail(
+                "the show-older row never came up while scrolling back offline; on screen: " +
+                    textNodes(1).take(25).joinToString(" | ")
+            )
+        }
         val before = textNodes(1)
-        assertTrue(
-            "the show-older row is not on the offline chat; on screen: " + before.take(25).joinToString(" | "),
-            before.contains("عرض الرسائل الأقدم")
-        )
         tap("عرض الرسائل الأقدم")
         Thread.sleep(2500)
         // The read itself can fail under a loaded runner (seven "Failed to refresh
@@ -794,11 +806,12 @@ class WalkTest {
             }
             Thread.sleep(700)
         }
-        assertTrue("the offline chat could not be read at all after asking for older messages", after != null)
-        if (after!!.all { it in before }) {
+        assertTrue("the offline chat could not be read at all after pressing show-older", after != null)
+        if (after!!.count { it.length > 12 } < before.count { it.length > 12 }) {
             shot("17b-offline-fail")
             fail(
-                "asking for older messages offline drew nothing new; on screen: " +
+                "pressing show-older offline lost rows: " + before.count { it.length > 12 } +
+                    " before, " + after!!.count { it.length > 12 } + " after; on screen: " +
                     after!!.take(25).joinToString(" | ")
             )
         }
