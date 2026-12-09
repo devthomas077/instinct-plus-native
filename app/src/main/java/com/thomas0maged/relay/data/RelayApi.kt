@@ -590,7 +590,8 @@ class RelayApi(private val base: String, private val provider: (() -> String)? =
             fileSize = o.optJSONObject("file_meta")?.optLong("size", 0L) ?: 0L,
             failed = serverFailed(o),
             error = (o.optString("error", "") + o.optString("error_message", "")).ifBlank { null },
-            model = o.optJSONObject("meta")?.optString("model")?.ifBlank { null }
+            model = o.optJSONObject("meta")?.optString("model")?.ifBlank { null },
+            metaFailed = o.optJSONObject("meta")?.optBoolean("failed", false) ?: false
         )
     }
 }

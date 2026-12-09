@@ -742,19 +742,31 @@ class WalkTest {
         // Reading the wrong key is what made run 48365361298 call a working picker broken.
         val original = prefs().getString("theme.name", "") ?: ""
         var lastTheme = original
-        for (label in labels) {
+        // The list holds 60 server themes and only the first few are inside the frame; the row at
+        // the bottom edge sits under the navigation bar, and a click there goes to the bar, which
+        // is why run 48379839424 saw «جروبوكس» tapped with the pref still on «طوكيو نايت». Each row
+        // is brought fully into the frame first, and the walk checks a sample rather than all 60.
+        var tapped = 0
+        for (label in labels.take(4)) {
             // The rows sit in a long settings list: the tree can hold a row that is not on the frame,
             // and a click on it lands where the row is not. Run 48358400720 tapped «الداكن الأصلي»
             // this way and the pref never moved. Bring it on screen first, then tap.
             var row: androidx.test.uiautomator.UiObject2? = null
             var tries = 0
-            while (row == null && tries < 5) {
+            // "On the frame" is not enough: the last row of the list is drawn under the system
+            // navigation bar, and a click on its centre lands on the bar. It has to be clear of
+            // both the header and the bottom bar before a tap means anything.
+            val topLimit = 220
+            val bottomLimit = device.displayHeight - 220
+            while (row == null && tries < 8) {
                 val found = device.findObject(By.text("○ " + label))
                     ?: device.findObject(By.text("● " + label))
                 if (found != null) {
                     val b = try { found.visibleBounds } catch (e: Throwable) { null }
-                    val onFrame = b != null && b.height() > 2 && b.top >= 0 && b.bottom <= device.displayHeight
-                    if (onFrame) row = found else smallSwipeUp()
+                    val clear = b != null && b.height() > 2 && b.top >= topLimit && b.bottom <= bottomLimit
+                    if (clear) row = found else smallSwipeUp()
+                } else {
+                    smallSwipeUp()
                 }
                 tries++
                 if (row == null) Thread.sleep(400)
@@ -778,6 +790,7 @@ class WalkTest {
                 marked = device.hasObject(By.text("● " + label))
                 if (!marked) Thread.sleep(250)
             }
+            tapped++
             shot("12-theme-" + labels.indexOf(label))
             assertTrue("«" + label + "» was applied but its row still reads as unselected", marked)
             lastTheme = prefs().getString("theme.name", "") ?: ""

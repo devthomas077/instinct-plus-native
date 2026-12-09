@@ -58,9 +58,15 @@ class Repo(context: Context) {
         // The worker keeps soft-deleted rows in api/messages with an empty body.
         // Rendering them produced empty bubbles, so they never reach the UI.
         // The chat shows one branch at a time: "main" unless a fork is open.
-        _messages.value = store.branch(activeBranch()).filter { m ->
+        val rows = store.branch(activeBranch()).filter { m ->
             !m.deleted && (visibleText(m.body) || m.fileId != null)
         }
+        // A turn the worker gave up on is saved as a row that apologises for being slow, flagged
+        // meta.failed. Drawn as a reply it read as an answer that arrived, with the real answer
+        // under it a moment later (run 48379839424). It is not an answer: the row stays in the
+        // store but never reaches the screen, and the question it was replying to carries the
+        // retry, so a retry that works leaves no apology stranded above the reply.
+        _messages.value = withoutGaveUpRows(rows)
     }
 
     /** Which branch the chat is showing: "main" or a fork id. */

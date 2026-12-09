@@ -19,6 +19,13 @@ data class Msg(
     val error: String? = null,
     /** meta.model from the worker: which model actually wrote this reply. */
     val model: String? = null,
+    /**
+     * meta.failed from the worker. A turn it gave up on comes back as a saved row that says the
+     * reply took too long. That row is not an answer, so the chat does not draw it as one: the
+     * question it answers carries the retry instead, and a retry that works leaves nothing stale
+     * behind it. Run 48379839424 showed the old shape, the apology sitting above the real answer.
+     */
+    val metaFailed: Boolean = false,
     /** "main", or the id of the fork this row belongs to. */
     val branch: String = "main"
 ) {
