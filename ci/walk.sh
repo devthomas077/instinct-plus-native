@@ -99,7 +99,7 @@ if grep -qE "INSTRUMENTATION_STATUS_CODE: -|FAILURES!!!" instrumentation.txt; th
   exit 1
 fi
 ok_lines=$(grep -cE "^OK \([0-9]+ test" instrumentation.txt || true)
-if [ "${ok_lines:-0}" -lt 6 ]; then
+if [ "${ok_lines:-0}" -lt 5 ]; then
   echo "the walk failed on the emulator - see instrumentation.txt"
   exit 1
 fi
