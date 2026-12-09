@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.FrameLayout
 import android.view.View
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
@@ -320,6 +322,27 @@ class WalkTest {
         } catch (e: Exception) { }
         assertTrue("$name came out blank", drawn(bmp))
         return bmp
+    }
+
+    /**
+     * The same moment as the device itself sees it. UiAutomation.takeScreenshot() can miss
+     * SurfaceView content on some emulators, so a picture of a surface is taken both ways and the
+     * two readings are compared before anything is called blank.
+     */
+    private fun shellShot(name: String): Bitmap? {
+        return try {
+            val pfd = instr.uiAutomation.executeShellCommand("screencap -p")
+            val input = FileInputStream(pfd.fileDescriptor)
+            val bytes = input.readBytes()
+            try { input.close() } catch (e: Exception) { }
+            try { pfd.close() } catch (e: Exception) { }
+            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+            FileOutputStream(File(dir, "$name.png")).use { it.write(bytes) }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Exception) {
+            println("SHELLSHOT $name failed: " + e.message)
+            null
+        }
     }
 
     /** A picture of one colour is not a screen; a crash or a blank frame fails the build. */
@@ -1804,14 +1827,25 @@ class WalkTest {
         // The reading is printed and written beside the frames, so the verdict is in the log
         // instead of being inferred from the pictures step afterwards.
         val reading = bandReading(roomFrame, 0.20, 0.80)
+        // The same instant, captured by the device instead of by UiAutomation. If the two disagree,
+        // the capture is the suspect and not the room.
+        val shellFrame = shellShot("66-maqar-screencap")
+        val shellReading = if (shellFrame != null) bandReading(shellFrame, 0.20, 0.80)
+            else Pair(false, "screencap produced no frame")
         try {
-            File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(reading.second + "\n")
+            File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(
+                "takeScreenshot: " + reading.second + "\n" +
+                    "screencap: " + shellReading.second + "\n"
+            )
         } catch (e: Exception) { }
-        println("BAND 66-maqar-native " + reading.second)
+        println("BAND takeScreenshot " + reading.second)
+        println("BAND screencap " + shellReading.second)
         assertTrue(
-            "the مقر room drew nothing: " + reading.second + ". A flat fill is one or two greys, " +
-                "so the office that should be drawn there is missing (see frame 66-maqar-native)",
-            reading.first
+            "the مقر room drew nothing. takeScreenshot read " + reading.second +
+                "; screencap read " + shellReading.second +
+                ". If only the first is flat, the capture cannot see the surface and the room " +
+                "verdict is void (see frames 66-maqar-native and 66-maqar-screencap)",
+            shellReading.first
         )
 
         // The browser stays behind it, with the link he gave.
