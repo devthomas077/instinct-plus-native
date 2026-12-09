@@ -242,17 +242,64 @@ jobs:
               problems.append(f"only {len(names)} pictures: {names}")
 
           def grey_pixels(path, w, h):
-              # One grey byte per pixel, the same measure the walk's own band check reads. ffmpeg
-              # ships on every runner image, so this needs no Python imaging package.
-              try:
-                  out = subprocess.run(
-                      ["ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
-                      capture_output=True)
-              except FileNotFoundError:
-                  return "no-ffmpeg"
-              if out.returncode != 0 or len(out.stdout) != w * h:
+              # A minimal PNG reader, because the runner image has no imaging package and, as the
+              # first run showed, no ffmpeg either. Eight bits a channel, not interlaced: that is
+              # what adb screencap and Bitmap.compress both write. One grey byte per pixel, which
+              # is the same measure the walk's own band check reads.
+              import zlib
+              with open(path, "rb") as f:
+                  data = f.read()
+              pos, idat, bit_depth, colour = 8, b"", 0, 0
+              while pos + 8 <= len(data):
+                  length = struct.unpack(">I", data[pos:pos + 4])[0]
+                  kind = data[pos + 4:pos + 8]
+                  body = data[pos + 8:pos + 8 + length]
+                  if kind == b"IHDR":
+                      bit_depth, colour = body[8], body[9]
+                      if body[12] != 0:
+                          return None
+                  elif kind == b"IDAT":
+                      idat += body
+                  elif kind == b"IEND":
+                      break
+                  pos += 12 + length
+              channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour)
+              if bit_depth != 8 or channels is None:
                   return None
-              return out.stdout
+              raw = zlib.decompress(idat)
+              stride = w * channels
+              out = bytearray(w * h)
+              prev = bytearray(stride)
+              at = 0
+              for y in range(h):
+                  filt = raw[at]
+                  at += 1
+                  line = bytearray(raw[at:at + stride])
+                  at += stride
+                  for i in range(stride):
+                      a = line[i - channels] if i >= channels else 0
+                      b = prev[i]
+                      c = prev[i - channels] if i >= channels else 0
+                      v = line[i]
+                      if filt == 1:
+                          v += a
+                      elif filt == 2:
+                          v += b
+                      elif filt == 3:
+                          v += (a + b) // 2
+                      elif filt == 4:
+                          pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                          v += a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                      line[i] = v & 0xFF
+                  prev = line
+                  row = y * w
+                  for x in range(w):
+                      o = x * channels
+                      if channels >= 3:
+                          out[row + x] = (line[o] + line[o + 1] + line[o + 2]) // 3
+                      else:
+                          out[row + x] = line[o]
+              return bytes(out)
 
           def band_reading(px, w, h):
               # The same rule and the same band as drawnIn in WalkTest: six or more distinct greys
@@ -286,11 +333,10 @@ jobs:
               if max(w, h) < 800 or min(w, h) < 400:
                   problems.append(f"{n}: {w}x{h} is smaller than a phone screen")
               px = grey_pixels(p, w, h)
-              if px == "no-ffmpeg":
-                  print("::warning::ffmpeg is not on this runner, so the band check could not run")
-                  break
               if px is None:
-                  problems.append(f"{n}: could not be read into pixels")
+                  # A picture this step cannot read is a failed check, never a pass: a second
+                  # opinion that silently skips is worse than none.
+                  problems.append(f"{n}: could not be read into pixels, so nothing was checked")
               else:
                   ok, text = band_reading(px, w, h)
                   print(f"{n}: {text} ok={ok}")
