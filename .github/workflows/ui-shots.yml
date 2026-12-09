@@ -11,7 +11,7 @@ on:
         default: ''
   push:
     branches: [ ui/survey ]
-    paths: [ '.github/workflows/ui-shots.yml' ]
+    paths: [ '.github/workflows/ui-shots-manual-only.yml' ]
 
 concurrency:
   group: ui-shots-${{ github.ref }}
@@ -76,6 +76,7 @@ jobs:
           MODE: ${{ matrix.mode }}
           URL: ${{ matrix.url }}
           REPO: ${{ matrix.repo }}
+          PKG: ${{ matrix.pkg }}
         run: |
           set -e
           mkdir -p /tmp/app
@@ -86,6 +87,12 @@ jobs:
             cd /tmp/src
             git log -1 --format='%H %ci' | tee /tmp/app/source-commit.txt
             chmod +x gradlew
+            # Some apps wire the Google Services plugin to a config that is not in the repo.
+            # A placeholder with the right package name is enough to build a screenshot APK.
+            if grep -q 'google-services' app/build.gradle.kts 2>/dev/null && [ ! -f app/google-services.json ]; then
+              printf '%s' "{\"project_info\":{\"project_number\":\"1\",\"project_id\":\"ui-shots\",\"storage_bucket\":\"ui-shots.appspot.com\"},\"client\":[{\"client_info\":{\"mobilesdk_app_id\":\"1:1:android:0\",\"android_client_info\":{\"package_name\":\"$PKG\"}},\"oauth_client\":[],\"api_key\":[{\"current_key\":\"AIzaSyPlaceholderForAScreenshotBuild0000000\"}],\"services\":{\"appinvite_service\":{\"other_platform_oauth_client\":[]}}}]}" > app/google-services.json
+              echo "wrote a placeholder google-services.json for $PKG"
+            fi
             ./gradlew assembleDebug --console=plain || ./gradlew assembleDebug --console=plain
             apk=$(find . -name '*.apk' -path '*debug*' | grep -v androidTest | head -1)
             echo "built $apk"; cp "$apk" /tmp/app/app.apk
