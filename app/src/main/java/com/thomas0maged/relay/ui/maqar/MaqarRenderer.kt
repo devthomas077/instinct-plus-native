@@ -53,8 +53,7 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
             cameraNode.lookAt(target)
             android.util.Log.i(
                 "MaqarProbe",
-                "view created: nodes=" + nodes.size + " ready=" + uiHelper.isReadyToRender +
-                    " eye=" + eye.x + "," + eye.y + "," + eye.z
+                "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z
             )
         },
         onFrame = {
@@ -63,7 +62,7 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
                 android.util.Log.i("MaqarProbe", "first frame")
                 onDrawn()
             } else if (drawn[0] % 60 == 0) {
-                android.util.Log.i("MaqarProbe", "frames=" + drawn[0] + " ready=" + uiHelper.isReadyToRender)
+                android.util.Log.i("MaqarProbe", "frames=" + drawn[0])
             }
         }
     )
