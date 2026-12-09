@@ -35,6 +35,32 @@ jobs:
         run: |
           gradle assembleDebug --console=plain -PabiFilter=arm64-v8a
           ls -l app/build/outputs/apk/debug/
+      - name: Ask two different questions in the walk room and print the answers
+        if: always()
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WALK_TOKEN:-}" ]; then echo "no WALK_TOKEN"; exit 0; fi
+          R="https://relay.thomas0maged.workers.dev/r/${WALK_TOKEN}/"
+          ask () {
+            curl -s -X POST "$R/api/send" -H 'content-type: application/json' \
+              --data-binary "$(python3 -c 'import json,sys;print(json.dumps({"body":sys.argv[1],"model":"instinct"}))' "$1")" > /dev/null
+          }
+          ask "Reply with just the number, nothing else: what is 2+2?"
+          ask "Reply with just the name of the model you are, nothing else."
+          for i in 1 2 3 4 5 6; do
+            sleep 20
+            curl -s "$R/api/messages" | python3 -c 'import sys,json;print("replies so far:",sum(1 for m in json.load(sys.stdin).get("messages",[]) if m.get("direction")!="out"))'
+          done
+          curl -s "$R/api/messages" | python3 -c '
+          import sys,json
+          msgs=json.load(sys.stdin).get("messages",[])
+          print("--- last 10 rows ---")
+          for m in msgs[-10:]:
+              side = "OUT" if m.get("direction")=="out" else "IN "
+              print(side, (m.get("body") or "")[:240].replace(chr(10)," "))
+          '
       - name: Count the tests
         if: always()
         run: |
