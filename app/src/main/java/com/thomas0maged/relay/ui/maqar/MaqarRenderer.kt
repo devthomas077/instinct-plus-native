@@ -67,6 +67,11 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
         // set there rather than in the builder, where it would be computed from the origin.
         onViewCreated = {
             viewRef[0] = this
+            // A SurfaceView inside a Compose AndroidView sits in its own layer, and on a compositor
+            // that will not sample it the surface stays empty while the engine renders into it.
+            // Media overlay keeps the surface above the app's other layers and still below the
+            // window, so the chrome drawn in Compose stays on top of it.
+            setZOrderMediaOverlay(true)
             cameraNode.lookAt(target)
             val at = IntArray(2)
             getLocationOnScreen(at)
