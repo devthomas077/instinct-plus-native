@@ -17,6 +17,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -76,6 +77,8 @@ class WalkTest {
     }
 
     private fun prefs() = ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE)
+
+    private fun nowIso(): String = com.thomas0maged.relay.data.Repo.nowIso()
 
     private fun waitFor(what: String, text: String, ms: Long = 20000) {
         // Play Services on the emulator likes to put "System UI isn't responding" in the way.
@@ -1635,5 +1638,43 @@ class WalkTest {
             3,
             replies.toSet().size
         )
+    }
+
+    /**
+     * The worker answers a turn it gave up on with a saved row that apologises for being slow and
+     * carries meta.failed. On screen that used to read as an answer, with the real answer landing
+     * under it a moment later (run 48379839424, frame 60). The row is a status, not an answer: the
+     * question it failed on carries the retry instead. Written into the phone's own database, never
+     * sent anywhere, and deleted again at the end.
+     */
+    @Test
+    fun aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology() {
+        ensureChat()
+        val store = com.thomas0maged.relay.data.MessageStore(ctx)
+        val stamp = System.currentTimeMillis()
+        val qid = "local-gaveup-q-" + stamp
+        val aid = "local-gaveup-a-" + stamp
+        store.upsert(
+            com.thomas0maged.relay.data.Msg(
+                id = qid, direction = "out", body = "فحص المهلة", createdAt = nowIso(), state = "sent"
+            )
+        )
+        store.upsert(
+            com.thomas0maged.relay.data.Msg(
+                id = aid, direction = "in", createdAt = nowIso(), state = "sent", quoteId = qid,
+                body = "معلش، الرد اتأخر أكتر من المسموح. جرّب تاني، أو غيّر الموديل من فوق.",
+                metaFailed = true
+            )
+        )
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(3500)
+        val apology = device.hasObject(By.textContains("اتأخر أكتر"))
+        val retry = device.wait(Until.hasObject(By.textContains("not sent")), 20000)
+        shot(if (!apology && retry) "63-gaveup-after" else "fail-gaveup")
+        store.delete(aid)
+        store.delete(qid)
+        assertFalse("the worker's apology was drawn as if it were a reply", apology)
+        assertTrue("the question it gave up on offers no retry", retry)
     }
 }
