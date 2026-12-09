@@ -5,8 +5,9 @@ name: walk-devices
 # phone. Nothing here talks to a model; the journey is WalkTest's own.
 #
 # Three things this run exists to answer, all of them from run 48419643243:
-#   1. the مقر room came back as a flat white panel on the Pixel 5, so the same test runs with the
-#      emulator's GPU in two modes and the frame is compared between them;
+#   1. the مقر room came back as a flat white panel on the Pixel 5. Both capture paths and three
+#      screen sizes agree the surface is white under swiftshader; -gpu host could not finish a walk
+#      in 30 minutes, so it is gone and the GPU question is left to the app, not to this matrix;
 #   2. the start frame was the launcher, and on API 30 the app's own shots could not be pulled, so
 #      ci/devices.sh waits for the app and roots the phone before pulling;
 #   3. the 480x800 phone never reached the settings screen, and the same phone now runs again with
@@ -29,8 +30,84 @@ permissions:
   contents: write
 
 jobs:
+  # One Gradle build, shared with every device. Five parallel builds was both the slowest part of
+  # the matrix and the thing that crashed the Kotlin compiler in one job while its siblings built
+  # the same code fine.
+  build:
+    name: Build once
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept the Android SDK licences
+        run: |
+          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Cache the Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: A throwaway key, only so the emulator can install the release build
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
+            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+
+      - name: Build the release APK and its test APK
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+        run: |
+          set -o pipefail
+          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+            -PbridgeToken="$BRIDGE_TOKEN" \
+            assembleRelease assembleReleaseAndroidTest --console=plain 2>&1 | tee build.txt
+
+      # A build that dies has to say why in the annotations, because the job log cannot be read
+      # from outside a signed-in browser. The compiler lines are copied out as errors of their own.
+      - name: Say why the build failed
+        if: failure()
+        run: |
+          grep -E "^e: |FAILURE: |error: " build.txt | head -20 | while IFS= read -r line; do
+            echo "::error::build: $line"
+          done || true
+
+      - name: Hand the APKs to the devices
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/androidTest/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
   walk:
     name: ${{ matrix.name }}
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -38,17 +115,11 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          # The مقر room, on the device that showed it blank, in both GPU modes.
+          # The مقر room, on the device that showed it blank.
           - name: pixel5-gpu-swiftshader
             api: 34
             profile: pixel_5
             gpu: swiftshader_indirect
-            locale: ''
-            methods: "WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
-          - name: pixel5-gpu-host
-            api: 34
-            profile: pixel_5
-            gpu: host
             locale: ''
             methods: "WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
           # The 480x800 phone, again, with a picture of the step that failed.
@@ -80,14 +151,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept the Android SDK licences
-        run: |
-          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
         with:
-          gradle-version: '8.11.1'
+          name: apks
+          path: apks
+
+      # devices.sh installs from the build's own output folders, so the shared APKs are put back
+      # where it looks for them instead of teaching it a second set of paths.
+      - name: Put the APKs where the walk looks for them
+        run: |
+          mkdir -p app/build/outputs/apk/release app/build/outputs/apk/androidTest/release
+          find apks -name '*.apk' | while IFS= read -r f; do
+            case "$f" in
+              *androidTest*|*AndroidTest*) cp "$f" app/build/outputs/apk/androidTest/release/ ;;
+              *) cp "$f" app/build/outputs/apk/release/ ;;
+            esac
+          done
+          ls -l app/build/outputs/apk/release app/build/outputs/apk/androidTest/release
 
       - name: Make room for the emulator
         run: |
@@ -100,29 +180,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Cache the Robolectric jars
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository
-          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: |
-            robolectric-${{ runner.os }}-
-
-      - name: The Firebase config comes from a secret
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
-            exit 1
-          fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-
-      - name: A throwaway key, only so the emulator can install the release build
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
-            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
-
       - name: The walk token must be a secret
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
@@ -131,24 +188,6 @@ jobs:
             echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot build."
             exit 1
           fi
-
-      - name: Build the release APK and its test APK
-        env:
-          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
-        run: |
-          set -o pipefail
-          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
-            -PbridgeToken="$BRIDGE_TOKEN" \
-            assembleRelease assembleReleaseAndroidTest --console=plain 2>&1 | tee build.txt
-
-      # A build that dies has to say why in the annotations, because the job log cannot be read
-      # from outside a signed-in browser. The compiler lines are copied out as errors of their own.
-      - name: Say why the build failed
-        if: failure()
-        run: |
-          grep -E "^e: |FAILURE: |error: " build.txt | head -20 | while IFS= read -r line; do
-            echo "::error::build: $line"
-          done || true
 
       - name: Walk on ${{ matrix.name }} (gpu ${{ matrix.gpu }})
         uses: reactivecircus/android-emulator-runner@v2
