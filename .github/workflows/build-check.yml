@@ -4,7 +4,7 @@ name: build-check
 # agent cannot hold a cold Kotlin compile for long enough.
 on:
   push:
-    branches: [ 'bc/**', 'mem/**' ]
+    branches: [ 'bc/**', 'mem/**', 'net/**' ]
   workflow_dispatch:
 
 jobs:
