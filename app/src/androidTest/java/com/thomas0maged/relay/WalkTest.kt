@@ -303,6 +303,11 @@ class WalkTest {
     // frame is read from the pixels, never from the tree alone; the tree is for exact strings once
     // the pixels have shown what is on screen.
     private fun shot(name: String) {
+        shotFrame(name)
+    }
+
+    /** The same picture, handed back so a test can read the pixels itself. */
+    private fun shotFrame(name: String): Bitmap {
         device.waitForIdle()
         Thread.sleep(900)
         val bmp = instr.uiAutomation.takeScreenshot()
@@ -314,6 +319,7 @@ class WalkTest {
             }
         } catch (e: Exception) { }
         assertTrue("$name came out blank", drawn(bmp))
+        return bmp
     }
 
     /** A picture of one colour is not a screen; a crash or a blank frame fails the build. */
@@ -333,6 +339,40 @@ class WalkTest {
             y += 23
         }
         return high - low > 12
+    }
+
+    /**
+     * drawn() reads the whole frame, so the chrome around a surface keeps it green while the
+     * surface itself is dead: on the Pixel 5 the مقر room came back as a flat white panel with
+     * رجوع, المقر, the hint and the browser link drawn around it, and the walk passed. This reads
+     * only the band the surface is supposed to fill and counts how many different greys are in it.
+     * A flat fill is one or two; anything actually drawn is many.
+     */
+    private fun drawnIn(bmp: Bitmap, fromFraction: Double, toFraction: Double): Boolean {
+        val fromY = (bmp.height * fromFraction).toInt()
+        val toY = (bmp.height * toFraction).toInt()
+        val buckets = BooleanArray(16)
+        var seen = 0
+        var low = 255
+        var high = 0
+        var y = fromY
+        while (y < toY) {
+            var x = 0
+            while (x < bmp.width) {
+                val p = bmp.getPixel(x, y)
+                val v = (Color.red(p) + Color.green(p) + Color.blue(p)) / 3
+                if (v < low) low = v
+                if (v > high) high = v
+                val b = v / 16
+                if (!buckets[b]) {
+                    buckets[b] = true
+                    seen++
+                }
+                x += 7
+            }
+            y += 7
+        }
+        return seen >= 6 && high - low > 24
     }
 
     @Test
@@ -1747,8 +1787,16 @@ class WalkTest {
         tapContaining("المقر")
         val room = device.wait(Until.hasObject(By.textContains("نسخة المتصفح")), 30000)
         Thread.sleep(3500) // Filament needs more than one frame before the pixels mean anything
-        shot(if (room) "66-maqar-native" else "fail-maqar-native")
+        val roomFrame = shotFrame(if (room) "66-maqar-native" else "fail-maqar-native")
         assertTrue("the المقر card did not open the room the app draws", room)
+        // The room is the middle of the screen, and the chrome around it has ink whatever the room
+        // does, which is how a white surface stayed green. This reads the band the office is meant
+        // to fill: it has to hold more than a flat fill.
+        assertTrue(
+            "the مقر room drew nothing: the middle band of the screen is a flat fill, so the " +
+                "office that should be drawn there is missing (see frame 66-maqar-native)",
+            drawnIn(roomFrame, 0.20, 0.80)
+        )
 
         // The browser stays behind it, with the link he gave.
         tapContaining("نسخة المتصفح")
