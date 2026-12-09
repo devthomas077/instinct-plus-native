@@ -52,6 +52,9 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
     // be created and still draw nothing, and a surface with no frame in it looks like a loading
     // state. The screen watches this and says so instead of leaving a white void.
     val drawn = remember { intArrayOf(0) }
+    // The view is handed to us in the factory, before layout, so its size there says nothing. Kept so
+    // the size, the window and the surface can be read once frames are actually arriving.
+    val viewRef = remember { arrayOfNulls<SceneView>(1) }
     Scene(
         modifier = modifier,
         engine = engine,
@@ -63,6 +66,7 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
         // The camera node's world transform is only committed once the view exists, so the aim is
         // set there rather than in the builder, where it would be computed from the origin.
         onViewCreated = {
+            viewRef[0] = this
             cameraNode.lookAt(target)
             val at = IntArray(2)
             getLocationOnScreen(at)
@@ -90,7 +94,14 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
                         " rotation " + r.x + "," + r.y + "," + r.z
                 )
             } else if (drawn[0] % 60 == 0) {
-                android.util.Log.i("MaqarProbe", "frames=" + drawn[0])
+                val v = viewRef[0]
+                android.util.Log.i(
+                    "MaqarProbe",
+                    "frames=" + drawn[0] + " attached=" + (v?.isAttachedToWindow) +
+                        " size=" + (v?.width ?: -1) + "x" + (v?.height ?: -1) +
+                        " surfaceValid=" + (v?.holder?.surface?.isValid) +
+                        " windowVisible=" + (v?.windowVisibility)
+                )
             }
         }
     )
