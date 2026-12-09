@@ -4,6 +4,9 @@ name: ui-shots
 # emulator and photograph its own screens. Nothing here touches our app.
 on:
   workflow_dispatch:
+  push:
+    branches: [ ui/survey ]
+    paths: [ '.github/workflows/ui-shots.yml', 'tools/ui-shots/**' ]
 
 concurrency:
   group: ui-shots-${{ github.ref }}
