@@ -972,6 +972,20 @@ class WalkTest {
         waitFor("chat header", "☰", 60000)
     }
 
+    /** A rotation and a reopen both rebuild the view model: neither may take the chat down. */
+    @Test
+    fun rotationAndReopenKeepTheChatUsable() {
+        ensureChat()
+        device.setOrientationLeft()
+        Thread.sleep(2000)
+        device.setOrientationNatural()
+        Thread.sleep(2000)
+        waitFor("chat header after rotation", "☰", 30000)
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("chat header after reopen", "☰", 60000)
+    }
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
