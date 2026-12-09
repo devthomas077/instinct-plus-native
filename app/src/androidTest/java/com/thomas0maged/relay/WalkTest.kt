@@ -792,10 +792,13 @@ class WalkTest {
             var brings = 0
             while (System.currentTimeMillis() < markUntil && !marked) {
                 marked = device.hasObject(By.text("● " + label))
-                // Applying a theme rebuilds the whole settings screen and the list can come back
-                // scrolled to its top, which is why run 48384117202 found the pref changed and the
-                // marker "missing": the row was no longer in the tree. Walk back down to it.
-                if (!marked && brings < 6) { smallSwipeUp(); brings++ }
+                // Applying a theme rebuilds the whole settings screen and the list comes back at a
+                // different scroll position: frame 12-theme-0 of run 48386776462 shows the list on
+                // «أبيض وأسود» while the row that was tapped is far above it, so the marker was
+                // simply not in the tree. The pref did change both times, so this is the walk
+                // failing to look, not the picker failing to mark. Search the list, then come back.
+                if (!marked && brings == 0) { marked = scrollToText("● " + label, 8000) }
+                brings++
                 if (!marked) Thread.sleep(300)
             }
             tapped++
