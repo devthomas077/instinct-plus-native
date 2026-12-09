@@ -458,6 +458,22 @@ class WalkTest {
      * direction and then pressed at the end of the list for the rest of the deadline. A pass that
      * finds nothing now reverses, so an overshoot is recoverable instead of fatal.
      */
+    /** Same walk as [scrollToText], for a label that lives inside a clickable card and is merged. */
+    private fun scrollToContaining(part: String, deadlineMs: Long = 30000): Boolean {
+        if (device.hasObject(By.textContains(part))) return true
+        val deadline = System.currentTimeMillis() + deadlineMs
+        var forward = true
+        while (System.currentTimeMillis() < deadline) {
+            for (i in 0 until 20) {
+                if (forward) smallSwipeUp() else smallSwipeDown()
+                if (device.hasObject(By.textContains(part))) return true
+                if (System.currentTimeMillis() > deadline) return false
+            }
+            forward = !forward
+        }
+        return device.hasObject(By.textContains(part))
+    }
+
     private fun scrollToText(text: String, deadlineMs: Long = 45000): Boolean {
         if (device.hasObject(By.text(text))) return true
         // A burst up and the same burst down explores one band and lands back where it started, so a
@@ -761,18 +777,25 @@ class WalkTest {
             // both the header and the bottom bar before a tap means anything.
             val topLimit = 220
             val bottomLimit = device.displayHeight - 220
-            while (row == null && tries < 8) {
+            while (row == null && tries < 14) {
                 val found = device.findObject(By.text("○ " + label))
                     ?: device.findObject(By.text("● " + label))
                 if (found != null) {
                     val b = try { found.visibleBounds } catch (e: Throwable) { null }
-                    val clear = b != null && b.height() > 2 && b.top >= topLimit && b.bottom <= bottomLimit
-                    if (clear) row = found else smallSwipeUp()
+                    // Below the frame, above it, or clear: run 48409063443 gave up on
+                    // «كاتبتشينو فرابيه» because the loop only ever moved one way.
+                    if (b != null && b.height() > 2 && b.top >= topLimit && b.bottom <= bottomLimit) {
+                        row = found
+                    } else if (b != null && b.bottom > bottomLimit) {
+                        smallSwipeUp()
+                    } else {
+                        smallSwipeDown()
+                    }
                 } else {
                     smallSwipeUp()
                 }
                 tries++
-                if (row == null) Thread.sleep(400)
+                if (row == null) Thread.sleep(350)
             }
             assertTrue("the theme row «" + label + "» never came on screen to be tapped", row != null)
             row!!.click()
@@ -1701,8 +1724,8 @@ class WalkTest {
         ensureChat()
         prefs().edit().putString("maqar.url", "https://example.com").commit()
         openMore()
-        assertTrue("the المقر door is not in the more screen", scrollToText("المقر", 20000))
-        tap("المقر")
+        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
+        tapContaining("المقر")
         var left = false
         val until = System.currentTimeMillis() + 25000
         while (System.currentTimeMillis() < until && !left) {
@@ -1726,8 +1749,8 @@ class WalkTest {
         // No link at all: the screen says so instead of opening white.
         prefs().edit().remove("maqar.url").commit()
         openMore()
-        scrollToText("المقر", 20000)
-        tap("المقر")
+        scrollToContaining("المقر", 25000)
+        tapContaining("المقر")
         val empty = device.wait(Until.hasObject(By.textContains("ملهوش لينك")), 15000)
         shot(if (empty) "65-maqar-nolink" else "fail-maqar-nolink")
         device.pressBack()
