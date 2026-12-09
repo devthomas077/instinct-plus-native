@@ -14,7 +14,7 @@ on:
     paths: [ '.github/workflows/ui-shots-manual-only.yml' ]
 
 concurrency:
-  group: ui-shots-${{ github.ref }}
+  group: ui-shots-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
