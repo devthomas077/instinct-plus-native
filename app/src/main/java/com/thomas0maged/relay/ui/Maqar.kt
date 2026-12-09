@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thomas0maged.relay.data.Prefs
+import com.thomas0maged.relay.data.UiConfig
 
 /**
  * The 3D المقر, opened inside I+ instead of sending him to a browser.
