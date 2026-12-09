@@ -10,13 +10,17 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class RelayApi(private val base: String) {
+class RelayApi(private val base: String, private val provider: (() -> String)? = null) {
+
+    /// The link is read per call, so a link changed in settings takes effect on the next request
+    /// without rebuilding anything that holds an api.
+    private val root: String get() = provider?.invoke() ?: base
 
     /** Where the worker serves an uploaded file; the token is already in the path. */
 
     /** Raw GET, for endpoints that return a document instead of a list. */
     fun raw(path: String): String {
-        val c = java.net.URL(base + path).openConnection() as java.net.HttpURLConnection
+        val c = java.net.URL(root + path).openConnection() as java.net.HttpURLConnection
         c.requestMethod = "GET"
         c.connectTimeout = 15000
         c.readTimeout = 20000
@@ -35,7 +39,7 @@ class RelayApi(private val base: String) {
      */
     fun drawImage(prompt: String, side: Int = 1024): ByteArray {
         val q = java.net.URLEncoder.encode(prompt.trim(), "UTF-8")
-        val c = java.net.URL(base + "api/image?prompt=" + q + "&size=" + side).openConnection() as java.net.HttpURLConnection
+        val c = java.net.URL(root + "api/image?prompt=" + q + "&size=" + side).openConnection() as java.net.HttpURLConnection
         c.requestMethod = "GET"
         c.connectTimeout = 20000
         c.readTimeout = 120000
@@ -85,7 +89,7 @@ class RelayApi(private val base: String) {
             }
             payload.put("history", arr)
         }
-        val req = Request.Builder().url(base + "api/chat_stream")
+        val req = Request.Builder().url(root + "api/chat_stream")
             .header("Accept", "text/event-stream")
             .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
             .build()
@@ -247,7 +251,7 @@ class RelayApi(private val base: String) {
 
     /** Worker-side PDF text extraction; 422 means the file is pictures, not text. */
     fun pdfText(bytes: ByteArray): String {
-        val req = Request.Builder().url(base + "api/pdf_text")
+        val req = Request.Builder().url(root + "api/pdf_text")
             .post(bytes.toRequestBody("application/pdf".toMediaTypeOrNull()))
             .build()
         client.newCall(req).execute().use { r ->
@@ -288,7 +292,7 @@ class RelayApi(private val base: String) {
         return out
     }
 
-    fun fileUrl(id: String): String = base + "api/file?id=" + java.net.URLEncoder.encode(id, "UTF-8")
+    fun fileUrl(id: String): String = root + "api/file?id=" + java.net.URLEncoder.encode(id, "UTF-8")
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -299,7 +303,7 @@ class RelayApi(private val base: String) {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private fun getJson(path: String): JSONObject {
-        val req = Request.Builder().url(base + path).header("cache-control", "no-store").get().build()
+        val req = Request.Builder().url(root + path).header("cache-control", "no-store").get().build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
@@ -308,7 +312,7 @@ class RelayApi(private val base: String) {
     }
 
     private fun postJson(path: String, payload: JSONObject): JSONObject {
-        val req = Request.Builder().url(base + path)
+        val req = Request.Builder().url(root + path)
             .post(payload.toString().toRequestBody(jsonMedia))
             .build()
         client.newCall(req).execute().use { r ->
@@ -370,7 +374,7 @@ class RelayApi(private val base: String) {
     private var uiTag: String? = null
 
     fun uiDoc(): UiConfig? = try {
-        val b = Request.Builder().url(base + "api/ui").header("cache-control", "no-store")
+        val b = Request.Builder().url(root + "api/ui").header("cache-control", "no-store")
         uiTag?.let { b.header("If-None-Match", it) }
         client.newCall(b.get().build()).execute().use { r ->
             if (r.code == 304) return null
@@ -535,7 +539,7 @@ class RelayApi(private val base: String) {
         mime: String,
         onProgress: (Int) -> Unit = {}
     ): JSONObject {
-        val url = base + "api/upload?kind=" + java.net.URLEncoder.encode(kind, "UTF-8") +
+        val url = root + "api/upload?kind=" + java.net.URLEncoder.encode(kind, "UTF-8") +
             "&name=" + java.net.URLEncoder.encode(name, "UTF-8") +
             "&caption=" + java.net.URLEncoder.encode(caption, "UTF-8")
         val req = Request.Builder().url(url)

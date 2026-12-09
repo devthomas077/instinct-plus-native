@@ -38,6 +38,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.thomas0maged.relay.data.RelayLink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.thomas0maged.relay.ai.BrainFactory
 import com.thomas0maged.relay.ai.Turn
 import com.thomas0maged.relay.data.Prefs
@@ -101,6 +105,57 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                         }
                     }
                 }
+            }
+        }
+        // The relay link lives on the phone, never in the APK: a release asset is public. A save
+        // only sticks when one real call answers, because a box that quietly does nothing is how
+        // the app shipped unable to reach the worker in the first place.
+        Text(
+            "Relay link",
+            color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        var linkText by remember { mutableStateOf("") }
+        var linkNote by remember { mutableStateOf("") }
+        var linkBusy by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = linkText,
+            onValueChange = { linkText = it; linkNote = "" },
+            placeholder = { Text(if (RelayLink.isSet(ctx)) "Set. Paste a new one to change it." else "Not set", color = TextDim, fontSize = 12.sp) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                enabled = !linkBusy,
+                onClick = {
+                    val base = RelayLink.normalise(linkText)
+                    if (base.isEmpty()) {
+                        linkNote = "That is not a link."
+                    } else {
+                        linkBusy = true
+                        linkNote = ""
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { RelayLink.check(base) }
+                            if (r == RelayLink.OK) {
+                                RelayLink.save(ctx, base)
+                                linkText = ""
+                            }
+                            linkNote = r
+                            linkBusy = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (linkBusy) "Checking..." else "Save and check", color = Accent, fontSize = 13.sp)
+            }
+            if (linkNote.isNotBlank()) {
+                Text(
+                    linkNote,
+                    color = if (linkNote == RelayLink.OK) Accent else Danger,
+                    fontSize = 12.sp
+                )
             }
         }
         Column(

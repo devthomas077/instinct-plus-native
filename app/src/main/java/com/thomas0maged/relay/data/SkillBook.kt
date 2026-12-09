@@ -32,7 +32,7 @@ object SkillBook {
 
     suspend fun load(context: Context): List<RemoteSkill> = withContext(Dispatchers.IO) {
         val fresh = try {
-            RelayApi(BuildConfig.RELAY_BASE).raw("api/skills")
+            RelayApi("", provider = { RelayLink.get(context) }).raw("api/skills")
         } catch (e: Exception) {
             ""
         }

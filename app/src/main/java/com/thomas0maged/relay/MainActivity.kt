@@ -108,6 +108,9 @@ class MainActivity : ComponentActivity() {
                 }
                 // WebView shell is kept in the code but unreachable: Thomas asked for everything native.
                 var shellMode by remember { mutableStateOf(false) }
+                // With no link every screen would open onto a chat that cannot load, so the app asks
+                // for it once, before anything else, and only the save that passes a real call lets go.
+                var linkSet by remember { mutableStateOf(com.thomas0maged.relay.data.RelayLink.isSet(this)) }
                 if (!unlocked) {
                     PinScreen(lang = Prefs.lang(this), onDone = {
                         unlocked = true
@@ -127,6 +130,8 @@ class MainActivity : ComponentActivity() {
                         }
                         TextButton(onClick = { askDeviceLock() }) { Text("افتح", color = Accent) }
                     }
+                } else if (!linkSet) {
+                    com.thomas0maged.relay.ui.LinkScreen(onReady = { linkSet = true })
                 } else if (shellMode) {
                     WebShell(url = BuildConfig.RELAY_BASE, onExit = { shellMode = false })
                 } else {
