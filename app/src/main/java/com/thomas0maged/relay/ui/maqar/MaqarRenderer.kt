@@ -95,9 +95,10 @@ private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader):
     val t = scene.wallThickness
     val h = scene.wallHeight
     val wallY = h / 2f
-    block(Size(0.15f, h, d - 2 * t), Position(t / 2f, wallY, cz), scene.wallColour)
+    // The two near walls are the cutaway, unless the scene asks for a closed room.
+    if (!scene.cutaway) block(Size(0.15f, h, d - 2 * t), Position(t / 2f, wallY, cz), scene.wallColour)
     block(Size(0.15f, h, d - 2 * t), Position(w - t / 2f, wallY, cz), scene.wallColour)
-    block(Size(w, h, t), Position(cx, wallY, d - t / 2f), scene.wallColour)
+    if (!scene.cutaway) block(Size(w, h, t), Position(cx, wallY, d - t / 2f), scene.wallColour)
 
     // The south wall carries the door at x 0.900-1.800, so it is built in two pieces with a lintel
     // over the opening. The leaf and its frame sit inside the opening.
@@ -115,7 +116,9 @@ private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader):
     // Two window bands on the north wall, 1.600 x 1.200 m with a 0.900 m sill. They are panes on
     // the wall's inner face, not holes in it: the wall is one box, so the band reads as glass
     // without cutting the geometry in this phase.
-    for (from in listOf(1.2f, 7.6f)) {
+    // The bands live on the north wall, which is the cutaway wall in this view, so they are only
+    // built when the room is closed.
+    for (from in if (scene.cutaway) emptyList() else listOf(1.2f, 7.6f)) {
         block(Size(1.6f, 1.2f, 0.02f), Position(from + 0.8f, 1.5f, d - t - 0.01f), scene.glassColour, roughness = 0.2f)
     }
 

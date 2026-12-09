@@ -57,7 +57,16 @@ data class MaqarScene(
     val doorFrameColour: Int = 0xFF4D3533.toInt(),
     val glassColour: Int = 0x4DBFD3D8,
     val plates: List<MaqarPlate> = emptyList(),
-    val camera: MaqarCamera = MaqarCamera()
+    val camera: MaqarCamera = MaqarCamera(),
+    /**
+     * A room seen from above has to lose the two walls nearest the camera, or they hide the floor
+     * they are meant to enclose. From the spec's 32 degrees and 13 m the camera sits outside the
+     * north-west corner: the north wall's top edge cuts the floor off at z 5.900, which is exactly
+     * where the three rooms are, so with all four walls the frame is a blank wall instead of an
+     * office. The south wall (with the door) and the east wall stay: they are the far walls, and
+     * their inner faces are what make it read as a room.
+     */
+    val cutaway: Boolean = true
 )
 
 /** The scene as the spec describes it, phase one: shell and rooms. */
