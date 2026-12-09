@@ -12,8 +12,9 @@ for n in root.iter('node'):
         continue
     if not any(k in t for k in kws):
         continue
-    if n.get('clickable') != 'true' and n.get('class','').find('Button') < 0 and n.get('class','').find('Image') < 0:
-        continue
+    # Compose merges the label onto a child node and keeps the click on the parent,
+    # so a labelled node is tapped wherever the label is.
+
     b = n.get('bounds') or ''
     try:
         l, t2 = b.split('][')[0].strip('[').split(',')
