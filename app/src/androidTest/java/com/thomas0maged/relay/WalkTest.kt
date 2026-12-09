@@ -770,20 +770,21 @@ class WalkTest {
             longOnes.any { assertOnScreen(it, it) }
         )
         shot("17-offline-open")
-        // Reading offline is not only the newest row: scroll back and photograph what the phone
-        // holds further up, with the network still cut.
-        val before = textNodes(1).toSet()
-        swipeDown()
-        Thread.sleep(900)
-        swipeDown()
-        Thread.sleep(1400)
-        // The question the message asks is whether anything came up that was not drawn before: a
-        // length filter answered a different one and went red on a screen that had rows on it.
+        // Reading offline is not only the newest row. Paging in this chat is not by scrolling: older
+        // rows sit behind «عرض الرسائل الأقدم» (ChatScreen.kt:807 -> vm.loadOlder -> repo.older), so
+        // that row is what the walk presses. The assertion is the design's own: pressing it brings up
+        // a row that was not drawn before. If it brings nothing, the test fails with its picture and
+        // its node dump, because a page that never loads is the thing worth knowing about.
+        val before = textNodes(1)
+        assertTrue(
+            "the show-older row is not on the offline chat; on screen: " + before.take(25).joinToString(" | "),
+            before.contains("عرض الرسائل الأقدم")
+        )
+        tap("عرض الرسائل الأقدم")
+        Thread.sleep(2500)
         // The read itself can fail under a loaded runner (seven "Failed to refresh
         // AccessibilityNodeInfo" retries in run 48315553235), so this waits for one read that
-        // actually succeeds rather than reading a failed read as an empty screen. Once a read
-        // succeeds its answer stands: it is not retried until something new turns up, so a screen
-        // that did not move still fails, and it fails with its picture and its node dump kept.
+        // actually succeeds rather than reading a failed read as an empty screen.
         var after: List<String>? = null
         for (attempt in 0 until 8) {
             val read = textNodes(1)
@@ -793,11 +794,11 @@ class WalkTest {
             }
             Thread.sleep(700)
         }
-        assertTrue("the offline chat could not be read at all after scrolling back", after != null)
+        assertTrue("the offline chat could not be read at all after asking for older messages", after != null)
         if (after!!.all { it in before }) {
             shot("17b-offline-fail")
             fail(
-                "scrolling back on a cold, offline start drew nothing new; on screen: " +
+                "asking for older messages offline drew nothing new; on screen: " +
                     after!!.take(25).joinToString(" | ")
             )
         }
