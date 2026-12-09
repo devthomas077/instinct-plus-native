@@ -127,9 +127,25 @@ jobs:
         env:
           BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
-          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
-            -PbridgeToken="$BRIDGE_TOKEN" \
-            assembleRelease assembleReleaseAndroidTest --console=plain
+          # Eleven jobs ask Maven Central for the same artifacts at the same second, and it answers
+          # 429 when it is asked that often: run 48422884808 lost a whole walk to that, with no test
+          # run at all. A rate-limited resolve is worth waiting out; a compile error is not.
+          set +e
+          for try in 1 2 3; do
+            gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+              -PbridgeToken="$BRIDGE_TOKEN" \
+              assembleRelease assembleReleaseAndroidTest --console=plain > build.log 2>&1
+            code=$?
+            tail -40 build.log
+            if [ $code -eq 0 ]; then exit 0; fi
+            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" build.log; then
+              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
+              sleep $((try * 45))
+              continue
+            fi
+            exit $code
+          done
+          exit 1
 
       - name: Walk the ${{ matrix.name }} path
         uses: reactivecircus/android-emulator-runner@v2

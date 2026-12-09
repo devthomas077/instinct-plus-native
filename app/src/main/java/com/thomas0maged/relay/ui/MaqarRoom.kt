@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,21 +53,26 @@ fun MaqarRoom(lang: String, onExit: () -> Unit, onBrowser: () -> Unit) {
             am.deviceConfigurationInfo.reqGlEsVersion
         }.getOrDefault(0)
     }
-    var cannotDraw by remember { mutableStateOf(glesVersion in 1 until 0x30000) }
-    LaunchedEffect(Unit) {
+    // Each try is a fresh engine and a fresh set of nodes: a surface that failed to attach is not
+    // repaired by waiting, and «جرب تاني» has to mean a real second attempt.
+    var attempt by remember { mutableStateOf(0) }
+    var cannotDraw by remember(attempt) { mutableStateOf(glesVersion in 1 until 0x30000) }
+    LaunchedEffect(attempt) {
         kotlinx.coroutines.delay(8000)
         if (!drawn) cannotDraw = true
     }
     Box(Modifier.fillMaxSize().background(Bg)) {
         if (glesVersion == 0 || glesVersion >= 0x30000) {
-            MaqarRenderer(
-                scene = scene,
-                modifier = Modifier.fillMaxSize(),
-                onDrawn = {
-                    drawn = true
-                    cannotDraw = false
-                }
-            )
+            key(attempt) {
+                MaqarRenderer(
+                    scene = scene,
+                    modifier = Modifier.fillMaxSize(),
+                    onDrawn = {
+                        drawn = true
+                        cannotDraw = false
+                    }
+                )
+            }
         }
         if (cannotDraw) {
             Column(
@@ -79,10 +85,17 @@ fun MaqarRoom(lang: String, onExit: () -> Unit, onBrowser: () -> Unit) {
                     color = TextMain, fontSize = 17.sp
                 )
                 Text(
-                    if (lang == "ar") "مفيش رسمة ظهرت على الشاشة. نسخة المتصفح تحت شغالة."
-                    else "No drawing reached the screen. The browser version below still works.",
+                    if (lang == "ar") "مفيش رسمة ظهرت على الشاشة. جرّب تاني، أو استخدم نسخة المتصفح تحت."
+                    else "No drawing reached the screen. Try again, or use the browser version below.",
                     color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
                 )
+                TextButton(onClick = {
+                    drawn = false
+                    cannotDraw = false
+                    attempt++
+                }) {
+                    Text(if (lang == "ar") "جرب تاني" else "Try again", color = Accent, fontSize = 13.sp)
+                }
             }
         }
         Row(
