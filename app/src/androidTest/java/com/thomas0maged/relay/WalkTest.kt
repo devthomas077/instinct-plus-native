@@ -1792,6 +1792,15 @@ class WalkTest {
         // The chrome being there says nothing about the surface under it: this walk stayed green
         // over a white void twice. So the drawing itself is measured, and the number is kept next
         // to the frame it came from.
+        // The same moment through the other capture path. UiAutomation's screenshot is known to drop
+        // SurfaceView content on some emulators, and a dropped surface reads exactly like a room
+        // that drew nothing: pure white in the band. White in both pictures is the room; white in
+        // one and content in the other is the harness photographing a screen it cannot see.
+        runCatching {
+            instr.uiAutomation.executeShellCommand(
+                "screencap -p /sdcard/Android/data/" + ctx.packageName + "/files/shots/66-maqar-shell.png"
+            ).close()
+        }
         val ink = roomInk(frame)
         var said = device.hasObject(By.textContains("مش قادر يرسم"))
         // The screen gives the renderer eight seconds before it says it cannot draw. A blank frame is
