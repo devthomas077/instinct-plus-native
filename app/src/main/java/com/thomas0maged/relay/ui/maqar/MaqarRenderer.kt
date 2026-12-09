@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
 import io.github.sceneview.Scene
+import io.github.sceneview.SceneView
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -16,6 +17,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberNodes
+import io.github.sceneview.rememberRenderer
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -36,6 +38,16 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
     val cameraNode = rememberCameraNode(engine) { position = eye }
     // Orbit and pinch come from the library's own manipulator, aimed at the floor centre.
     val manipulator = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = target)
+    // PROBE: a clear colour no theme in this app produces. If the band stays white, the surface is
+    // not on screen at all and the scene is not the question; if it turns red, the surface is fine.
+    val renderer = rememberRenderer(engine) {
+        SceneView.createRenderer(engine).apply {
+            clearOptions = clearOptions.apply {
+                clearColor = floatArrayOf(1f, 0f, 0f, 1f)
+                clear = true
+            }
+        }
+    }
     // A frame that actually reached the screen is the only proof the renderer works: an engine can
     // be created and still draw nothing, and a surface with no frame in it looks like a loading
     // state. The screen watches this and says so instead of leaving a white void.
@@ -45,15 +57,21 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
         engine = engine,
         materialLoader = materials,
         childNodes = nodes,
+        renderer = renderer,
         cameraNode = cameraNode,
         cameraManipulator = manipulator,
         // The camera node's world transform is only committed once the view exists, so the aim is
         // set there rather than in the builder, where it would be computed from the origin.
         onViewCreated = {
             cameraNode.lookAt(target)
+            val at = IntArray(2)
+            getLocationOnScreen(at)
             android.util.Log.i(
                 "MaqarProbe",
-                "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z
+                "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z +
+                    " attached=" + isAttachedToWindow + " size=" + width + "x" + height +
+                    " at=" + at[0] + "," + at[1] + " visible=" + visibility +
+                    " surfaceValid=" + holder.surface.isValid
             )
         },
         onFrame = {
