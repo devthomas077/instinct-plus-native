@@ -150,16 +150,22 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         } else {
-                            if (skin == com.thomas0maged.relay.ui.skins.Skin.LASTCHAT) {
-                                com.thomas0maged.relay.ui.skins.LastChatSkinScreen(
-                                    vm = vm,
-                                    onSettings = { museSettings = true }
-                                )
-                            } else {
-                                com.thomas0maged.relay.ui.skins.MuseChatScreen(
-                                    vm = vm,
-                                    onSettings = { museSettings = true }
-                                )
+                            when (skin) {
+                                com.thomas0maged.relay.ui.skins.Skin.LASTCHAT ->
+                                    com.thomas0maged.relay.ui.skins.LastChatSkinScreen(
+                                        vm = vm,
+                                        onSettings = { museSettings = true }
+                                    )
+                                com.thomas0maged.relay.ui.skins.Skin.MINI ->
+                                    com.thomas0maged.relay.ui.skins.MiniChatSkinScreen(
+                                        vm = vm,
+                                        onSettings = { museSettings = true }
+                                    )
+                                else ->
+                                    com.thomas0maged.relay.ui.skins.MuseChatScreen(
+                                        vm = vm,
+                                        onSettings = { museSettings = true }
+                                    )
                             }
                         }
                         return@RelayTheme

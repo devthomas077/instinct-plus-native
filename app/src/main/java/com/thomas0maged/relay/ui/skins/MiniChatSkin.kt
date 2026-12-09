@@ -1,0 +1,192 @@
+package com.thomas0maged.relay.ui.skins
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.thomas0maged.relay.ChatViewModel
+import com.thomas0maged.relay.data.Msg
+
+/**
+ * MiniChat, as a skin over the same chat.
+ *
+ * The point of this one is how little it draws: no avatars, no model names, no full-width replies.
+ * Both sides are small bubbles with one squared corner, the time sits inside the bubble, and the
+ * column is narrower than the screen so a long line wraps the way a chat app wraps it instead of
+ * running edge to edge. Same messages, same send path, same store underneath.
+ */
+private object MiniChat {
+    val LightBg = Color(0xFFFFFFFF)
+    val LightIn = Color(0xFFF1F2F4)
+    val LightInk = Color(0xFF111318)
+    val LightDim = Color(0xFF8A8F98)
+    val DarkBg = Color(0xFF121316)
+    val DarkIn = Color(0xFF23252A)
+    val DarkInk = Color(0xFFECEDF0)
+    val DarkDim = Color(0xFF9AA0A8)
+    val Out = Color(0xFF3B82F6)
+}
+
+/** "14:32" from a stored timestamp, or "" when there is nothing worth showing. */
+private fun miniTime(iso: String?): String {
+    if (iso.isNullOrBlank() || iso.length < 16) return ""
+    val t = iso.substring(11, 16)
+    return if (t.length == 5 && t[2] == ':') t else ""
+}
+
+@Composable
+fun MiniChatSkinScreen(
+    vm: ChatViewModel,
+    onSettings: () -> Unit = {},
+    title: String = "Instinct+"
+) {
+    val dark = isSystemInDarkTheme()
+    val bg = if (dark) MiniChat.DarkBg else MiniChat.LightBg
+    val ink = if (dark) MiniChat.DarkInk else MiniChat.LightInk
+    val dim = if (dark) MiniChat.DarkDim else MiniChat.LightDim
+    val inBg = if (dark) MiniChat.DarkIn else MiniChat.LightIn
+    val surface = if (dark) MiniChat.DarkIn else MiniChat.LightIn
+
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val list = remember(messages) { messages.filter { !it.deleted } }
+    val state = rememberLazyListState()
+
+    LaunchedEffect(list.size) {
+        if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1)
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(bg).imePadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "Settings",
+                color = dim, fontSize = 12.sp,
+                modifier = Modifier.padding(4.dp).clickable { onSettings() }
+            )
+        }
+
+        if (list.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("No messages yet", color = dim, fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(
+                state = state,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(list, key = { it.id }) { m ->
+                    MiniRow(m = m, ink = ink, dim = dim, inBg = inBg)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(surface)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                if (draft.isEmpty()) Text("Message", color = dim, fontSize = 13.sp)
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { vm.onDraft(it) },
+                    textStyle = TextStyle(color = ink, fontSize = 13.sp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (draft.isBlank()) dim.copy(alpha = 0.25f) else MiniChat.Out)
+                    .clickable { if (draft.isNotBlank()) vm.send() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↑", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniRow(m: Msg, ink: Color, dim: Color, inBg: Color) {
+    val shape = if (m.isOut) {
+        RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 4.dp, bottomStart = 14.dp)
+    } else {
+        RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 4.dp)
+    }
+    val time = miniTime(m.createdAt)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (m.isOut) Arrangement.End else Arrangement.Start
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .clip(shape)
+                .background(if (m.isOut) MiniChat.Out else inBg)
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            Text(
+                m.body.ifBlank { if (m.pending) "..." else "" },
+                color = if (m.isOut) Color.White else ink,
+                fontSize = 14.sp,
+                lineHeight = 19.sp
+            )
+            if (time.isNotEmpty() || m.failed) {
+                Text(
+                    if (m.failed) "$time · not sent" else time,
+                    color = if (m.isOut) Color.White.copy(alpha = 0.75f) else dim,
+                    fontSize = 9.sp,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+    }
+}

@@ -1026,6 +1026,30 @@ class WalkTest {
         waitFor("chat header", "☰", 60000)
     }
 
+    /** The fourth look, photographed with a message that went out and the answer that came back. */
+    @Test
+    fun miniChatSkinDrawsTheSameChat() {
+        prefs().edit().putString("ui.skin", "mini").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        assertTrue(
+            "the MiniChat look did not come up",
+            device.wait(Until.hasObject(By.text("Settings")), 30000)
+        )
+        netOn()
+        Thread.sleep(3000)
+        typeAndSend("فحص سكين ميني شات")
+        // Give the reply time to land, so the picture shows a question and an answer, not one row.
+        Thread.sleep(25000)
+        shot("38-skin-miniichat")
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2000)
+        waitFor("chat header", "☰", 60000)
+    }
+
     /** A rotation and a reopen both rebuild the view model: neither may take the chat down. */
     @Test
     fun rotationAndReopenKeepTheChatUsable() {
