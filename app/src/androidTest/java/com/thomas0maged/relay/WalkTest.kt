@@ -1738,16 +1738,27 @@ class WalkTest {
     @Test
     fun theMaqarOpensInTheBrowserAndBackReturnsToTheApp() {
         ensureChat()
-        prefs().edit().putString("maqar.url", "https://example.com").commit()
-        openMore()
-        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
-        tapContaining("المقر")
-        var left = false
-        val until = System.currentTimeMillis() + 25000
-        while (System.currentTimeMillis() < until && !left) {
-            left = device.currentPackageName != null && device.currentPackageName != ctx.packageName
-            if (!left) Thread.sleep(500)
+
+        // Case 1: the link he actually uses. No pref at all, so the app's own fixed link is what
+        // the door opens. The file behind it is private and needs his browser session, so a sign-in
+        // page is a correct answer here; what the frame has to show is the browser holding HIS
+        // address, not an app screen.
+        prefs().edit().remove("maqar.url").commit()
+        val real = maqarLeftTheApp()
+        if (real) {
+            Thread.sleep(2500)
+            shot("66-maqar-real")
+            device.pressBack()
+            assertTrue("back from the browser did not return to the app", device.wait(Until.hasObject(By.text("☰")), 25000))
+        } else {
+            shot("fail-maqar-real")
         }
+        assertTrue("the fixed المقر link did not open a browser", real)
+
+        // Case 2: a plain test address, so the door is proven with a page that cannot be confused
+        // with a session problem.
+        prefs().edit().putString("maqar.url", "https://example.com").commit()
+        val left = maqarLeftTheApp()
         if (left) {
             Thread.sleep(2500)
             shot("64-maqar-browser")
@@ -1762,14 +1773,29 @@ class WalkTest {
             assertTrue("tapping المقر neither opened a browser nor said why", said)
         }
 
-        // No link at all: the screen says so instead of opening white.
-        prefs().edit().remove("maqar.url").commit()
+        // Case 3: a link he cleared himself. The pref is set and empty, which is different from
+        // never set, and the screen says so instead of opening white.
+        prefs().edit().putString("maqar.url", "").commit()
         openMore()
-        scrollToContaining("المقر", 25000)
+        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
         tapContaining("المقر")
         val empty = device.wait(Until.hasObject(By.textContains("ملهوش لينك")), 15000)
         shot(if (empty) "65-maqar-nolink" else "fail-maqar-nolink")
         device.pressBack()
         assertTrue("an empty link did not say so", empty)
+    }
+
+    /** Open the door from the more screen and say whether the app handed off to a browser. */
+    private fun maqarLeftTheApp(): Boolean {
+        openMore()
+        assertTrue("the المقر door is not in the more screen", scrollToContaining("المقر", 25000))
+        tapContaining("المقر")
+        var left = false
+        val until = System.currentTimeMillis() + 25000
+        while (System.currentTimeMillis() < until && !left) {
+            left = device.currentPackageName != null && device.currentPackageName != ctx.packageName
+            if (!left) Thread.sleep(500)
+        }
+        return left
     }
 }

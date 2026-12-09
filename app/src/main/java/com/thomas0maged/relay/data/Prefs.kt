@@ -18,6 +18,14 @@ object Prefs {
     fun get(context: Context, key: String, fallback: String): String =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(key, fallback) ?: fallback
 
+    /**
+     * Whether the key was ever set. `get` cannot tell "never set" from "set to empty", and the
+     * المقر door needs the difference: a fresh install should open the link he gave, while a link
+     * he cleared himself should say it has none.
+     */
+    fun has(context: Context, key: String): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).contains(key)
+
     fun put(context: Context, key: String, value: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(key, value).apply()
     }

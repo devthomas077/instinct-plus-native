@@ -16,16 +16,22 @@ import com.thomas0maged.relay.data.Prefs
 import com.thomas0maged.relay.data.UiConfig
 
 /**
- * The 3D المقر, opened inside I+ instead of sending him to a browser.
- *
- * The address is not baked in: the live UI config carries `maqar_url`, so the link can change
- * without a new build, and the phone's own `maqar.url` pref is the fallback. A blank address is
- * said out loud rather than opening a white screen that looks like the app is broken.
+ * Where the المقر door goes: the live `maqar_url` first, so the worker can move it without a new
+ * build, then the phone's own `maqar.url`, then the fixed link. A blank address is said out loud
+ * rather than opening a white screen that looks like the app is broken.
  */
+/**
+ * The المقر as he sent it: one fixed address, and the file behind it updates without the address
+ * changing. It is the last resort, so a fresh install has a door that opens before the worker's
+ * live config carries `maqar_url`. A link he set to empty himself still wins over it and says so.
+ */
+const val MAQAR_DEFAULT = "https://files.instinct.com/x8wn353fw9lb"
+
 fun maqarUrl(ui: UiConfig, ctx: Context, lang: String): String {
     val live = runCatching { ui.text(lang, "maqar_url", "") }.getOrDefault("").trim()
     if (live.isNotEmpty()) return live
-    return Prefs.get(ctx, "maqar.url", "").trim()
+    if (Prefs.has(ctx, "maqar.url")) return Prefs.get(ctx, "maqar.url", "").trim()
+    return MAQAR_DEFAULT
 }
 
 /**
