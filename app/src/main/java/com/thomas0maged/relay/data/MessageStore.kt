@@ -120,10 +120,22 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                         fileId = if (c.isNull(9)) null else c.getString(9),
                         quoteId = if (c.isNull(10)) null else c.getString(10),
                         reactions = if (c.isNull(11)) null else c.getString(11),
-                        error = if (c.isNull(12)) null else c.getString(12),
-                        fileKind = if (c.isNull(13)) null else c.getString(13),
-                        fileName = if (c.isNull(14)) null else c.getString(14),
-                        fileSize = c.getLong(15),
+                        // By name for the same reason as model below, and it was already wrong: the
+                        // table puts attempts before error, so index 12 read the attempt count as the
+                        // reason and everything after it slid by one. The frame that showed why a send
+                        // failed printed "1" (run 48349276096). A column that moves must be read by name.
+                        error = c.getColumnIndex("error").let { i ->
+                            if (i < 0 || c.isNull(i)) null else c.getString(i)
+                        },
+                        fileKind = c.getColumnIndex("file_kind").let { i ->
+                            if (i < 0 || c.isNull(i)) null else c.getString(i)
+                        },
+                        fileName = c.getColumnIndex("file_name").let { i ->
+                            if (i < 0 || c.isNull(i)) null else c.getString(i)
+                        },
+                        fileSize = c.getColumnIndex("file_size").let { i ->
+                            if (i < 0) 0L else c.getLong(i)
+                        },
                         // By name, not by position: the column sits in a different place on a
                         // fresh install and on an upgraded one, and a wrong index read the file
                         // size as the model ("ردّ بـ 0").
