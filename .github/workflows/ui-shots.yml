@@ -18,38 +18,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          ALL='[
+            {"label":"rikkahub","mode":"source","repo":"rikkahub/rikkahub","pkg":"me.rerere.rikkahub","url":""},
+            {"label":"lastchat","mode":"apk","repo":"","pkg":"lastchat.rikkafork.cocolal","url":"https://github.com/Cocolalilal/LastChat/releases/download/1.4.8/LastChat_1.4.8_stable-x86_64-release.apk"},
+            {"label":"gptmobile","mode":"apk","repo":"","pkg":"dev.chungjungsoo.gptmobile","url":"https://github.com/Taewan-P/gpt_mobile/releases/download/v0.9.1/GPTMobile-v0.9.1.apk"},
+            {"label":"muse","mode":"apk","repo":"","pkg":"io.zer0.muse","url":"https://github.com/Zer0Qing/Muse/releases/download/v2.7.22/Muse_v2.7.22_universal.apk"},
+            {"label":"miniichat","mode":"source","repo":"Minis233/miniichat","pkg":"com.miniichat","url":""},
+            {"label":"skydoves","mode":"source","repo":"skydoves/chatgpt-android","pkg":"com.skydoves.chatgpt","url":""}
+          ]'
+          if [ -z "$ONLY" ]; then
+            echo "matrix={\"include\":$ALL}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix=$(echo "$ALL" | jq -c --arg o "$ONLY" '{include: [.[] as $e | select(($o|split(" ")) | index($e.label)) | $e]}')" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
   shots:
-    if: ${{ inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.label)) }}
+    needs: prep
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - label: rikkahub
-            mode: source
-            repo: rikkahub/rikkahub
-            pkg: me.rerere.rikkahub
-          - label: lastchat
-            mode: apk
-            url: https://github.com/Cocolalilal/LastChat/releases/download/1.4.8/LastChat_1.4.8_stable-x86_64-release.apk
-            pkg: lastchat.rikkafork.cocolal
-          - label: gptmobile
-            mode: apk
-            url: https://github.com/Taewan-P/gpt_mobile/releases/download/v0.9.1/GPTMobile-v0.9.1.apk
-            pkg: dev.chungjungsoo.gptmobile
-          - label: muse
-            mode: apk
-            url: https://github.com/Zer0Qing/Muse/releases/download/v2.7.22/Muse_v2.7.22_universal.apk
-            pkg: io.zer0.muse
-          - label: miniichat
-            mode: source
-            repo: Minis233/miniichat
-            pkg: com.miniichat
-          - label: skydoves
-            mode: source
-            repo: skydoves/chatgpt-android
-            pkg: com.skydoves.chatgpt
+      matrix: ${{ fromJSON(needs.prep.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -87,7 +86,7 @@ jobs:
             cd /tmp/src
             git log -1 --format='%H %ci' | tee /tmp/app/source-commit.txt
             chmod +x gradlew
-            ./gradlew assembleDebug --console=plain --no-daemon || ./gradlew assembleDebug --console=plain
+            ./gradlew assembleDebug --console=plain || ./gradlew assembleDebug --console=plain
             apk=$(find . -name '*.apk' -path '*debug*' | grep -v androidTest | head -1)
             echo "built $apk"; cp "$apk" /tmp/app/app.apk
           fi
