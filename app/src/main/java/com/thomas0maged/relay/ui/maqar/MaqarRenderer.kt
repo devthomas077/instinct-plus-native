@@ -25,6 +25,7 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.utils.OpenGL
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -119,7 +120,7 @@ private class MaqarGl(
         if (nodes.isEmpty()) buildScene()
         swapChain?.let { runCatching { engine.destroySwapChain(it) } }
         swapChain = engine.createSwapChain(Surface(st))
-        view.viewport(0, 0, w, h)
+        view.setViewport(0, 0, w, h)
         android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
         if (!running) {
             running = true
@@ -128,7 +129,7 @@ private class MaqarGl(
     }
 
     fun resize(w: Int, h: Int) {
-        view.viewport(0, 0, w, h)
+        view.setViewport(0, 0, w, h)
     }
 
     fun stop() {
@@ -149,7 +150,7 @@ private class MaqarGl(
         runCatching { materials.destroy() }
         runCatching { engine.flushAndWait() }
         runCatching { engine.destroy() }
-        runCatching { com.google.android.filament.OpenGL.destroyEglContext(eglContext) }
+        runCatching { OpenGL.destroyEglContext(eglContext) }
     }
 
     private fun buildScene() {
