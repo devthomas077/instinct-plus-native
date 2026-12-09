@@ -28,9 +28,17 @@ rm -rf screenshots && mkdir -p screenshots
 
 adb logcat -c || true
 set +e
+# The three states of the relay link, photographed. The build carries no token: the right link is
+# handed to the runner here, from the walk token, so nothing about it lands in the APK.
+adb shell am instrument -w -r \
+  -e class "$PKG.LinkGateTest" \
+  -e relayLink "${WALK_TOKEN:?WALK_TOKEN must be set in the environment}" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
+# The walk itself needs the same link, or every screen would open on the link gate.
 adb shell am instrument -w -r \
   -e class "$PKG.WalkTest" \
-  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation.txt
+  -e relayLink "${WALK_TOKEN:?WALK_TOKEN must be set in the environment}" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt
 set -e
 
 # Offline phase: network off, app killed, then the passes that only have the phone to read
@@ -91,7 +99,7 @@ if grep -qE "INSTRUMENTATION_STATUS_CODE: -|FAILURES!!!" instrumentation.txt; th
   exit 1
 fi
 ok_lines=$(grep -cE "^OK \([0-9]+ test" instrumentation.txt || true)
-if [ "${ok_lines:-0}" -lt 4 ]; then
+if [ "${ok_lines:-0}" -lt 7 ]; then
   echo "the walk failed on the emulator - see instrumentation.txt"
   exit 1
 fi

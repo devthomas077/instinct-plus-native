@@ -48,6 +48,12 @@ class WalkTest {
         device = UiDevice.getInstance(instr)
         // Arabic, the way he reads it, and no first-run sheet standing in the way.
         prefs().edit().putString("lang", "ar").putString("notif.asked", "1").commit()
+        // The build carries no relay link (a published APK must not), so the walk hands the app
+        // one from the runner. Without it every screen would open on the link gate.
+        InstrumentationRegistry.getArguments().getString("relayLink")?.let { t ->
+            val base = com.thomas0maged.relay.data.RelayLink.normalise(t)
+            if (base.isNotEmpty()) com.thomas0maged.relay.data.RelayLink.save(ctx, base)
+        }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
             val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
