@@ -30,8 +30,8 @@ android {
             abiFilters += if (one.isEmpty()) listOf("arm64-v8a", "x86_64") else listOf(one)
         }
         targetSdk = 35
-        versionCode = 111
-        versionName = "1.66.0"
+        versionCode = 112
+        versionName = "1.67.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_KEY", "\"" + ((project.findProperty("geminiKey") as String?) ?: "") + "\"")
         buildConfigField("String", "GROQ_KEY", "\"" + ((project.findProperty("groqKey") as String?) ?: "") + "\"")
