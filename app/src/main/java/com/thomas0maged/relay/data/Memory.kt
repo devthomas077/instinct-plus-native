@@ -9,7 +9,14 @@ package com.thomas0maged.relay.data
  */
 object Memory {
 
-    private const val HEADER = "من المحادثة السابقة، الأقرب لسؤاله:"
+    const val HEADER = "من المحادثة السابقة، الأقرب لسؤاله:"
+
+    /**
+     * True for a row that is a recalled block and not something he wrote. The block is sent as its
+     * own message so the model reads it as context; it is deleted right after, and this is how a
+     * block left behind by a crash is found again on the next start.
+     */
+    fun isBlock(body: String?): Boolean = body != null && body.startsWith(HEADER)
     private const val PER_MESSAGE = 320
 
     /**

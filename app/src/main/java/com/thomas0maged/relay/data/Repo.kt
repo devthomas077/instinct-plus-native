@@ -43,6 +43,9 @@ class Repo(context: Context) {
 
     init {
         store.requeueStuck()
+        // The index is built once, here, instead of during his first reply. On IO because the
+        // backfill reads the whole table: on the main thread that is an ANR.
+        scope.launch { memoryWarmUp() }
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -357,7 +360,50 @@ class Repo(context: Context) {
             store.upsert(local)
             publish()
         }
-        deliver(local, onStage)
+        // What the model should remember before it answers this one. Read here, on IO, so the
+        // first search after an upgrade never runs on the main thread.
+        val memory = withContext(Dispatchers.IO) {
+            try {
+                Memory.block(store.recall(body))
+            } catch (e: Exception) {
+                ""
+            }
+        }
+        deliver(local, onStage, memory)
+    }
+
+    /**
+     * Pays the one-off cost of the index before the first reply, and clears a recalled block that a
+     * crash left behind. A block that survives a restart is the one he would actually see.
+     */
+    private suspend fun memoryWarmUp() = withContext(Dispatchers.IO) {
+        try {
+            sweepMemoryBlocks()
+            store.backfillSearchForms()
+            // A throwaway search: the first one pays for the index build, so it should not be his.
+            store.recall("واحد")
+        } catch (e: Exception) {
+            // Memory is a bonus. A failure here must never stop the app from opening.
+        }
+    }
+
+    /** Deletes recalled blocks that are still on the server or in the local table, before any render. */
+    private suspend fun sweepMemoryBlocks() = withContext(Dispatchers.IO) {
+        try {
+            // The row may only be on the server if the app died between the send and the delete.
+            refresh()
+            val left = store.all().filter { Memory.isBlock(it.body) }
+            if (left.isEmpty()) return@withContext
+            for (m in left) {
+                try {
+                    api.delete(m.id)
+                } catch (e: Exception) {
+                }
+                store.delete(m.id)
+            }
+            publish()
+        } catch (e: Exception) {
+        }
     }
 
     /**
@@ -382,11 +428,20 @@ class Repo(context: Context) {
         return e is java.io.IOException
     }
 
-    private suspend fun deliver(m: Msg, onStage: ((String) -> Unit)? = null) {
+    private suspend fun deliver(m: Msg, onStage: ((String) -> Unit)? = null, memory: String = "") {
         if (!inFlight.add(m.id)) return
+        // A recalled block is sent as its own message so the model reads it as context, and removed
+        // again on every way out of here, including a failure or a cancel.
+        var blockId: String? = null
         try {
         withContext(Dispatchers.IO) { store.claimed(m.id) }
         try {
+            if (memory.isNotEmpty()) {
+                val b = withContext(Dispatchers.IO) { api.send(memory, null, null) }
+                if (b.has("message") && !b.isNull("message")) {
+                    blockId = b.getJSONObject("message").optString("id").ifEmpty { null }
+                }
+            }
             val r = api.send(m.body, null, m.quoteId)
             onStage?.invoke("اتصال")
             withContext(Dispatchers.IO) {
@@ -421,6 +476,15 @@ class Repo(context: Context) {
             }
         }
         } finally {
+            blockId?.let { id ->
+                withContext(Dispatchers.IO) {
+                    try {
+                        api.delete(id)
+                    } catch (e: Exception) {
+                        // Left for the next start to sweep.
+                    }
+                }
+            }
             inFlight.remove(m.id)
         }
     }
