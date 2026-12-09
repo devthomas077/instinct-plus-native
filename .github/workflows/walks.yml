@@ -28,7 +28,7 @@ jobs:
         include:
           # 1. The gate: what the app shows before and instead of a working link.
           - name: link
-            methods: "WalkTest#nothingSavedOpensTheLinkScreenNotTheChat WalkTest#aWrongLinkIsRefusedAndSavesNothing"
+            methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing"
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
             methods: "WalkTest#everyScreenOpens"
