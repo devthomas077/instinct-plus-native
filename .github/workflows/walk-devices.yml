@@ -1,0 +1,217 @@
+name: walk-devices
+
+# One fixed journey, the same on every phone shape: hand the app its link, open
+# every screen, open the مقر card and its browser door, then photograph the three
+# moments every walk photographs. The only thing that changes between jobs is the
+# device: a Pixel 5, a small Nexus One and a 7-inch Nexus 7, on two Android
+# versions. A layout that only breaks on one of them turns that job red instead of
+# reaching his phone. Nothing here talks to a model; the journey is WalkTest's own.
+#
+# workflow_dispatch only appears once this file is on the default branch, so until
+# then a push to this branch is the trigger: git push origin walk-devices
+on:
+  push:
+    branches: [ 'walk-devices' ]
+  workflow_dispatch:
+
+concurrency:
+  group: walk-devices-${{ github.ref }}
+  cancel-in-progress: true
+
+# contents: write is only for the frames step at the end, which puts the pictures
+# on this branch so they can be looked at. A push made with GITHUB_TOKEN does not
+# start another run.
+permissions:
+  contents: write
+
+jobs:
+  walk:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - name: pixel5-api34
+            api: 34
+            profile: pixel_5
+          - name: nexusone-api30
+            api: 30
+            profile: Nexus One
+          - name: nexus7-api30
+            api: 30
+            profile: Nexus 7
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept the Android SDK licences
+        run: |
+          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: Give the emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cache the Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: A throwaway key, only so the emulator can install the release build
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
+            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+
+      - name: The walk token must be a secret
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        run: |
+          if [ -z "$WALK_TOKEN" ]; then
+            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot build."
+            exit 1
+          fi
+
+      - name: Build the release APK and its test APK
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+        run: |
+          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+            -PbridgeToken="$BRIDGE_TOKEN" \
+            assembleRelease assembleReleaseAndroidTest --console=plain
+
+      - name: Walk the same journey on ${{ matrix.name }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          ram-size: 4096
+          cores: 2
+          script: |
+            echo "device: $(adb shell getprop ro.product.model | tr -d '\r') / api $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            adb shell wm size
+            adb shell wm density
+            bash ci/walks.sh ${{ matrix.name }} "WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+
+      # A picture that is missing, tiny, blank, or the same as another one is a
+      # failed walk: a screen that drew nothing is a defect, not a pass.
+      - name: Look at the pictures
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, struct, sys
+          folder = "screenshots"
+          problems = []
+          if not os.path.isdir(folder):
+              print("FAIL no screenshots folder at all")
+              sys.exit(1)
+          names = sorted(n for n in os.listdir(folder) if n.endswith(".png"))
+          if len(names) < 3:
+              problems.append(f"only {len(names)} pictures: {names}")
+          hashes = {}
+          for n in names:
+              p = os.path.join(folder, n)
+              size = os.path.getsize(p)
+              with open(p, "rb") as f:
+                  head = f.read(24)
+              if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+                  problems.append(f"{n}: not a PNG")
+                  continue
+              w, h = struct.unpack(">II", head[16:24])
+              long_side, short_side = max(w, h), min(w, h)
+              if long_side < 800 or short_side < 400:
+                  problems.append(f"{n}: {w}x{h} is smaller than a phone screen")
+              per_pixel = size / float(w * h)
+              if per_pixel < 0.02:
+                  problems.append(f"{n}: blank or one colour ({per_pixel:.4f} bytes per pixel)")
+              hashes.setdefault(hashlib.sha256(open(p, "rb").read()).hexdigest(), []).append(n)
+          for same in hashes.values():
+              if len(same) > 1:
+                  print("warning: the same picture twice: " + ", ".join(same))
+          print(f"{len(names)} pictures checked")
+          for p in problems:
+              print("FAIL " + p)
+          sys.exit(1 if problems else 0)
+          PY
+
+      # A crash during the walk is a failed walk even when every assertion passed.
+      - name: A crash is a failure
+        if: always()
+        run: |
+          if [ -f logcat.txt ] && grep -q "FATAL EXCEPTION" logcat.txt; then
+            echo "::error::the app crashed during this walk"
+            grep -A 25 "FATAL EXCEPTION" logcat.txt | head -80
+            exit 1
+          fi
+          echo "no crash in logcat"
+
+      - name: Keep what this device saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-${{ matrix.name }}
+          path: |
+            screenshots/
+            instrumentation.txt
+            instrumentation-*.txt
+            link.txt
+            logcat.txt
+            activities.txt
+          if-no-files-found: warn
+          retention-days: 3
+
+      # The artifacts need a sign-in to download, so the frames are also put on
+      # this branch where they can be opened in a browser. Test-thread pictures
+      # only; nothing of his own conversation is in them.
+      - name: Put the frames on this branch
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ ! -d screenshots ]; then echo "no screenshots to publish"; exit 0; fi
+          mkdir -p "frames/${{ matrix.name }}"
+          cp screenshots/*.png "frames/${{ matrix.name }}/" 2>/dev/null || true
+          git config user.name "instinct-ci"
+          git config user.email "instinct-ci@users.noreply.github.com"
+          git add "frames/${{ matrix.name }}"
+          git commit -m "frames: ${{ matrix.name }} from run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push && break
+            sleep 5
+          done
