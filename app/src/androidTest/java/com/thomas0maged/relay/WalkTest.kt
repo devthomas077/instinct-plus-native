@@ -775,8 +775,13 @@ class WalkTest {
             // "On the frame" is not enough: the last row of the list is drawn under the system
             // navigation bar, and a click on its centre lands on the bar. It has to be clear of
             // both the header and the bottom bar before a tap means anything.
-            val topLimit = 220
-            val bottomLimit = device.displayHeight - 220
+            // Run 48414770126 tapped «الداكن الأصلي» while the row sat at y 1608..1718, clear of the
+            // navigation bar and inside the frame, and the pref never moved: a row parked at the
+            // bottom edge of a scrolling list can eat the tap even when its bounds look fine. The
+            // band a tap is known to land in is the middle of the screen (the row sat at 747..857
+            // in run 48411944810 and took the tap), so the walk brings the row there first.
+            val topLimit = 300
+            val bottomLimit = device.displayHeight - 500
             while (row == null && tries < 14) {
                 val found = device.findObject(By.text("○ " + label))
                     ?: device.findObject(By.text("● " + label))
@@ -798,16 +803,27 @@ class WalkTest {
                 if (row == null) Thread.sleep(350)
             }
             assertTrue("the theme row «" + label + "» never came on screen to be tapped", row != null)
-            row!!.click()
+            var taps = 0
             var applied = false
-            val until = System.currentTimeMillis() + 15000
-            while (System.currentTimeMillis() < until && !applied) {
-                val now = prefs().getString("theme.name", "")
-                applied = !now.isNullOrEmpty() && now != lastTheme
-                if (!applied) Thread.sleep(300)
+            // One tap that does not land is not proof the picker is broken: tap again, from a node
+            // found fresh each time, and only then call it a defect.
+            while (!applied && taps < 3) {
+                row!!.click()
+                taps++
+                val until = System.currentTimeMillis() + 6000
+                while (System.currentTimeMillis() < until && !applied) {
+                    val now = prefs().getString("theme.name", "")
+                    applied = !now.isNullOrEmpty() && now != lastTheme
+                    if (!applied) Thread.sleep(300)
+                }
+                if (!applied && taps < 3) {
+                    row = device.findObject(By.text("○ " + label))
+                        ?: device.findObject(By.text("● " + label))
+                    Thread.sleep(500)
+                }
             }
             assertTrue(
-                "the picker did not change the theme when «" + label + "» was tapped (pref still " + lastTheme + ")",
+                "the picker did not change the theme when «" + label + "» was tapped " + taps + " times (pref still " + lastTheme + ")",
                 applied
             )
             var marked = false

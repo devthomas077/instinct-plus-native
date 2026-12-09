@@ -1136,7 +1136,12 @@ fun MoreScreen(
                         text = (if (n == themeName) "● " else "○ ") + (themeLabels[n] ?: n),
                         color = if (n == themeName) Accent else TextMain,
                         fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth().clickable { onThemeName(n) }.padding(vertical = 8.dp)
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onThemeName(n)
+                            // A line in logcat is what makes a walk's tap provable: without it a
+                            // tap that never arrived and a picker that ignored the tap look alike.
+                            com.thomas0maged.relay.data.ActionLog.add(ctx, "theme.name " + n)
+                        }.padding(vertical = 8.dp)
                     )
                 }
                 Text(
