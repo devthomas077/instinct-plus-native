@@ -136,6 +136,27 @@ class MainActivity : ComponentActivity() {
                     WebShell(url = BuildConfig.RELAY_BASE, onExit = { shellMode = false })
                 } else {
                     val vm: ChatViewModel = viewModel(factory = ChatViewModel.factory(repo, this))
+                    // The skin is read here, not inside the chat: a look that breaks can be left
+                    // behind from settings without touching the messages underneath it.
+                    var skin by remember { mutableStateOf(com.thomas0maged.relay.ui.skins.Skin.current(this)) }
+                    var museSettings by remember { mutableStateOf(false) }
+                    if (skin == com.thomas0maged.relay.ui.skins.Skin.MUSE) {
+                        if (museSettings) {
+                            com.thomas0maged.relay.ui.SettingsScreen(
+                                lang = Prefs.lang(this),
+                                onBack = {
+                                    museSettings = false
+                                    skin = com.thomas0maged.relay.ui.skins.Skin.current(this)
+                                }
+                            )
+                        } else {
+                            com.thomas0maged.relay.ui.skins.MuseChatScreen(
+                                vm = vm,
+                                onSettings = { museSettings = true }
+                            )
+                        }
+                        return@RelayTheme
+                    }
                     LaunchedEffect(Unit) {
                         pendingText?.let {
                             vm.onDraft(it)

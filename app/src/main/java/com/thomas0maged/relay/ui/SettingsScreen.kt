@@ -85,6 +85,32 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         }
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
+        // The look. Same chat, same data, same send path: only the drawing changes.
+        Text(
+            "Look",
+            color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        var skinNow by remember { mutableStateOf(com.thomas0maged.relay.ui.skins.Skin.current(ctx)) }
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            for ((id, label) in listOf(
+                com.thomas0maged.relay.ui.skins.Skin.CLASSIC to "Classic",
+                com.thomas0maged.relay.ui.skins.Skin.MUSE to "Muse"
+            )) {
+                TextButton(onClick = {
+                    com.thomas0maged.relay.ui.skins.Skin.set(ctx, id)
+                    skinNow = id
+                }) {
+                    Text(
+                        label,
+                        color = if (skinNow == id) Accent else TextDim,
+                        fontSize = 13.sp,
+                        fontWeight = if (skinNow == id) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+
         // Arabic dialect: the prompt text comes from the server, the choice is kept on the phone.
         Text(
             if (lang == "ar") "اللهجة اللي أرد بيها" else "The Arabic I answer in",
