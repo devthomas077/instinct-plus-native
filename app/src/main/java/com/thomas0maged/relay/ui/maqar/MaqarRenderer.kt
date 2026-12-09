@@ -1,47 +1,45 @@
 package com.thomas0maged.relay.ui.maqar
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
+import android.view.Choreographer
 import android.view.Surface
 import android.view.TextureView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Engine
-import io.github.sceneview.Scene
+import com.google.android.filament.Renderer
+import com.google.android.filament.SwapChain
+import com.google.android.filament.View
 import io.github.sceneview.SceneView
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberNodes
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * The one door into the renderer.
  *
- * Everything above this file speaks [MaqarScene]; everything below it is Filament, through
- * SceneView. Swapping the engine means replacing this file and nothing else. Nothing is fetched:
- * the geometry is built here, so the room opens with the phone offline.
+ * Everything above this file speaks [MaqarScene]; everything below it is Filament. Swapping the
+ * engine means replacing this file and nothing else. Nothing is fetched: the geometry is built here,
+ * so the room opens with the phone offline.
  *
- * Two things here are about the difference between rendering and being seen, which cost a night:
- * the engine can render hundreds of frames into a surface that the screen never shows, so a frame
- * callback is not proof of anything. [onDrawn] is called only after the surface's own pixels have
- * been read back and found to contain more than one colour, and [onBlank] when they have not.
+ * It draws into a [TextureView] rather than the library's SurfaceView. The SurfaceView was attached,
+ * sized 1080x2072 and valid, the engine rendered hundreds of frames into its swapchain, and the
+ * screen stayed one flat white: a frame callback says nothing about what the screen shows, and the
+ * surface's own pixels could not even be copied out of it. A TextureView is composited inside the
+ * app's own layer, so what it shows is what the app drew.
  */
 @Composable
 fun MaqarRenderer(
@@ -50,126 +48,175 @@ fun MaqarRenderer(
     onDrawn: () -> Unit = {},
     onBlank: () -> Unit = {}
 ) {
-    val engine = rememberEngine()
-    val materials = rememberMaterialLoader(engine)
-    val nodes = rememberNodes { addAll(build(scene, engine, materials)) }
-    val target = Position(scene.camera.target.x, scene.camera.target.y, scene.camera.target.z)
-    val eye = eyeFor(scene.camera, target)
-    val cameraNode = rememberCameraNode(engine) { position = eye }
-    // Orbit and pinch come from the library's own manipulator, aimed at the floor centre.
-    val manipulator = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = target)
-    val drawn = remember { intArrayOf(0) }
-    val viewRef = remember { arrayOfNulls<SceneView>(1) }
-    val tvRef = remember { arrayOfNulls<TextureView>(1) }
-    val mirror = remember { arrayOfNulls<Surface>(1) }
-    val checked = remember { booleanArrayOf(false) }
-    val main = remember { Handler(Looper.getMainLooper()) }
-
-    // Copies the surface into the TextureView once both exist, which the frame callback can only do
-    // after layout has given them a size.
-    fun startMirror() {
-        val tv = tvRef[0] ?: return
-        val v = viewRef[0] ?: return
-        val st: SurfaceTexture = tv.surfaceTexture ?: return
-        if (mirror[0] != null || !tv.isAvailable || v.width == 0) return
-        val s = Surface(st)
-        mirror[0] = s
-        v.startMirroring(s, 0, 0, v.width, v.height)
-        android.util.Log.i("MaqarProbe", "mirror started " + v.width + "x" + v.height)
+    val ctx = LocalContext.current
+    val gl = remember { MaqarGl(ctx, scene, onDrawn, onBlank) }
+    DisposableEffect(Unit) {
+        onDispose { gl.release() }
     }
-
-    // Reads the surface's own pixels. A picture of one colour is a surface with nothing in it, and
-    // that is what the screen has to say out loud rather than leave as a white rectangle.
-    fun readBack() {
-        val v = viewRef[0] ?: return
-        if (v.width == 0 || v.height == 0) return
-        val w = (v.width / 8).coerceAtLeast(1)
-        val h = (v.height / 8).coerceAtLeast(1)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            PixelCopy.request(v, bmp, { result ->
-                if (result != PixelCopy.SUCCESS) {
-                    android.util.Log.i("MaqarProbe", "read back failed " + result)
-                } else {
-                    val seen = HashMap<Int, Int>()
-                    var total = 0
-                    var y = 0
-                    while (y < h) {
-                        var x = 0
-                        while (x < w) {
-                            val p = bmp.getPixel(x, y)
-                            val q = (p and 0xF0F0F0) or ((p shr 4) and 0x0F0F0F)
-                            seen[q] = (seen[q] ?: 0) + 1
-                            total++
-                            x++
-                        }
-                        y++
+    AndroidView(
+        modifier = modifier,
+        factory = { c ->
+            TextureView(c).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        gl.start(this@apply, st, w, h)
                     }
-                    val top = seen.values.maxOrNull() ?: 0
-                    val ink = if (total == 0) 0.0 else (total - top).toDouble() / total
-                    android.util.Log.i("MaqarProbe", "surface ink=" + ink + " colours=" + seen.size)
-                    if (ink < 0.02) onBlank() else onDrawn()
-                }
-            }, main)
-        } catch (e: Throwable) {
-            android.util.Log.i("MaqarProbe", "read back threw " + e)
-        }
-    }
-    Box(modifier) {
-        Scene(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            materialLoader = materials,
-            childNodes = nodes,
-            cameraNode = cameraNode,
-            cameraManipulator = manipulator,
-            // The camera node's world transform is only committed once the view exists, so the aim
-            // is set there rather than in the builder, where it would be computed from the origin.
-            onViewCreated = {
-                viewRef[0] = this
-                cameraNode.lookAt(target)
-                android.util.Log.i(
-                    "MaqarProbe",
-                    "view created: nodes=" + nodes.size + " eye=" + eye.x + "," + eye.y + "," + eye.z
-                )
-            },
-            onFrame = {
-                drawn[0]++
-                if (drawn[0] == 2) {
-                    val p = cameraNode.worldPosition
-                    val r = cameraNode.rotation
-                    android.util.Log.i(
-                        "MaqarProbe",
-                        "camera node at " + p.x + "," + p.y + "," + p.z +
-                            " rotation " + r.x + "," + r.y + "," + r.z
-                    )
-                }
-                if (drawn[0] == 3) startMirror()
-                if (drawn[0] == 90 && !checked[0]) {
-                    checked[0] = true
-                    readBack()
-                }
-                if (drawn[0] % 300 == 0) {
-                    val v = viewRef[0]
-                    android.util.Log.i(
-                        "MaqarProbe",
-                        "frames=" + drawn[0] + " attached=" + (v?.isAttachedToWindow) +
-                            " size=" + (v?.width ?: -1) + "x" + (v?.height ?: -1) +
-                            " surfaceValid=" + (v?.holder?.surface?.isValid) +
-                            " mirrored=" + (mirror[0] != null)
-                    )
+
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        gl.resize(w, h)
+                    }
+
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        gl.stop()
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                 }
             }
-        )
-        // The library can copy its surface into another one. A TextureView is drawn in the app's own
-        // layer, so it is visible on screen and in a screenshot without the compositor having to
-        // sample a separate surface layer.
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c -> TextureView(c).also { tvRef[0] = it } }
+        }
+    )
+}
+
+/**
+ * Filament, on a TextureView, without the library's view.
+ *
+ * The objects are made once and the swapchain is made when a surface texture arrives, which is the
+ * only moment a swapchain can be made. Every frame is drawn from a Choreographer callback, and the
+ * view's own bitmap is read back once after ninety frames: a picture of one colour means the room
+ * has nothing in it, and the screen says so instead of showing a white rectangle.
+ */
+private class MaqarGl(
+    private val ctx: Context,
+    private val spec: MaqarScene,
+    private val onDrawn: () -> Unit,
+    private val onBlank: () -> Unit
+) {
+    private val eglContext = SceneView.createEglContext()
+    private val engine: Engine = SceneView.createEngine(eglContext)
+    private val materials: MaterialLoader = SceneView.createMaterialLoader(engine, ctx)
+    private val renderer: Renderer = SceneView.createRenderer(engine)
+    private val scene = SceneView.createScene(engine)
+    private val view: View = SceneView.createView(engine)
+    private val cameraNode: CameraNode = SceneView.createCameraNode(engine)
+    private var light: LightNode? = null
+    private var nodes: List<Node> = emptyList()
+    private var swapChain: SwapChain? = null
+    private var running = false
+    private var frames = 0
+    private var checked = false
+    private var texture: TextureView? = null
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            draw(frameTimeNanos)
+            if (running) Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    fun start(tv: TextureView, st: SurfaceTexture, w: Int, h: Int) {
+        texture = tv
+        if (nodes.isEmpty()) buildScene()
+        swapChain?.let { runCatching { engine.destroySwapChain(it) } }
+        swapChain = engine.createSwapChain(Surface(st))
+        view.viewport(0, 0, w, h)
+        android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
+        if (!running) {
+            running = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+    }
+
+    fun resize(w: Int, h: Int) {
+        view.viewport(0, 0, w, h)
+    }
+
+    fun stop() {
+        running = false
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        swapChain?.let { runCatching { engine.destroySwapChain(it) } }
+        swapChain = null
+    }
+
+    fun release() {
+        stop()
+        nodes.forEach { runCatching { it.destroy() } }
+        nodes = emptyList()
+        runCatching { light?.destroy() }
+        runCatching { engine.destroyView(view) }
+        runCatching { engine.destroyScene(scene) }
+        runCatching { engine.destroyRenderer(renderer) }
+        runCatching { materials.destroy() }
+        runCatching { engine.flushAndWait() }
+        runCatching { engine.destroy() }
+        runCatching { com.google.android.filament.OpenGL.destroyEglContext(eglContext) }
+    }
+
+    private fun buildScene() {
+        nodes = build(spec, engine, materials)
+        nodes.forEach { scene.addEntity(it.entity) }
+        light = SceneView.createMainLightNode(engine).also { scene.addEntity(it.entity) }
+        val environment = SceneView.createEnvironment(engine, isOpaque = true)
+        scene.indirectLight = environment.indirectLight
+        scene.skybox = environment.skybox
+        val target = Position(spec.camera.target.x, spec.camera.target.y, spec.camera.target.z)
+        cameraNode.position = eyeFor(spec.camera, target)
+        cameraNode.lookAt(target)
+        view.scene = scene
+        view.camera = cameraNode.camera
+        android.util.Log.i(
+            "MaqarProbe",
+            "scene built: nodes=" + nodes.size + " eye=" + cameraNode.position.x + "," +
+                cameraNode.position.y + "," + cameraNode.position.z
         )
     }
 
+    private fun draw(frameTimeNanos: Long) {
+        val swap = swapChain ?: return
+        if (!renderer.beginFrame(swap, frameTimeNanos)) return
+        renderer.render(view)
+        renderer.endFrame()
+        frames++
+        if (frames == 2) {
+            val p = cameraNode.worldPosition
+            val r = cameraNode.rotation
+            android.util.Log.i(
+                "MaqarProbe",
+                "camera node at " + p.x + "," + p.y + "," + p.z +
+                    " rotation " + r.x + "," + r.y + "," + r.z
+            )
+        }
+        if (frames == 90 && !checked) {
+            checked = true
+            readBack()
+        }
+    }
+
+    /** The picture the view is actually showing, read from the view itself. */
+    private fun readBack() {
+        val tv = texture ?: return
+        val bmp: Bitmap = runCatching { tv.bitmap }.getOrNull() ?: return
+        if (bmp.width == 0 || bmp.height == 0) return
+        val seen = HashMap<Int, Int>()
+        var total = 0
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val p = bmp.getPixel(x, y)
+                val q = (p and 0xF0F0F0) or ((p shr 4) and 0x0F0F0F)
+                seen[q] = (seen[q] ?: 0) + 1
+                total++
+                x += 8
+            }
+            y += 8
+        }
+        val top = seen.values.maxOrNull() ?: 0
+        val ink = if (total == 0) 0.0 else (total - top).toDouble() / total
+        android.util.Log.i("MaqarProbe", "view ink=" + ink + " colours=" + seen.size + " px=" + bmp.width + "x" + bmp.height)
+        bmp.recycle()
+        if (ink < 0.02) onBlank() else onDrawn()
+    }
 }
 
 /** Section 9: the camera stands on the orbit at the spec's elevation and yaw, looking at the target. */
