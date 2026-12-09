@@ -412,7 +412,12 @@ class Repo(context: Context) {
             // The row keeps the reason for the UI, but nothing on the phone said it out loud, so a
             // walk that found a failed send could only report the state and not the cause. One line,
             // with the link redacted the way every other message that reaches a log is.
-            android.util.Log.w("I+", "send failed: " + RelayLink.redact(describe(e)).take(200))
+            // describe() answers the user ("حصلت مشكلة — جرّب تاني") and throws the real message away,
+            // so a run that read this line learned nothing. The class, the message and the cause are
+            // what name the refusal; the link inside them is redacted like everywhere else.
+            val why = e.javaClass.simpleName + ": " + RelayLink.redact(e.message ?: "").take(300) +
+                (e.cause?.let { " <- " + it.javaClass.simpleName + ": " + RelayLink.redact(it.message ?: "").take(200) } ?: "")
+            android.util.Log.w("I+", "send failed: " + RelayLink.redact(describe(e)).take(120) + " | " + why)
             onStage?.invoke("وقف: " + describe(e).take(80))
             withContext(Dispatchers.IO) {
                 if (offline) store.markQueued(m.id, describe(e)) else store.markFailed(m.id, describe(e))

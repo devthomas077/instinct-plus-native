@@ -775,6 +775,9 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     }
 
     fun retry(id: String) {
+        // One line, so a walk can tell "the tap never reached the handler" from "the handler sent it
+        // and the server refused again": run 48349276096 could not tell those two apart.
+        android.util.Log.w("I+", "retry tapped: " + id)
         viewModelScope.launch {
             repo.retry(id)
             repo.refresh()

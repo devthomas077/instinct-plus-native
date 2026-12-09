@@ -830,12 +830,26 @@ class WalkTest {
                 Thread.sleep(700)
             }
             assertTrue("the offline chat could not be read at all after pressing show-older", after != null)
-            if (after!!.count { it.length > 12 } < atRow.count { it.length > 12 }) {
+            // Run 48349276096 compared the number of long texts on screen before and after and read a
+            // difference of one as a lost row. The two frames of that run show the list had simply
+            // moved: 12:37-12:49 before, 08:28-08:38 after, all of them messages the phone held. A
+            // viewport count measures the viewport. What has to hold is that a row which was drawn is
+            // still in the conversation, so the walk goes back to the newest rows and looks for it.
+            val newest = atRow.filter { it.length > 12 }.lastOrNull().orEmpty()
+            var stillThere = after!!.any { it == newest }
+            var back = 0
+            while (!stillThere && back < 12) {
+                swipeUp()
+                Thread.sleep(400)
+                stillThere = textNodes(1).any { it == newest }
+                back++
+            }
+            if (!stillThere) {
                 shot("17b-offline-fail")
                 fail(
-                    "pressing show-older offline lost rows: " + atRow.count { it.length > 12 } +
-                        " before, " + after!!.count { it.length > 12 } + " after; on screen: " +
-                        after!!.take(25).joinToString(" | ")
+                    "pressing show-older offline lost a row the chat had drawn: «" + newest +
+                        "» was not there after scrolling back; on screen: " +
+                        textNodes(1).take(25).joinToString(" | ")
                 )
             }
         }
