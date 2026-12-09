@@ -788,10 +788,15 @@ class WalkTest {
                 applied
             )
             var marked = false
-            val markUntil = System.currentTimeMillis() + 8000
+            val markUntil = System.currentTimeMillis() + 12000
+            var brings = 0
             while (System.currentTimeMillis() < markUntil && !marked) {
                 marked = device.hasObject(By.text("● " + label))
-                if (!marked) Thread.sleep(250)
+                // Applying a theme rebuilds the whole settings screen and the list can come back
+                // scrolled to its top, which is why run 48384117202 found the pref changed and the
+                // marker "missing": the row was no longer in the tree. Walk back down to it.
+                if (!marked && brings < 6) { smallSwipeUp(); brings++ }
+                if (!marked) Thread.sleep(300)
             }
             tapped++
             shot("12-theme-" + labels.indexOf(label))
@@ -1670,7 +1675,11 @@ class WalkTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         Thread.sleep(3500)
         val apology = device.hasObject(By.textContains("اتأخر أكتر"))
-        val retry = device.wait(Until.hasObject(By.textContains("not sent")), 20000)
+        // The UI is Arabic here, so the row says «الرد فشل — دوس تعيد»; run 48384117202 failed this
+        // test while its own frame showed exactly that line, because the test only looked for the
+        // English label. Both are accepted, whichever language the build is in.
+        val retryEn = device.wait(Until.hasObject(By.textContains("not sent")), 20000)
+        val retry = retryEn || device.wait(Until.hasObject(By.textContains("الرد فشل")), 15000)
         shot(if (!apology && retry) "63-gaveup-after" else "fail-gaveup")
         store.delete(aid)
         store.delete(qid)
