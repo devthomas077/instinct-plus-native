@@ -149,9 +149,19 @@ pull_shots
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" 2>/dev/null || true
 ls -l screenshots || true
 
-# A test that failed or errored is a red walk, whatever the OK counts say.
-if grep -qE "INSTRUMENTATION_STATUS_CODE: -|FAILURES!!!" instrumentation.txt; then
-  echo "walk $NAME failed - see instrumentation.txt"
+# The numbers behind every pixel assertion, printed into the log and the job summary, so a verdict
+# on a frame is readable without opening the picture afterwards.
+shopt -s nullglob
+for f in screenshots/band-*.txt; do
+  echo "::notice::$(basename "$f" .txt): $(cat "$f")"
+done
+shopt -u nullglob
+
+# A test that failed or errored is a red walk, whatever the OK counts say. The lines that name the
+# failing test are printed first, so the log says which assertion went red and not only that one did.
+grep -E "^INSTRUMENTATION_STATUS: (class|test|stack)=|Failures: [1-9]|FAILURES!!!" instrumentation.txt | tail -30 || true
+if grep -qE "INSTRUMENTATION_STATUS_CODE: -[0-9]|FAILURES!!!|Failures: [1-9]|Process crashed" instrumentation.txt; then
+  echo "::error::walk $NAME failed - see instrumentation.txt"
   exit 1
 fi
 echo "walk $NAME finished"
