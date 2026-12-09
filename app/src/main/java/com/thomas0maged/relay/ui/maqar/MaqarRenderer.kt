@@ -61,6 +61,17 @@ fun MaqarRenderer(scene: MaqarScene, modifier: Modifier = Modifier, onDrawn: () 
             if (drawn[0] == 1) {
                 android.util.Log.i("MaqarProbe", "first frame")
                 onDrawn()
+            } else if (drawn[0] == 2) {
+                // Where the camera actually is, once a frame has been applied to it: the node's own
+                // position is what was asked for, and this is what the renderer used.
+                val cam = cameraNode.camera
+                val p = cam.position
+                val f = cam.forwardVector
+                android.util.Log.i(
+                    "MaqarProbe",
+                    "camera at " + p[0] + "," + p[1] + "," + p[2] +
+                        " facing " + f[0] + "," + f[1] + "," + f[2]
+                )
             } else if (drawn[0] % 60 == 0) {
                 android.util.Log.i("MaqarProbe", "frames=" + drawn[0])
             }

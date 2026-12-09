@@ -1793,11 +1793,18 @@ class WalkTest {
         // over a white void twice. So the drawing itself is measured, and the number is kept next
         // to the frame it came from.
         val ink = roomInk(frame)
-        val said = device.hasObject(By.textContains("مش قادر يرسم"))
+        var said = device.hasObject(By.textContains("مش قادر يرسم"))
+        // The screen gives the renderer eight seconds before it says it cannot draw. A blank frame is
+        // waited out, so the honest state is photographed rather than missed by three seconds.
+        if (ink <= 0.02 && !said) {
+            said = device.wait(Until.hasObject(By.textContains("مش قادر يرسم")), 15000)
+            if (said) shot("fail-maqar-honest")
+        }
         FileOutputStream(File(File(ctx.getExternalFilesDir(null), "shots"), "66-maqar-ink.txt")).use {
             it.write(("roomInk=" + ink + " fallbackSaid=" + said + " px=" + frame.width + "x" + frame.height).toByteArray())
         }
-        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02 || said)
+        assertTrue("the room drew nothing and said nothing: ink=" + ink, ink > 0.02 || said)
+        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02)
 
         // The browser stays behind it, with the link he gave.
         tapContaining("نسخة المتصفح")
