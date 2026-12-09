@@ -207,6 +207,7 @@ fun MoreScreen(
     onNotif: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenRequests: () -> Unit = {},
+    onOpenMaqar: () -> Unit = {},
     models: List<com.thomas0maged.relay.data.Model> = emptyList(),
     quota: com.thomas0maged.relay.data.Quota? = null,
     onAskModel: suspend (String, String) -> String = { _, _ -> "" },
@@ -1008,6 +1009,17 @@ fun MoreScreen(
         Card {
             Text(Strings.t(lang, "tool.translate"), color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(Strings.t(lang, "tool.translateOff"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+
+        // The المقر sits above the tools the worker configures, because it is not one of them: it is
+        // a door into a page, and it has to be there whether or not the live config lists it.
+        Card(clickable = true, onClick = onOpenMaqar) {
+            Text(if (lang == "ar") "المقر" else "The Maqar", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(
+                if (lang == "ar") "بيفتح جوه التطبيق، مش في المتصفح"
+                else "Opens inside the app, not in the browser",
+                color = TextDim, fontSize = 12.sp
+            )
         }
 
         val toolKeys = ui.list("more_buttons", listOf("archives", "projects", "scheduled", "settings"))

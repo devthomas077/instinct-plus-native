@@ -31,7 +31,7 @@ jobs:
             methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing"
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
-            methods: "WalkTest#everyScreenOpens"
+            methods: "WalkTest#everyScreenOpens WalkTest#theMaqarOpensInsideTheAppAndSaysWhyWhenItCannot"
           # 3. Switching looks: the three skins over the same chat.
           - name: skins
             methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"

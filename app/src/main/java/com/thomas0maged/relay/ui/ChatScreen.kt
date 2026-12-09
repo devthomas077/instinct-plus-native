@@ -302,6 +302,7 @@ fun ChatScreen(
     var arcLoading by remember { mutableStateOf(false) }
     var arcAllMode by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
+    var showMaqar by remember { mutableStateOf(false) }
     var arcFiles by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcFile>?>(null) }
     var filesNote by remember { mutableStateOf("") }
     var arcDocs by remember { mutableStateOf<List<com.thomas0maged.relay.data.ArcDoc>>(emptyList()) }
@@ -465,6 +466,7 @@ fun ChatScreen(
                 onNotif = { showMore = false; askNotif = true },
                 onOpenSettings = { showMore = false; showSettings = true },
                 onOpenRequests = { showMore = false; showRequest = true },
+                onOpenMaqar = { showMore = false; showMaqar = true },
                 models = models,
                 quota = quota,
                 onAskModel = { id, p -> vm.askModel(id, p) },
@@ -476,6 +478,12 @@ fun ChatScreen(
                 onThemeName = { n -> themeName = n; Prefs.put(ctx, "theme.name", n) },
                 onThemeMode = { m -> themeMode = m; Prefs.put(ctx, "theme.mode", m) }
             )
+            return@CompositionLocalProvider
+        }
+        if (showMaqar) {
+            // The address comes from the live UI config first, so the link can change without a
+            // build; the phone's own pref is the fallback.
+            MaqarScreen(url = maqarUrl(ui, ctx, lang), onExit = { showMaqar = false })
             return@CompositionLocalProvider
         }
         if (showSettings) {

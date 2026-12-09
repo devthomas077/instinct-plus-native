@@ -1689,4 +1689,40 @@ class WalkTest {
         assertFalse("the worker's apology was drawn as if it were a reply", apology)
         assertTrue("the question it gave up on offers no retry", retry)
     }
+
+    /**
+     * The door to the المقر, proved with a page the phone can draw on its own: the point of this
+     * walk is the screen (opens inside the app, back returns to the chat, a dead address says so
+     * instead of showing white), not the real site, which has no fixed address yet.
+     */
+    @Test
+    fun theMaqarOpensInsideTheAppAndSaysWhyWhenItCannot() {
+        ensureChat()
+        prefs().edit().putString(
+            "maqar.url",
+            "data:text/html;charset=utf-8,<html><body style='background:%23111;color:%23eee;font-size:30px'>المقر جوه التطبيق</body></html>"
+        ).commit()
+        openMore()
+        assertTrue("the المقر door is not in the more screen", scrollToText("المقر", 20000))
+        tap("المقر")
+        val opened = device.wait(Until.hasObject(By.textContains("المقر جوه التطبيق")), 25000)
+        shot(if (opened) "64-maqar-open" else "fail-maqar-open")
+        assertTrue("the page did not come up inside the app", opened)
+        // Back must land in the chat, not on a white page and not in the browser.
+        device.pressBack()
+        val back = device.wait(Until.hasObject(By.text("☰")), 20000)
+        shot(if (back) "64b-maqar-back" else "fail-maqar-back")
+        assertTrue("back from the المقر did not return to the chat", back)
+
+        // A dead address has to say why, or the screen is a white rectangle that reads as broken.
+        prefs().edit().putString("maqar.url", "http://127.0.0.1:9/none").commit()
+        openMore()
+        scrollToText("المقر", 20000)
+        tap("المقر")
+        val said = device.wait(Until.hasObject(By.textContains("الصفحة مفتحتش")), 30000)
+        shot(if (said) "65-maqar-fail" else "fail-maqar-blank")
+        prefs().edit().remove("maqar.url").commit()
+        device.pressBack()
+        assertTrue("a dead address showed a blank screen instead of a reason", said)
+    }
 }
