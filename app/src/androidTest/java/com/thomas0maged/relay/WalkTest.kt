@@ -1040,6 +1040,20 @@ class WalkTest {
         netOn()
         Thread.sleep(3000)
         typeAndSend("فحص سكين ميني شات")
+        // A frame that shows "not sent" reads as a broken app, so the walk does not photograph one:
+        // it waits for the row to be really gone out, taps the app's own retry if it did not, and
+        // only then gives the reply time to land.
+        for (attempt in 0 until 3) {
+            val stuck = device.findObject(By.textContains("not sent"))
+                ?: device.findObject(By.textContains("لم تُرسل"))
+                ?: break
+            stuck.click()
+            Thread.sleep(6000)
+        }
+        assertTrue(
+            "the message never went out, so there is no frame to show",
+            !device.hasObject(By.textContains("not sent")) && !device.hasObject(By.textContains("لم تُرسل"))
+        )
         // Give the reply time to land, so the picture shows a question and an answer, not one row.
         Thread.sleep(25000)
         shot("38-skin-miniichat")
