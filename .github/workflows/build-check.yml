@@ -30,11 +30,41 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json; fi
       - name: Unit tests
-        run: gradle testDebugUnitTest --console=plain
+        run: |
+          # Maven Central answers 429 when several builds resolve the same artifact at once, and that
+          # read as a red build twice tonight (48422425181, 48426685430). A rate-limited resolve is
+          # worth waiting out; a failing test is not.
+          set +e
+          for try in 1 2 3; do
+            gradle testDebugUnitTest --console=plain > unit.log 2>&1
+            code=$?
+            grep -E "tests completed|FAILED|BUILD" unit.log | tail -20
+            if [ $code -eq 0 ]; then exit 0; fi
+            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" unit.log; then
+              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
+              sleep $((try * 45))
+              continue
+            fi
+            tail -40 unit.log
+            exit $code
+          done
+          exit 1
       - name: Assemble debug, arm64 only (his phone)
         run: |
-          gradle assembleDebug --console=plain -PabiFilter=arm64-v8a
-          ls -l app/build/outputs/apk/debug/
+          set +e
+          for try in 1 2 3; do
+            gradle assembleDebug --console=plain -PabiFilter=arm64-v8a > assemble.log 2>&1
+            code=$?
+            if [ $code -eq 0 ]; then ls -l app/build/outputs/apk/debug/; exit 0; fi
+            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" assemble.log; then
+              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
+              sleep $((try * 45))
+              continue
+            fi
+            tail -40 assemble.log
+            exit $code
+          done
+          exit 1
       - name: Count the tests
         if: always()
         run: |
