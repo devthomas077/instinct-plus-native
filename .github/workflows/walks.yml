@@ -34,7 +34,7 @@ jobs:
             methods: "WalkTest#everyScreenOpens"
           # 3. Switching looks: the three skins over the same chat.
           - name: skins
-            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat"
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries"
           # 4. Settings end to end, and the theme picker inside it.
           - name: settings
             methods: "WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes"

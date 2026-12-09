@@ -1046,6 +1046,48 @@ class WalkTest {
         waitFor("chat header", "☰", 60000)
     }
 
+    /**
+     * The proof LastChat needed, and it is a picture rather than a green test: a row that failed,
+     * drawn with a way out of it and the reason under it, then the same row after the retry went
+     * through. The failure is forced instead of waited for: the link is pointed at a token the
+     * worker refuses, which is a 401 and lands the row in the failed state. A dead network would
+     * queue it instead ("waiting for the network"), and a queued row is not this defect.
+     */
+    @Test
+    fun lastChatFailedRowSaysSoAndRetries() {
+        val good = InstrumentationRegistry.getArguments().getString("relayLink").orEmpty()
+        assertTrue("the runner handed no relay link, so the retry could not be made to succeed", good.isNotBlank())
+        val bad = com.thomas0maged.relay.data.RelayLink.normalise("notarealtoken000000000000000000")
+        assertTrue("a refused token did not normalise into a link", bad.isNotBlank())
+        prefs().edit().putString("ui.skin", "lastchat").putString("relay.base", bad).commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        assertTrue(
+            "the LastChat look did not come up",
+            device.wait(Until.hasObject(By.text("Settings")), 30000)
+        )
+        typeAndSend("فحص فشل الإرسال")
+        val failed = device.wait(Until.hasObject(By.textContains("not sent")), 40000)
+        Thread.sleep(1500)
+        shot(if (failed) "39-lastchat-failed" else "fail-lastchat-failed")
+        assertTrue("a send the worker refused left no marker on the row", failed)
+
+        // The same row with the link the runner handed over: the tap is the only way out of it.
+        prefs().edit().putString("relay.base", com.thomas0maged.relay.data.RelayLink.normalise(good)).commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(3000)
+        val marker = device.wait(Until.findObject(By.textContains("not sent")), 40000)
+        assertTrue("the failed row was gone after the app was opened again", marker != null)
+        marker!!.click()
+        val went = device.wait(Until.gone(By.textContains("not sent")), 60000)
+        Thread.sleep(6000)
+        shot(if (went) "39b-lastchat-retried" else "fail-lastchat-retried")
+        assertTrue("tapping the failed row never cleared it", went)
+        prefs().edit().putString("ui.skin", "classic").commit()
+    }
+
     /** The fourth look, photographed with a message that went out and the answer that came back. */
     @Test
     fun miniChatSkinDrawsTheSameChat() {
