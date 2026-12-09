@@ -83,7 +83,12 @@ fun MiniChatSkinScreen(
     val list = remember(messages) { messages.filter { !it.deleted } }
     val state = rememberLazyListState()
 
-    LaunchedEffect(list.size) {
+    // The reason line under a failed row is set AFTER the row itself, so keying the scroll on the
+    // row count alone left it cut off at the composer: the frame in run 48365361298 shows
+    // "not sent · tap to retry" with the explanation clipped mid-word, in the one state where he
+    // is reading it to decide whether to retry. The last row's error is part of the key now.
+    val lastRowError = list.lastOrNull()?.error
+    LaunchedEffect(list.size, lastRowError) {
         if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1)
     }
 

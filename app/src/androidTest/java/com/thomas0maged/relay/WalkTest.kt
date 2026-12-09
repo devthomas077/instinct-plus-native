@@ -1560,4 +1560,52 @@ class WalkTest {
         waitFor("notification explainer", "الإشعارات", 30000)
         shot("08-notif")
     }
+
+    /**
+     * The reply path itself, asked directly. Four different prompts in the frames from run
+     * 48365361298 came back as one sentence with only the quoted question changed, which is the
+     * shape of a canned string rather than of a model answering. Three prompts whose right answers
+     * cannot coincide settle it: the arithmetic has a number, the day question has a weekday, the
+     * colour one has a list. Every reply goes to logcat verbatim, so the log carries the proof
+     * whether this passes or fails.
+     */
+    @Test
+    fun threeDifferentPromptsGetThreeDifferentReplies() {
+        ensureChat()
+        netOn()
+        Thread.sleep(3000)
+        val prompts = listOf("٢٧ زائد ١٥ يساوي كام؟", "النهارده يوم إيه؟", "اسم تلات ألوان")
+        val replies = ArrayList<String>()
+        for ((i, prompt) in prompts.withIndex()) {
+            val before = textNodes(1, 4).toSet()
+            typeAndSend(prompt)
+            for (attempt in 0 until 3) {
+                val stuck = device.findObject(By.textContains("not sent")) ?: break
+                stuck.click()
+                Thread.sleep(6000)
+            }
+            val deadline = System.currentTimeMillis() + 90000
+            var reply: String? = null
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(3000)
+                val fresh = textNodes(1, 6)
+                    .filter { it !in before && it.length > 12 && !it.contains(prompt.take(6)) }
+                if (fresh.isNotEmpty()) { reply = fresh.last(); break }
+            }
+            Log.i("I+", "PROMPT$i: " + prompt)
+            Log.i("I+", "REPLY$i: " + (reply ?: "<no reply in 90s>"))
+            shot("6" + i + "-prompt-reply")
+            replies.add(reply ?: "<no reply in 90s>")
+        }
+        val missing = prompts.indices.filter { replies[it].startsWith("<no reply") }
+        assertTrue(
+            "a prompt got no reply at all, so the reply path could not be judged: " + replies,
+            missing.isEmpty()
+        )
+        assertEquals(
+            "three prompts whose right answers cannot coincide came back as one reply: " + replies,
+            3,
+            replies.toSet().size
+        )
+    }
 }
