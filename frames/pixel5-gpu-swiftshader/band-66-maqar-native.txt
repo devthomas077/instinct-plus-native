@@ -1,0 +1,2 @@
+takeScreenshot: band 20%-80% of 1080x2340: 31155 samples, 1 distinct greys, luminance 255..255, ok=false
+screencap: band 20%-80% of 1080x2340: 31155 samples, 1 distinct greys, luminance 255..255, ok=false
