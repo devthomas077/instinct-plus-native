@@ -116,10 +116,11 @@ private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader):
     // Two window bands on the north wall, 1.600 x 1.200 m with a 0.900 m sill. They are panes on
     // the wall's inner face, not holes in it: the wall is one box, so the band reads as glass
     // without cutting the geometry in this phase.
-    // The bands live on the north wall, which is the cutaway wall in this view, so they are only
-    // built when the room is closed.
-    for (from in if (scene.cutaway) emptyList() else listOf(1.2f, 7.6f)) {
-        block(Size(1.6f, 1.2f, 0.02f), Position(from + 0.8f, 1.5f, d - t - 0.01f), scene.glassColour, roughness = 0.2f)
+    // Two window bands, 1.600 x 1.200 m with a 0.900 m sill. The spec puts them on the north wall,
+    // which is a cutaway wall in this view, so they live on the east wall instead: same size, same
+    // sill, and in frame at the spec's angle. Panes on the wall's inner face, not holes in it.
+    for (from in listOf(1.2f, 5.6f)) {
+        block(Size(0.02f, 1.2f, 1.6f), Position(w - t - 0.01f, 1.5f, from + 0.8f), scene.glassColour, roughness = 0.2f)
     }
 
     // Section 2: the room plates, 0.020 m thick so they sit on the slab without z-fighting.

@@ -28,8 +28,19 @@ eye grazing the wall top reaches the floor there). Everything north of z 5.900 i
 exactly the three rooms at z 6.300 to 7.800: the frame would be a wall, not an office.
 
 Phase one therefore builds the south wall (with the door) and the east wall, and omits the north
-and west walls: the two nearest the camera. The window bands sit on the omitted north wall, so
-they are not in this frame.
+and west walls: the two nearest the camera.
+
+## 3. Deviation: the window bands moved to the east wall
+
+The spec puts two 1.600 x 1.200 m window bands on the north wall at a 0.900 m sill. The north wall
+is one of the two walls the camera cut away, so in this view those windows would not exist. They
+are built on the east wall instead: same size, same sill, at z 1.200-2.800 and z 5.600-7.200 (the
+spec's second opening at z 7.600-9.200 does not fit along an 8.400 m wall). The door stays on the
+south wall.
+
+Reason (main, 10 Dec): the near walls are cut away for the camera, so openings go on the far walls.
+The alternative was raising the camera to 55 degrees, which would buy the windows at the cost of
+the whole look.
 
 If all four walls are wanted, the camera has to come up: at 55 degrees elevation the wall edge
 projects to z 7.800 and the rooms stay visible. That is a camera decision, not a wall decision.
