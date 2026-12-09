@@ -13,10 +13,11 @@ object Skin {
 
     const val CLASSIC = "classic"
     const val MUSE = "muse"
+    const val LASTCHAT = "lastchat"
 
     fun current(context: Context): String {
         val v = Prefs.get(context, KEY, CLASSIC)
-        return if (v == MUSE) MUSE else CLASSIC
+        return if (v == MUSE || v == LASTCHAT) v else CLASSIC
     }
 
     fun set(context: Context, id: String) = Prefs.put(context, KEY, id)

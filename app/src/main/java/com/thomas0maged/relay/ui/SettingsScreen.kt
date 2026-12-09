@@ -95,7 +95,8 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
             for ((id, label) in listOf(
                 com.thomas0maged.relay.ui.skins.Skin.CLASSIC to "Classic",
-                com.thomas0maged.relay.ui.skins.Skin.MUSE to "Muse"
+                com.thomas0maged.relay.ui.skins.Skin.MUSE to "Muse",
+                com.thomas0maged.relay.ui.skins.Skin.LASTCHAT to "LastChat"
             )) {
                 TextButton(onClick = {
                     com.thomas0maged.relay.ui.skins.Skin.set(ctx, id)

@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     // behind from settings without touching the messages underneath it.
                     var skin by remember { mutableStateOf(com.thomas0maged.relay.ui.skins.Skin.current(this)) }
                     var museSettings by remember { mutableStateOf(false) }
-                    if (skin == com.thomas0maged.relay.ui.skins.Skin.MUSE) {
+                    if (skin != com.thomas0maged.relay.ui.skins.Skin.CLASSIC) {
                         if (museSettings) {
                             com.thomas0maged.relay.ui.SettingsScreen(
                                 lang = Prefs.lang(this),
@@ -150,10 +150,17 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         } else {
-                            com.thomas0maged.relay.ui.skins.MuseChatScreen(
-                                vm = vm,
-                                onSettings = { museSettings = true }
-                            )
+                            if (skin == com.thomas0maged.relay.ui.skins.Skin.LASTCHAT) {
+                                com.thomas0maged.relay.ui.skins.LastChatSkinScreen(
+                                    vm = vm,
+                                    onSettings = { museSettings = true }
+                                )
+                            } else {
+                                com.thomas0maged.relay.ui.skins.MuseChatScreen(
+                                    vm = vm,
+                                    onSettings = { museSettings = true }
+                                )
+                            }
                         }
                         return@RelayTheme
                     }
