@@ -18,9 +18,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One build, shared by every walk. Eleven jobs resolving the same artifacts at the same second is
+  # what earned Maven Central's 429 three times tonight, and it also put eleven Gradle daemons on the
+  # runners at once, which is where "Not enough memory to run compilation" came from.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept the Android SDK licences
+        run: |
+          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: A throwaway key, only so the emulator can install the release build
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
+            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+
+      - name: Build the release APK and its test APK
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+        run: |
+          # A rate-limited resolve is worth waiting out; a compile error is not.
+          set +e
+          for try in 1 2 3; do
+            gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+              -PbridgeToken="$BRIDGE_TOKEN" \
+              assembleRelease assembleReleaseAndroidTest --console=plain > build.log 2>&1
+            code=$?
+            tail -40 build.log
+            if [ $code -eq 0 ]; then exit 0; fi
+            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" build.log; then
+              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
+              sleep $((try * 45))
+              continue
+            fi
+            exit $code
+          done
+          exit 1
+
+      # Downloaded into app/build/outputs/apk by every walk, so the paths are the ones the walk
+      # already looks for and nothing about ci/walks.sh changes.
+      - name: Keep the two APKs for the walks
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-apks
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/androidTest/release/*.apk
+          retention-days: 2
+
   walk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    needs: build
     strategy:
       fail-fast: false
       max-parallel: 10
@@ -66,20 +143,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Accept the Android SDK licences
-        run: |
-          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-
       - name: Make room for the emulator
         run: |
           sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
@@ -91,61 +154,20 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Cache the Robolectric jars
-        uses: actions/cache@v4
+      - name: The APKs the build job made
+        uses: actions/download-artifact@v4
         with:
-          path: ~/.m2/repository
-          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: |
-            robolectric-${{ runner.os }}-
-
-      - name: The Firebase config comes from a secret
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
-            exit 1
-          fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-
-      - name: A throwaway key, only so the emulator can install the release build
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
-            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+          name: walk-apks
+          path: app/build/outputs/apk
 
       - name: The walk token must be a secret
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
         run: |
           if [ -z "$WALK_TOKEN" ]; then
-            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot build."
+            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot run."
             exit 1
           fi
-
-      - name: Build the release APK and its test APK
-        env:
-          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
-        run: |
-          # Eleven jobs ask Maven Central for the same artifacts at the same second, and it answers
-          # 429 when it is asked that often: run 48422884808 lost a whole walk to that, with no test
-          # run at all. A rate-limited resolve is worth waiting out; a compile error is not.
-          set +e
-          for try in 1 2 3; do
-            gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
-              -PbridgeToken="$BRIDGE_TOKEN" \
-              assembleRelease assembleReleaseAndroidTest --console=plain > build.log 2>&1
-            code=$?
-            tail -40 build.log
-            if [ $code -eq 0 ]; then exit 0; fi
-            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" build.log; then
-              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
-              sleep $((try * 45))
-              continue
-            fi
-            exit $code
-          done
-          exit 1
 
       - name: Walk the ${{ matrix.name }} path
         uses: reactivecircus/android-emulator-runner@v2
@@ -163,7 +185,7 @@ jobs:
           script: bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
 
       # Every walk keeps its own pictures and its own log, so a defect comes back with the frame and
-      # the step that produced it, and the ten grids can be read side by side.
+      # the step that produced it, and the grids can be read side by side.
       - name: Keep what the ${{ matrix.name }} walk saw
         if: always()
         uses: actions/upload-artifact@v4
