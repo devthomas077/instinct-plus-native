@@ -98,7 +98,7 @@ fun RelayTheme(content: @Composable () -> Unit) {
         error = Danger
     )
     // Text reads from the start of the line everywhere; a centred paragraph is not a screen.
-    MaterialTheme(colorScheme = colors, typography = Typography(), content = {
+    MaterialTheme(colorScheme = colors, typography = AppTypography, content = {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(textAlign = TextAlign.Start),
             content = content
