@@ -1,0 +1,4 @@
+gfxinfo chat (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 2 frames in 3.0s = 0.7 fps, janky 0 (0.00%), 90th 15ms, 99th 15ms
+gfxinfo office (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 3.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
+gfxinfo office over 10s (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 10.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
+gfxinfo office at 240x400 over 10s (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 10.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms

@@ -1,0 +1,6 @@
+takeScreenshot: band 20%-80% of 1080x2340: 31155 samples, 1 distinct greys, luminance 255..255, ok=false
+screencap: band 20%-80% of 1080x2340: 31155 samples, 1 distinct greys, luminance 255..255, ok=false
+gfxinfo chat (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 3 frames in 3.0s = 1.0 fps, janky 2 (66.67%), 90th 32ms, 99th 32ms
+gfxinfo office (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 3.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
+gfxinfo office over 10s (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 10.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
+gfxinfo office at 240x400 over 10s (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 10.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
