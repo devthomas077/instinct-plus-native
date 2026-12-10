@@ -235,6 +235,9 @@ class ShareWidgetTest {
      */
     @Test
     fun a06_widgetPinnedOnTheHomeScreen() {
+        // Two ways in, because the pin request only works on a launcher that implements it:
+        // first ask the system to pin it, then, if nothing landed, do what a person does -
+        // long press the home screen, open Widgets, and drag the widget out.
         var asked = false
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         scenario.onActivity { act ->
@@ -247,30 +250,70 @@ class ShareWidgetTest {
             }
         }
         Thread.sleep(3500)
-        // The system asks first, and its button is ADD on this build, Add on others, إضافة on an
-        // Arabic launcher. The button's id is the one thing that does not change with language.
-        var add = device.wait(Until.findObject(By.res("android", "button1")), 15000)
-        if (add == null) add = device.wait(Until.findObject(By.textContains("ADD")), 4000)
-        if (add == null) add = device.wait(Until.findObject(By.textContains("Add")), 4000)
-        if (add == null) add = device.wait(Until.findObject(By.textContains("إضافة")), 4000)
+        var add = device.wait(Until.findObject(By.res("android", "button1")), 8000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("ADD")), 3000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("Add")), 3000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("إضافة")), 3000)
         if (add != null) add.click()
-        Thread.sleep(7000)
+        Thread.sleep(5000)
         scenario.close()
         device.pressHome()
-        Thread.sleep(6000)
+        Thread.sleep(3000)
+
+        if (!widgetIsOnTheHomeScreen()) dragTheWidgetOutOfThePicker()
+
+        device.pressHome()
+        Thread.sleep(5000)
         shot("07-widget-home")
-        // The widget keeps the answer a05 got, so the home screen has to show that answer. The
-        // app name alone would also match the launcher's own app label, so it is the answer that
-        // proves the widget itself is there.
         val kept = InstinctWidget.lastAnswer(ctx)
-        // The widget's own ask pill says اكتب سؤالك…, and its last-answer row carries the reply.
-        val onHome = (kept.isNotBlank() && device.hasObject(By.textContains(kept.take(24)))) ||
-            device.hasObject(By.textContains("اكتب سؤالك")) ||
-            device.hasObject(By.textContains("بصوتك"))
         assertTrue(
             "the widget is not on the home screen (pin request accepted: $asked, answer kept: " +
                 "'${kept.take(30)}')",
-            onHome
+            widgetIsOnTheHomeScreen()
         )
+    }
+
+    /** True when the widget itself is on the screen: its ask pill, its mic, or the answer it kept. */
+    private fun widgetIsOnTheHomeScreen(): Boolean {
+        val kept = InstinctWidget.lastAnswer(ctx)
+        if (kept.isNotBlank() && device.hasObject(By.textContains(kept.take(24)))) return true
+        if (device.hasObject(By.textContains("اكتب سؤالك"))) return true
+        if (device.hasObject(By.textContains("بصوتك"))) return true
+        return false
+    }
+
+    /**
+     * The launcher's own route: long press the home screen, open Widgets, then hold the widget and
+     * carry it out to the workspace. input draganddrop is the one gesture that keeps the finger
+     * down long enough for the launcher to treat it as a drag and not a scroll.
+     */
+    private fun dragTheWidgetOutOfThePicker() {
+        device.pressHome()
+        Thread.sleep(2500)
+        device.executeShellCommand("input swipe 540 1500 540 1500 1400")
+        Thread.sleep(2500)
+        var widgets = device.wait(Until.findObject(By.textContains("Widgets")), 6000)
+        if (widgets == null) {
+            device.executeShellCommand("input swipe 540 1500 540 1500 1400")
+            Thread.sleep(2500)
+            widgets = device.findObject(By.textContains("Widgets"))
+        }
+        if (widgets == null) return
+        widgets.click()
+        Thread.sleep(4000)
+
+        var preview = device.wait(Until.findObject(By.textContains("Instinct+")), 10000)
+        var scrolls = 0
+        while (preview == null && scrolls < 8) {
+            device.swipe(540, 1900, 540, 700, 25)
+            Thread.sleep(1200)
+            preview = device.findObject(By.textContains("Instinct+"))
+            scrolls++
+        }
+        if (preview == null) return
+        shot("06b-widget-picker")
+        val c = preview.visibleCenter
+        device.executeShellCommand("input draganddrop ${c.x} ${c.y} 540 1300 900")
+        Thread.sleep(6000)
     }
 }
