@@ -81,7 +81,7 @@
             android:theme="@style/Theme.Relay.Ask"
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
-            android:windowSoftInputMode="adjustResize|stateVisible" />
+            android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".push.FcmService"
             android:exported="false">
