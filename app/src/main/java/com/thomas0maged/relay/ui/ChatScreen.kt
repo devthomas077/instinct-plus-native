@@ -115,6 +115,12 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+/**
+ * Which renderer draws a reply. The library is on; the hand-written one is one constant away until
+ * a walk has photographed the library path on a device.
+ */
+private const val MARKDOWN_RENDERER = true
+
 @Composable
 fun ChatScreen(
     vm: ChatViewModel,
@@ -2315,7 +2321,20 @@ private fun Message(
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
-                    Text(text = markdown(isolateCode(stripOptions(shownBody(shown, lang)))), style = textStyle)
+                    // The renderer that was already in the APK and never imported now draws the
+                    // reply: headings, lists, tables, quotes and fenced code as blocks rather than
+                    // as one styled paragraph. Its typography comes from MaterialTheme, which is
+                    // this app's own scale, so the face and the line height are still ours.
+                    // The hand-written function stays in the tree until a walk has photographed
+                    // this path on a device (MARKDOWN_RENDERER = false puts the old one back).
+                    if (MARKDOWN_RENDERER) {
+                        com.mikepenz.markdown.m3.Markdown(
+                            content = stripOptions(shownBody(shown, lang)),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(text = markdown(isolateCode(stripOptions(shownBody(shown, lang)))), style = textStyle)
+                    }
                 }
             }
             if (!out && m.body.isNotBlank()) {
