@@ -1,0 +1,158 @@
+name: looks-only-window
+
+# One question, one answer, no token: with the keyboard up, does the ask card shift or clip?
+#
+# This is a window test, not a proof of the ask flow. The app is built with a relay base that
+# reaches nothing (https://looks-only.invalid/) and no bridge token, and the only test it runs
+# opens the dialog, types, and photographs the card with the keyboard up and down. It never taps
+# send, so no question of his can leave the emulator. The proof that posts into a scratch room is
+# the separate share-widget workflow, which refuses to build without SCRATCH_TOKEN.
+on:
+  push:
+    branches: [ 'share-sheet-widget' ]
+    paths:
+      # GitHub's upload page numbers the file name, so match the name loosely.
+      - '**/*looks*.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: looks-only-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  looks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept the Android SDK licences
+        run: |
+          SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: Give the emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The Firebase config comes from a secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is not set in this repo's Actions secrets; the app cannot be built."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: A throwaway key, only so the emulator can install the release build
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass cipass -keypass cipass \
+            -alias relay -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Instinct CI"
+
+      # No secret is used here at all: the relay base is a URL that reaches nothing, so the app
+      # cannot talk to the worker even if a test tried. That is the point of this run.
+      - name: Build with a relay base that reaches nothing
+        run: |
+          set -o pipefail
+          gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
+            -PrelayBase="https://looks-only.invalid/" \
+            assembleRelease assembleReleaseAndroidTest --console=plain 2>&1 | tee build.log
+
+      - name: The card with the keyboard up, and the same card with it down
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          ram-size: 4096
+          cores: 2
+          script: |
+            set -e
+            adb wait-for-device
+            for i in $(seq 1 180); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+              sleep 2
+            done
+            adb shell input keyevent 82 || true
+            adb shell settings put global hide_error_dialogs 1 || true
+            APK=app/build/outputs/apk/release/app-release.apk
+            TESTAPK=$(ls app/build/outputs/apk/androidTest/release/*.apk | head -1)
+            adb install -r -t "$APK"
+            adb install -r -t "$TESTAPK"
+            mkdir -p frames/share-widget/looks
+            set +e
+            adb shell am instrument -w -r \
+              -e class com.thomas0maged.relay.DialogLooksTest \
+              com.thomas0maged.relay.test/androidx.test.runner.AndroidJUnitRunner | tee looks-instrumentation.txt
+            set -e
+            adb pull "/sdcard/Android/data/com.thomas0maged.relay/files/shots" frames/share-widget/looks/ 2>/dev/null || true
+            adb logcat -d > looks-logcat.txt || true
+            if grep -q 'FAILURES!!!' looks-instrumentation.txt; then
+              echo "the window test failed; see looks-instrumentation.txt"
+              exit 1
+            fi
+            exit 0
+
+      - name: Keep the frames, and say plainly what they are
+        if: always()
+        run: |
+          mkdir -p frames/share-widget/looks
+          for f in build.log looks-instrumentation.txt looks-logcat.txt; do
+            [ -f "$f" ] && cp "$f" frames/share-widget/looks/ || true
+          done
+          printf '%s\n' \
+            "This is a WINDOW TEST, not a proof of the ask flow." \
+            "" \
+            "The one question it answers: with the keyboard up, does the ask card shift or clip?" \
+            "" \
+            "Which token it did not use, and why: none. The build's relay base was" \
+            "https://looks-only.invalid/ and no bridge token was passed, so the app in these" \
+            "frames cannot reach the worker at all. A token was not needed to answer a window" \
+            "question, and using one would have meant a question of his leaving the phone to" \
+            "answer a question about a rectangle on the screen." \
+            "" \
+            "The proof that does talk to the worker is the separate share-widget workflow, and it" \
+            "refuses to build without SCRATCH_TOKEN so that it can only ever post into a scratch" \
+            "room." \
+            "" \
+            "Frames: w-05-ask-typed-ime.png (keyboard up), w-05b-ask-typed-no-ime.png (keyboard" \
+            "down), plus w-ime-state.txt, which records what dumpsys input_method said at each" \
+            "shot so the pair cannot be taken on trust." \
+            > frames/share-widget/looks/WHAT-THIS-IS.txt
+          git config user.name "Instinct CI"
+          git config user.email "ci@instinct.com"
+          git add -A frames/share-widget/looks
+          if git diff --cached --quiet; then echo "nothing new to keep"; exit 0; fi
+          git commit -m "looks: the ask card with the keyboard up and down (window test, run ${{ github.run_id }}) [skip ci]"
+          git push
+
+      - name: Keep the frames as an artifact too
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: looks-only-window
+          path: frames/share-widget/looks/
+          if-no-files-found: warn
