@@ -83,8 +83,15 @@ private class MaqarGlesGl(
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var program = 0
     private var posLoc = -1
+    private var normalLoc = -1
     private var colourLoc = -1
     private var mvpLoc = -1
+    private var keyPosLoc = -1
+    private var keyColourLoc = -1
+    private var fillPosLoc = -1
+    private var fillColourLoc = -1
+    private var topAmbientLoc = -1
+    private var bottomAmbientLoc = -1
     private var buffer: FloatBuffer? = null
     private var opaqueCount = 0
     private var clearCount = 0
@@ -201,21 +208,54 @@ private class MaqarGlesGl(
 
     /** Compiles the program and turns the room's boxes into one triangle list. */
     private fun buildRoom() {
+        // The light moved into the shader. A face two metres from a lamp and the same face lit from
+        // across the room have to come out different, and one baked light per face cannot do that:
+        // it gives every wall the same value, which is why the room read as a model.
         val vs = """
             uniform mat4 uMvp;
             attribute vec3 aPos;
+            attribute vec3 aNormal;
             attribute vec3 aColour;
+            varying vec3 vPos;
+            varying vec3 vNormal;
             varying vec3 vColour;
             void main() {
+                vPos = aPos;
+                vNormal = aNormal;
                 vColour = aColour;
                 gl_Position = uMvp * vec4(aPos, 1.0);
             }
         """.trimIndent()
         val fs = """
             precision mediump float;
+            varying vec3 vPos;
+            varying vec3 vNormal;
             varying vec3 vColour;
+            uniform vec3 uKeyPos;
+            uniform vec3 uKeyColour;
+            uniform vec3 uFillPos;
+            uniform vec3 uFillColour;
+            uniform vec3 uTopAmbient;
+            uniform vec3 uBottomAmbient;
+
+            vec3 lamp(vec3 pos, vec3 colour, vec3 n) {
+                vec3 d = pos - vPos;
+                float dist = length(d);
+                float att = 1.0 / (1.0 + 0.10 * dist * dist);
+                float lambert = max(dot(n, d / dist), 0.0);
+                return colour * lambert * att;
+            }
+
             void main() {
-                gl_FragColor = vec4(vColour, 1.0);
+                vec3 n = normalize(vNormal);
+                // A ceiling bounces down onto what faces up, the floor bounces up onto what faces
+                // down. That difference is what stops every surface reading as the same grey.
+                vec3 ambient = mix(uBottomAmbient, uTopAmbient, n.y * 0.5 + 0.5);
+                vec3 light = ambient + lamp(uKeyPos, uKeyColour, n) + lamp(uFillPos, uFillColour, n);
+                // Contact darkening where a wall or a leg meets the floor: the cheapest shadow
+                // there is, and the thing that makes objects sit on a floor instead of float.
+                if (abs(n.y) < 0.5) light *= 0.62 + 0.38 * smoothstep(0.0, 0.55, vPos.y);
+                gl_FragColor = vec4(vColour * light, 1.0);
             }
         """.trimIndent()
         val v = compile(GLES20.GL_VERTEX_SHADER, vs)
@@ -233,8 +273,15 @@ private class MaqarGlesGl(
             return
         }
         posLoc = GLES20.glGetAttribLocation(program, "aPos")
+        normalLoc = GLES20.glGetAttribLocation(program, "aNormal")
         colourLoc = GLES20.glGetAttribLocation(program, "aColour")
         mvpLoc = GLES20.glGetUniformLocation(program, "uMvp")
+        keyPosLoc = GLES20.glGetUniformLocation(program, "uKeyPos")
+        keyColourLoc = GLES20.glGetUniformLocation(program, "uKeyColour")
+        fillPosLoc = GLES20.glGetUniformLocation(program, "uFillPos")
+        fillColourLoc = GLES20.glGetUniformLocation(program, "uFillColour")
+        topAmbientLoc = GLES20.glGetUniformLocation(program, "uTopAmbient")
+        bottomAmbientLoc = GLES20.glGetUniformLocation(program, "uBottomAmbient")
 
         val boxes = boxSpecs(spec)
         val opaque = ArrayList<BoxSpec>()
@@ -244,7 +291,7 @@ private class MaqarGlesGl(
         }
         opaqueCount = opaque.size
         clearCount = translucent.size
-        val data = FloatArray((opaque.size + translucent.size) * 36 * 6)
+        val data = FloatArray((opaque.size + translucent.size) * 36 * 9)
         var i = 0
         for (b in opaque + translucent) {
             val alpha = ((b.colour ushr 24) and 0xFF) / 255f
@@ -288,14 +335,25 @@ private class MaqarGlesGl(
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(program)
         GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0)
+        // One warm lamp over the desks and the daylight off the east windows. Neither is a real
+        // fitting in the room yet; what they do is give the walls a direction and a falloff.
+        GLES20.glUniform3f(keyPosLoc, 4.2f, 2.55f, 3.2f)
+        GLES20.glUniform3f(keyColourLoc, 0.95f, 0.72f, 0.46f)
+        GLES20.glUniform3f(fillPosLoc, 10.8f, 2.20f, 4.2f)
+        GLES20.glUniform3f(fillColourLoc, 0.35f, 0.48f, 0.78f)
+        GLES20.glUniform3f(topAmbientLoc, 0.42f, 0.43f, 0.45f)
+        GLES20.glUniform3f(bottomAmbientLoc, 0.22f, 0.21f, 0.20f)
         val buf = buffer
         if (buf != null) {
             buf.position(0)
             GLES20.glEnableVertexAttribArray(posLoc)
-            GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 24, buf)
+            GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
             buf.position(3)
+            GLES20.glEnableVertexAttribArray(normalLoc)
+            GLES20.glVertexAttribPointer(normalLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
+            buf.position(6)
             GLES20.glEnableVertexAttribArray(colourLoc)
-            GLES20.glVertexAttribPointer(colourLoc, 3, GLES20.GL_FLOAT, false, 24, buf)
+            GLES20.glVertexAttribPointer(colourLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
             // The opaque boxes first, then the see-through plates over them.
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, opaqueCount * 36)
             if (clearCount > 0) {
@@ -305,6 +363,7 @@ private class MaqarGlesGl(
                 GLES20.glDisable(GLES20.GL_BLEND)
             }
             GLES20.glDisableVertexAttribArray(posLoc)
+            GLES20.glDisableVertexAttribArray(normalLoc)
             GLES20.glDisableVertexAttribArray(colourLoc)
         }
         EGL14.eglSwapBuffers(display, surface)
@@ -377,7 +436,10 @@ private class MaqarGlesGl(
 private val ATTEMPT_FRAMES = setOf(2, 4, 6, 10, 20, 40)
 private const val LAST_FRAME = 40
 
-/** One box as thirty-six vertices: six faces, two triangles each, shaded by the face's normal. */
+/**
+ * One box as thirty-six vertices: six faces, two triangles each, each vertex carrying the normal
+ * of its face and the box's colour. The light is in the fragment shader.
+ */
 private fun cube(
     out: FloatArray,
     start: Int,
@@ -396,24 +458,20 @@ private fun cube(
     val hy = sy / 2f
     val hz = sz / 2f
     var i = start
-    // A single fixed light: enough for the top faces to read lighter than the sides, which is what
-    // makes a box look like a box rather than a flat rectangle.
-    val light = doubleArrayOf(-0.35, 0.85, 0.40)
-    val len = sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2])
-    val lx = (light[0] / len).toFloat()
-    val ly = (light[1] / len).toFloat()
-    val lz = (light[2] / len).toFloat()
+    // Each vertex carries its face normal and the box's own colour; the shading happens per pixel
+    // in the fragment shader, where the two lamps are, so a wall shows the falloff across it.
+    val rr = r * alpha
+    val gg = g * alpha
+    val bb = b * alpha
 
     fun face(nx: Float, ny: Float, nz: Float, a: FloatArray, c: FloatArray, d: FloatArray, e: FloatArray) {
-        val lambert = nx * lx + ny * ly + nz * lz
-        val shade = 0.45f + 0.55f * (if (lambert < 0f) 0f else lambert)
-        val rr = r * shade * alpha
-        val gg = g * shade * alpha
-        val bb = b * shade * alpha
         for (p in arrayOf(a, c, d, a, d, e)) {
             out[i++] = cx + p[0] * hx
             out[i++] = cy + p[1] * hy
             out[i++] = cz + p[2] * hz
+            out[i++] = nx
+            out[i++] = ny
+            out[i++] = nz
             out[i++] = rr
             out[i++] = gg
             out[i++] = bb

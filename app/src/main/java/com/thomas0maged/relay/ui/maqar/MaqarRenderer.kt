@@ -521,7 +521,13 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // nothing in it reads as a grey box from any camera, which is what the first frame proved. None
     // of this is detailed and none of it needs to be: a desk is a slab on four legs' worth of
     // silhouette, and a room of them reads as a place before anything is pretty.
+    // A shadow is a thin dark plate on the floor, not a shadow map: at this size a real shadow
+    // costs a second pass and a depth texture, and what the eye is looking for is only that the
+    // desk is standing on the floor rather than hovering over it.
+    val shadow = 0x8C3A322C.toInt()
+
     fun desk(x: Float, z: Float, colour: Int = 0xFFE8E2DA.toInt()) {
+        block(Size(1.42f, 0.008f, 0.92f), Position(x, 0.006f, z + 0.18f), shadow)   // shadow
         block(Size(1.20f, 0.06f, 0.62f), Position(x, 0.72f, z), colour)              // top
         for (dx in listOf(-0.52f, 0.52f)) for (dz in listOf(-0.24f, 0.24f)) {
             block(Size(0.05f, 0.70f, 0.05f), Position(x + dx, 0.35f, z + dz), 0xFF6E6A66.toInt())
@@ -536,11 +542,13 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     for (x in listOf(2.4f, 4.2f, 6.0f)) for (z in listOf(2.2f, 4.2f)) desk(x, z)
 
     // The reception counter, inside its own plate, with a stool behind it.
+    block(Size(2.44f, 0.008f, 1.28f), Position(1.85f, 0.006f, 6.90f), shadow)
     block(Size(2.20f, 1.05f, 0.62f), Position(1.85f, 0.525f, 6.70f), 0xFFF3EEEA.toInt())
     block(Size(2.30f, 0.06f, 0.72f), Position(1.85f, 1.08f, 6.70f), 0xFF4D3533.toInt())
     block(Size(0.44f, 0.44f, 0.44f), Position(1.85f, 0.24f, 7.45f), 0xFF4D3533.toInt())
 
     // The meeting table and its six chairs.
+    block(Size(3.40f, 0.008f, 2.10f), Position(8.47f, 0.006f, 7.05f), shadow)
     block(Size(3.00f, 0.06f, 1.20f), Position(8.47f, 0.74f, 7.05f), 0xFFE8E2DA.toInt())
     for (dx in listOf(-1.30f, 1.30f)) block(Size(0.10f, 0.72f, 0.90f), Position(8.47f + dx, 0.36f, 7.05f), 0xFF6E6A66.toInt())
     for (x in listOf(7.6f, 8.47f, 9.3f)) for (z in listOf(6.35f, 7.75f)) {
@@ -554,6 +562,7 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // Two plants in the near corners, and two frames on the walls: the small things that stop a
     // room looking like a floor plan.
     for (p in listOf(Position(0.65f, 0f, 0.65f), Position(10.75f, 0f, 0.65f))) {
+        block(Size(0.84f, 0.008f, 0.84f), Position(p.x, 0.006f, p.z), shadow)
         block(Size(0.46f, 0.42f, 0.46f), Position(p.x, 0.21f, p.z), 0xFF6E6A66.toInt())
         block(Size(0.62f, 0.90f, 0.62f), Position(p.x, 0.87f, p.z), 0xFF3E7C4A.toInt(), roughness = 0.7f)
     }
