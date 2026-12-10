@@ -1,0 +1,13 @@
+{
+ "id": "metal_office_desk",
+ "vertices": 20694,
+ "triangles": 6898,
+ "size": [
+  1.9048,
+  0.75,
+  0.9021
+ ],
+ "colour": "0xFFD8BE96",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_office_desk/metal_office_desk_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

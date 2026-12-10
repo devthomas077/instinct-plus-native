@@ -1,0 +1,13 @@
+{
+ "id": "standing_chalkboard_01",
+ "vertices": 7116,
+ "triangles": 2372,
+ "size": [
+  0.914,
+  1.5,
+  0.7542
+ ],
+ "colour": "0xFFE4E1DB",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/standing_chalkboard_01/standing_chalkboard_01_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

@@ -20,9 +20,11 @@ data class MaqarCamera(
     // Pulled back and turned a little further east than the spec's section 9 view: at 13 m the
     // meeting table and its six chairs sat outside the frame, so the room read as a grid of desks
     // instead of one space with two areas.
-    val target: Vec3 = Vec3(6.9f, 0.5f, 4.4f),
-    val distance: Float = 15.5f,
-    val elevationDeg: Float = 36f,
+    // Aimed at the meeting table rather than at the middle of the floor: the table and its chairs
+    // are the subject now that the room has real furniture, and the desks read behind them.
+    val target: Vec3 = Vec3(7.5f, 0.55f, 6.10f),
+    val distance: Float = 15.0f,
+    val elevationDeg: Float = 35f,
     val yawDeg: Float = -30f
 )
 
@@ -56,7 +58,9 @@ data class MaqarScene(
     val gridPitch: Float = 0.6f,
     // The web draws the grid at 5% alpha on a 1000 x 520 px stage. At phone size the same alpha is
     // invisible, so the native frame carries it at 24%: the line is the same colour, only legible.
-    val gridColour: Int = 0x3D251F21,
+    // Halved again on main's note: at 24% the grid was still the loudest thing in the frame and
+    // fought the furniture. The lines are the same colour, only quieter.
+    val gridColour: Int = 0x1F251F21,
     val wallHeight: Float = 2.8f,
     val wallThickness: Float = 0.15f,
     val wallColour: Int = 0xFFE9E7E3.toInt(),

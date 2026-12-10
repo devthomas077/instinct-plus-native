@@ -514,8 +514,46 @@ class WalkTest {
         return device.hasObject(By.textContains(part))
     }
 
+    /**
+     * Found in the tree is not seen on the screen.
+     *
+     * Settings is one Column, not a LazyColumn, so every row is composed and in the accessibility
+     * tree from the moment the screen opens, hundreds of pixels below the fold. A walk that treats
+     * "hasObject" as "is on screen" taps buttons that are off the top and asserts on rows it never
+     * scrolled to: run 48460008714 lost «التطبيق» that way and then could not find «رجوع» at all.
+     * This is the condition every scroll and tap check below uses instead.
+     */
+    private fun fullyVisible(text: String): Boolean {
+        val node = try {
+            device.findObject(By.text(text))
+        } catch (e: Throwable) {
+            null
+        } ?: return false
+        val b = try {
+            node.bounds
+        } catch (e: Throwable) {
+            return false
+        } ?: return false
+        val v = try {
+            node.visibleBounds
+        } catch (e: Throwable) {
+            return false
+        } ?: return false
+        return v.width() > 0 && v.height() > 0 &&
+            v.width() >= b.width() - 2 && v.height() >= b.height() - 2 &&
+            b.top >= 0 && b.bottom <= device.displayHeight
+    }
+
+    /** Back to the top of a long screen, so a control in its header can be tapped again. */
+    private fun scrollToTop(marker: String, tries: Int = 18) {
+        for (i in 0 until tries) {
+            if (fullyVisible(marker)) return
+            smallSwipeDown()
+        }
+    }
+
     private fun scrollToText(text: String, deadlineMs: Long = 45000): Boolean {
-        if (device.hasObject(By.text(text))) return true
+        if (fullyVisible(text)) return true
         // A burst up and the same burst down explores one band and lands back where it started, so a
         // row further down the list is never reached: run 48315553235 spent 24 seconds swiping and
         // never saw «التطبيق». This walks the whole list one step at a time, then walks back.
@@ -524,12 +562,12 @@ class WalkTest {
         while (System.currentTimeMillis() < deadline) {
             for (i in 0 until 30) {
                 if (forward) smallSwipeUp() else smallSwipeDown()
-                if (device.hasObject(By.text(text))) return true
+                if (fullyVisible(text)) return true
                 if (System.currentTimeMillis() > deadline) return false
             }
             forward = !forward
         }
-        return device.hasObject(By.text(text))
+        return fullyVisible(text)
     }
 
     private fun swipeUp() {
@@ -1384,6 +1422,8 @@ class WalkTest {
 
         // The picker proves the faces load. Only the chat proves the choice reaches what he reads
         // all day, so the walk goes back and photographs the same conversation in the new face.
+        // Settings scrolls its own header, so «رجوع» has to be walked back to the top first.
+        scrollToTop("رجوع")
         tap("رجوع")
         Thread.sleep(2000)
         shot("fonts-06-chat-tajawal")
@@ -1428,10 +1468,22 @@ class WalkTest {
             // Run 48148048713: «التطبيق» was in the tree but drew no ink. A row that sits half off
             // the edge is in the tree with clipped bounds, so nudge it fully in and look again
             // before calling it a regression. The assertion stays as strict as it was.
+            // Nudge until the row is fully in: the direction depends on which edge it sits off.
             var drawn = assertOnScreen(group, group)
             var nudges = 0
-            while (!drawn && nudges < 3) {
-                smallSwipeDown()
+            while (!drawn && nudges < 6) {
+                val node = try {
+                    device.findObject(By.text(group))
+                } catch (e: Throwable) {
+                    null
+                }
+                val top = try {
+                    node?.bounds?.top ?: 0
+                } catch (e: Throwable) {
+                    0
+                }
+                // A row below the fold needs the list pushed up; one above it needs the reverse.
+                if (top > device.displayHeight / 2) smallSwipeUp() else smallSwipeDown()
                 Thread.sleep(400)
                 drawn = assertOnScreen(group, group)
                 nudges++

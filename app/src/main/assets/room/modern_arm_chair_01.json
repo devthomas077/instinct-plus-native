@@ -1,0 +1,13 @@
+{
+ "id": "modern_arm_chair_01",
+ "vertices": 26748,
+ "triangles": 8916,
+ "size": [
+  0.7619,
+  0.95,
+  0.9163
+ ],
+ "colour": "0xFF3E4248",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

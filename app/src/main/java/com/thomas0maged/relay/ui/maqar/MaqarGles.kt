@@ -1,5 +1,6 @@
 package com.thomas0maged.relay.ui.maqar
 
+import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14
@@ -15,11 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.sceneview.math.Position
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -43,7 +44,8 @@ fun MaqarGles(
     onDrawn: () -> Unit = {},
     onBlank: () -> Unit = {}
 ) {
-    val gl = remember { MaqarGlesGl(scene, onDrawn, onBlank) }
+    val assets = LocalContext.current.applicationContext.assets
+    val gl = remember { MaqarGlesGl(scene, assets, onDrawn, onBlank) }
     DisposableEffect(Unit) {
         onDispose { gl.release() }
     }
@@ -74,6 +76,7 @@ fun MaqarGles(
 
 private class MaqarGlesGl(
     private val spec: MaqarScene,
+    private val assets: AssetManager,
     private val onDrawn: () -> Unit,
     private val onBlank: () -> Unit
 ) {
@@ -92,7 +95,12 @@ private class MaqarGlesGl(
     private var fillColourLoc = -1
     private var topAmbientLoc = -1
     private var bottomAmbientLoc = -1
-    private var buffer: FloatBuffer? = null
+    // Two vertex buffers on the GPU: the room's boxes and the furniture. They used to be client
+    // side arrays, which meant the driver copied every byte again on every frame; the furniture
+    // alone is 16 MB, so it goes up once at start and the CPU array is dropped.
+    private var boxVbo = 0
+    private var meshVbo = 0
+    private var meshVertices = 0
     private var opaqueCount = 0
     private var clearCount = 0
     private var mvp = FloatArray(16)
@@ -302,11 +310,29 @@ private class MaqarGlesGl(
         }
         val buf = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         buf.put(data).position(0)
-        buffer = buf
+        val ids = IntArray(2)
+        GLES20.glGenBuffers(2, ids, 0)
+        boxVbo = ids[0]
+        meshVbo = ids[1]
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, boxVbo)
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.size * 4, buf, GLES20.GL_STATIC_DRAW)
+        // The furniture: real CC0 models out of the APK, already placed and lit by the same
+        // program, drawn in one call between the opaque boxes and the see-through plates.
+        val soup = buildMeshSoup(assets)
+        meshVertices = soup.vertices
+        if (soup.data.isNotEmpty()) {
+            val mb = ByteBuffer.allocateDirect(soup.data.size * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer()
+            mb.put(soup.data).position(0)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, meshVbo)
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, soup.data.size * 4, mb, GLES20.GL_STATIC_DRAW)
+        }
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         android.util.Log.i(
             "MaqarProbe",
             "gles room: boxes=" + boxes.size + " opaque=" + opaque.size + " clear=" + translucent.size +
-                " floats=" + data.size
+                " floats=" + data.size + " meshVerts=" + soup.vertices +
+                " missing=" + soup.missing.joinToString(",")
         )
     }
 
@@ -343,20 +369,16 @@ private class MaqarGlesGl(
         GLES20.glUniform3f(fillColourLoc, 0.35f, 0.48f, 0.78f)
         GLES20.glUniform3f(topAmbientLoc, 0.42f, 0.43f, 0.45f)
         GLES20.glUniform3f(bottomAmbientLoc, 0.22f, 0.21f, 0.20f)
-        val buf = buffer
-        if (buf != null) {
-            buf.position(0)
-            GLES20.glEnableVertexAttribArray(posLoc)
-            GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
-            buf.position(3)
-            GLES20.glEnableVertexAttribArray(normalLoc)
-            GLES20.glVertexAttribPointer(normalLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
-            buf.position(6)
-            GLES20.glEnableVertexAttribArray(colourLoc)
-            GLES20.glVertexAttribPointer(colourLoc, 3, GLES20.GL_FLOAT, false, 36, buf)
-            // The opaque boxes first, then the see-through plates over them.
+        if (boxVbo != 0) {
+            // The opaque boxes first, then the furniture, then the see-through plates over them.
+            bindVbo(boxVbo)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, opaqueCount * 36)
+            if (meshVbo != 0 && meshVertices > 0) {
+                bindVbo(meshVbo)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, meshVertices)
+            }
             if (clearCount > 0) {
+                bindVbo(boxVbo)
                 GLES20.glEnable(GLES20.GL_BLEND)
                 GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, opaqueCount * 36, clearCount * 36)
@@ -365,6 +387,7 @@ private class MaqarGlesGl(
             GLES20.glDisableVertexAttribArray(posLoc)
             GLES20.glDisableVertexAttribArray(normalLoc)
             GLES20.glDisableVertexAttribArray(colourLoc)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         }
         EGL14.eglSwapBuffers(display, surface)
         frames++
@@ -373,6 +396,17 @@ private class MaqarGlesGl(
             android.util.Log.i("MaqarProbe", "gles camera at " + p.x + "," + p.y + "," + p.z)
         }
         if (!checked && frames in ATTEMPT_FRAMES) readBack()
+    }
+
+    /** Points the three attributes at a bound vertex buffer: nine floats per vertex, 36 bytes. */
+    private fun bindVbo(id: Int) {
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, id)
+        GLES20.glEnableVertexAttribArray(posLoc)
+        GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 36, 0)
+        GLES20.glEnableVertexAttribArray(normalLoc)
+        GLES20.glVertexAttribPointer(normalLoc, 3, GLES20.GL_FLOAT, false, 36, 12)
+        GLES20.glEnableVertexAttribArray(colourLoc)
+        GLES20.glVertexAttribPointer(colourLoc, 3, GLES20.GL_FLOAT, false, 36, 24)
     }
 
     private fun target() = Position(
