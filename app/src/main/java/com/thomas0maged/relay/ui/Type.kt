@@ -172,17 +172,20 @@ fun appTypography(arabicId: String = FontArabic): Typography {
  */
 fun latinise(text: AnnotatedString, latinId: String = FontLatin): AnnotatedString {
     val family = latinFamilyOf(latinId)
-    val out = buildAnnotatedString { append(text) }
-    var i = 0
-    while (i < out.length) {
-        if (!isLatinZone(out[i])) { i++; continue }
-        val start = i
-        while (i < out.length && isLatinZone(out[i])) i++
-        var end = i
-        while (end > start && out[end - 1].isWhitespace()) end--
-        if (end > start) out.addStyle(SpanStyle(fontFamily = family), start, end)
+    // The spans go on while the builder is still a builder: an AnnotatedString is read-only, and
+    // the first push of this file called addStyle on the finished one.
+    return buildAnnotatedString {
+        append(text)
+        var i = 0
+        while (i < length) {
+            if (!isLatinZone(this[i])) { i++; continue }
+            val start = i
+            while (i < length && isLatinZone(this[i])) i++
+            var end = i
+            while (end > start && this[end - 1].isWhitespace()) end--
+            if (end > start) addStyle(SpanStyle(fontFamily = family), start, end)
+        }
     }
-    return out
 }
 
 private fun isLatinZone(c: Char): Boolean = c.code in 0x20..0x024F

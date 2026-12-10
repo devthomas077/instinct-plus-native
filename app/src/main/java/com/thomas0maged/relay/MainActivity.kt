@@ -35,6 +35,7 @@ import com.thomas0maged.relay.ui.PinScreen
 import com.thomas0maged.relay.ui.RelayTheme
 import com.thomas0maged.relay.ui.WebShell
 import com.thomas0maged.relay.ui.THEME_OLED
+import com.thomas0maged.relay.ui.applyFonts
 import com.thomas0maged.relay.ui.applyTheme
 
 class MainActivity : ComponentActivity() {

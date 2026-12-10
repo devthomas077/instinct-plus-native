@@ -1330,6 +1330,54 @@ class WalkTest {
         waitFor("chat header after reopen", "☰", 60000)
     }
 
+    /**
+     * The type is a system now: four Arabic faces, four Latin ones, a size, and one line per pairing
+     * that puts English and numbers inside an Arabic sentence. The frames are the evidence; the
+     * assertions below only stop the walk from passing over a section that drew nothing.
+     */
+    @Test
+    fun fontsPickerShowsTheFacesAndAMixedLine() {
+        ensureChat()
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        repeat(10) { swipeDown() }
+        assertTrue("the fonts section never came into view", scrollToText("الخطوط"))
+        Thread.sleep(500)
+        for (name in listOf("IBM Plex", "Tajawal", "Amiri", "Aref Ruqaa")) {
+            assertTrue("the Arabic face $name is missing from the picker", device.hasObject(By.text(name)))
+        }
+        shot("fonts-01-arabic")
+        assertTrue("the Latin picker never came into view", scrollToText("الخط الإنجليزي"))
+        for (name in listOf("Lato", "Barlow", "PT Serif", "Space Mono")) {
+            assertTrue("the Latin face $name is missing from the picker", device.hasObject(By.text(name)))
+        }
+        shot("fonts-02-latin")
+        assertTrue("the size control never came into view", scrollToText("حجم الخط"))
+        shot("fonts-03-size")
+
+        // The mixed line, one per pairing. A number sits inside the Arabic sentence on purpose: the
+        // Latin side of the split owns the digits, so a mismatched pair shows up here first.
+        var mixed = false
+        val by = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < by) {
+            if ((device.findObjects(By.textStartsWith("شغّلت"))?.size ?: 0) > 0) { mixed = true; break }
+            smallSwipeUp()
+            Thread.sleep(300)
+        }
+        shot("fonts-04-preview")
+        assertTrue("no mixed Arabic/English preview line was drawn", mixed)
+
+        // Pick a face, then put the default back: the tap has to land, and the walk must not leave
+        // the app on a face the other tests were written against.
+        scrollToText("الخط العربي")
+        tap("Tajawal")
+        Thread.sleep(1200)
+        shot("fonts-05-tajawal")
+        tap("IBM Plex")
+        Thread.sleep(800)
+    }
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()

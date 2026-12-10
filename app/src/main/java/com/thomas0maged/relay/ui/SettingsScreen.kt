@@ -483,7 +483,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         )
         for (face in ArabicFaces) {
             Text(
-                mixed("شغّلت GPT-4 وطلع غلط — Instinct 1.67", face.latin),
+                mixed("شغّلتُ GPT-4 على 3 أجهزة، والنتيجة 12 من 20 — Instinct 1.67", face.latin),
                 fontFamily = face.family, color = TextMain, fontSize = 15.sp,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
             )
