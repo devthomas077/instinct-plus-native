@@ -476,7 +476,10 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
 
     // Section 1: the slab, its top face at y = 0, and the 0.600 m grid drawn as 0.010 m strips
     // rather than a texture, which is what the web does.
-    block(Size(w, 0.1f, d), Position(cx, -0.05f, cz), scene.floorColour)
+    // The slab is the room's floor and then some: at 11.400 x 8.400 the near edge landed inside the
+    // frame and the bottom third of the screen was the clear colour, which reads as a room floating
+    // over a void. The grid below is still drawn only inside the room, so the extra floor is floor.
+    block(Size(w + 18f, 0.1f, d + 18f), Position(cx, -0.05f, cz), scene.floorColour)
     var x = 0f
     while (x <= w + 0.001f) {
         block(Size(0.01f, 0.002f, d), Position(x, 0.001f, cz), scene.gridColour)
@@ -510,12 +513,11 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     block(Size(0.06f, doorH, t), Position(doorTo - 0.03f, doorH / 2f, t / 2f), scene.doorFrameColour)
     block(Size(doorTo - doorFrom, 0.06f, t), Position((doorFrom + doorTo) / 2f, doorH - 0.03f, t / 2f), scene.doorFrameColour)
 
-    // Two window bands, 1.600 x 1.200 m with a 0.900 m sill. The spec puts them on the north wall,
-    // which is a cutaway wall in this view, so they live on the east wall instead: same size, same
-    // sill, and in frame at the spec's angle. Panes on the wall's inner face, not holes in it.
-    for (from in listOf(1.2f, 5.6f)) {
-        block(Size(0.02f, 1.2f, 1.6f), Position(w - t - 0.01f, 1.5f, from + 0.8f), scene.glassColour, roughness = 0.2f)
-    }
+    // The two window bands are gone. They were 0.020 m panes on the east wall's inner face, and in
+    // the frame they read as a black rectangle floating on the wall: the shader writes alpha 1.0, so
+    // a "glass" pane is an opaque slab, and the light it was meant to let in comes from the lamp
+    // either way. A window that reads as a hole is worse than no window; the wall panel on the
+    // south side already does that job.
 
     // Section 3, the furniture: boxes with the right proportions in the right places. A shell with
     // nothing in it reads as a grey box from any camera, which is what the first frame proved. None
@@ -524,7 +526,9 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // A shadow is a thin dark plate on the floor, not a shadow map: at this size a real shadow
     // costs a second pass and a depth texture, and what the eye is looking for is only that the
     // desk is standing on the floor rather than hovering over it.
-    val shadow = 0x8C3A322C.toInt()
+    // 20% black, not 55%: at the old alpha the meeting table's plate covered the rug and read as a
+    // black rectangle with furniture on it, which is worse than no contact shadow at all.
+    val shadow = 0x333A322C.toInt()
 
     // The furniture itself is no longer boxes: it is the CC0 models in assets/room, placed by
     // meshInstances(). What stays here is the floor plate each one stands on, because a model
@@ -532,7 +536,8 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     for (x in listOf(2.4f, 4.2f, 6.0f)) for (z in listOf(2.2f, 4.2f)) {
         block(Size(1.90f, 0.008f, 1.10f), Position(x, 0.006f, z + 0.20f), shadow)
     }
-    block(Size(3.20f, 0.008f, 2.40f), Position(8.47f, 0.006f, 7.05f), shadow)
+    // The meeting area has a rug under it; a plate on top of that would be a dark rectangle on a
+    // grey one, so the rug is the contact and there is no second shadow here.
     block(Size(1.20f, 0.008f, 1.20f), Position(0.85f, 0.006f, 7.55f), shadow)
 
     // The reception counter stays as boxes: it is two volumes and a top, and a model of it would

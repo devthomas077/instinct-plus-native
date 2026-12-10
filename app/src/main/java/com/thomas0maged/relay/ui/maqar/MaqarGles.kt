@@ -108,6 +108,10 @@ private class MaqarGlesGl(
     private var running = false
     private var frames = 0
     private var checked = false
+    // The office is the one screen nobody could measure: the phone-testing agent saw zero frames
+    // completed in three seconds on four emulators, so the screen has to report its own rate.
+    private var fpsCount = 0
+    private var fpsStartNanos = 0L
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -352,6 +356,7 @@ private class MaqarGlesGl(
 
     private fun draw() {
         if (program == 0 || surface == EGL14.EGL_NO_SURFACE) return
+        val frameStart = System.nanoTime()
         val tv = texture ?: return
         if (tv.width <= 0 || tv.height <= 0) return
         project(tv.width, tv.height)
@@ -390,7 +395,23 @@ private class MaqarGlesGl(
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         }
         EGL14.eglSwapBuffers(display, surface)
+        // eglSwapBuffers blocks until the frame is presented, so this is the wall time of one whole
+        // frame, CPU plus raster, not the cost of submitting it.
+        val frameMs = (System.nanoTime() - frameStart) / 1_000_000.0
         frames++
+        if (frames <= 3) android.util.Log.i("MaqarProbe", "gles frame " + frames + " wallMs=" + frameMs)
+        if (fpsStartNanos == 0L) fpsStartNanos = System.nanoTime()
+        fpsCount++
+        val window = (System.nanoTime() - fpsStartNanos) / 1_000_000_000.0
+        if (window >= 2.0) {
+            android.util.Log.i(
+                "MaqarProbe",
+                "gles fps=" + (fpsCount / window) + " frames=" + fpsCount + " windowS=" + window +
+                    " lastWallMs=" + frameMs
+            )
+            fpsCount = 0
+            fpsStartNanos = 0L
+        }
         if (frames == 2) {
             val p = eyeFor(spec.camera, target())
             android.util.Log.i("MaqarProbe", "gles camera at " + p.x + "," + p.y + "," + p.z)

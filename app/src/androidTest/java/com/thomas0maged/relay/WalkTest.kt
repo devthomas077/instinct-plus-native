@@ -955,6 +955,31 @@ class WalkTest {
         true
     }.getOrDefault(false)
 
+    /** The same, but only rows whose top is at or below [yMin]: what arrived after something. */
+    private fun textNodesBelow(yMin: Int, minLen: Int = 1, tries: Int = 8): List<String> {
+        repeat(tries) {
+            val out = ArrayList<String>()
+            val nodes = try {
+                device.findObjects(UiSelector().className("android.widget.TextView"))
+            } catch (e: Throwable) {
+                emptyList<androidx.test.uiautomator.UiObject>()
+            }
+            for (o in nodes) {
+                try {
+                    val r = o.getVisibleBounds() ?: continue
+                    if (r.top < yMin - 4) continue
+                    val tx = o.text ?: continue
+                    if (tx.length >= minLen) out.add(tx)
+                } catch (e: Throwable) {
+                    continue
+                }
+            }
+            if (out.isNotEmpty()) return out
+            Thread.sleep(500)
+        }
+        return emptyList()
+    }
+
     private fun textNodes(minLen: Int = 1, tries: Int = 8): List<String> {
         repeat(tries) {
             val out = ArrayList<String>()
@@ -1946,6 +1971,14 @@ class WalkTest {
         Thread.sleep(1500)
         // Taken after the send, so every bubble that was already on the screen is in the baseline.
         val before = textNodes(1, 4).toSet()
+        // The emulator keeps the app's data between jobs, so an old conversation can be sitting on
+        // the screen (run 48461695869 read a bubble from the skins test as the answer). A reply can
+        // only be below the question that asked for it.
+        val questionBottom = try {
+            device.findObject(UiSelector().textContains(question))?.getVisibleBounds()?.bottom ?: 0
+        } catch (e: Throwable) {
+            0
+        }
         for (attempt in 0 until 3) {
             val stuck = device.findObject(By.textContains("not sent")) ?: break
             stuck.click()
@@ -1957,7 +1990,7 @@ class WalkTest {
             Thread.sleep(3000)
             // The question itself is a fresh node of its own, and the first run of this test
             // recorded «مين انت؟» as the answer. It is excluded by name, and short nodes with it.
-            val fresh = textNodes(1, 6).filter {
+            val fresh = textNodesBelow(questionBottom, 1, 6).filter {
                 it !in before && it.length > 10 && it.trim() != question.trim() &&
                     !it.contains(question.trim()) && !it.contains("بيتبعت") &&
                     !it.startsWith("·") && !it.contains("ردّ بـ")
