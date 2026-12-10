@@ -24,7 +24,11 @@ data class NetState(
     val error: String? = null
 )
 
-class Repo(context: Context) {
+/**
+ * Open for one reason: the guard test needs a repo whose `older()` stays in flight, so it can assert
+ * about a page that is genuinely still loading instead of hoping the scheduler left one open.
+ */
+open class Repo(context: Context) {
 
     private val appCtx = context.applicationContext
 
@@ -665,7 +669,7 @@ class Repo(context: Context) {
     }
 
     /** Pulls one older page and keeps it in the local store. */
-    suspend fun older(): Int = withContext(Dispatchers.IO) {
+    open suspend fun older(): Int = withContext(Dispatchers.IO) {
         try {
             val local = store.all()
             val oldest = local.firstOrNull { !it.pending }?.createdAt ?: return@withContext 0
