@@ -1085,7 +1085,7 @@ fun ChatScreen(
                     onSend = {
                         branchNote = ""
                         if (agentMode && draft.isNotBlank()) {
-                            val q = draft
+                            val q = expandShortcodes(draft)
                             vm.onDraft("")
                             vm.runAgent(q)
                         } else {

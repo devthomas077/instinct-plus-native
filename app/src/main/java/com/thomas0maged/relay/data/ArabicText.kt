@@ -40,6 +40,38 @@ object ArabicText {
         return out
     }
 
+    /**
+     * What a speech engine is given: the same words with what carries no sound taken out.
+     *
+     * Deliberately not [normalize]. Folding alef forms to a bare alef, or taa marbuta to haa,
+     * changes how a word is said, which is right when matching text and wrong when reading it
+     * aloud. Diacritics stay for the same reason: they are the vowels.
+     */
+    fun forSpeech(input: String): String {
+        if (input.isEmpty()) return input
+        val sb = StringBuilder(input.length)
+        for (c in input) {
+            when {
+                // A stretched letter is not a long vowel, and a control carries no width at all.
+                c == '\u0640' -> Unit
+                c in '\u200B'..'\u200F' -> Unit
+                c in '\u202A'..'\u202E' -> Unit
+                c == '\u061C' || c == '\uFEFF' -> Unit
+                // An engine does not always read an Arabic-Indic digit in the sentence's language.
+                c in '\u0660'..'\u0669' -> sb.append('0' + (c - '\u0660'))
+                c in '\u06F0'..'\u06F9' -> sb.append('0' + (c - '\u06F0'))
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString().replace(Regex("[ \t\u00A0]+"), " ").trim()
+    }
+
+    /** True when the text carries diacritics, which a reader should keep rather than lose. */
+    fun hasTashkeel(input: String): Boolean = input.any {
+        it in '\u0610'..'\u061A' || it in '\u064B'..'\u065F' ||
+            it == '\u0670' || it in '\u06D6'..'\u06ED'
+    }
+
     /** Folded text plus, for each folded char, the index of the source char it came from. */
     fun fold(input: String): Pair<String, IntArray> {
         val sb = StringBuilder(input.length)

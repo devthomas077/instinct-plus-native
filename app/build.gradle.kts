@@ -133,6 +133,14 @@ dependencies {
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // The diacritizer and the silence gate run ONNX models on the phone; Tashkeel.kt and
+    // Vad.kt import ai.onnxruntime. The classes come from this jar alone, not from the
+    // onnxruntime-android AAR: that AAR also carries lib/arm64-v8a/libonnxruntime.so, and
+    // sherpa-onnx-2.0.3.aar (below) already ships the same path with its own 1.28.2, which
+    // is the build sherpa was compiled against. Two copies of one .so cannot be merged, and
+    // picking either one silently is how a runtime ends up wrong at the call instead of at
+    // the build. So: Java API 1.28.0 from this jar, native 1.28.2 from sherpa.
+    implementation(files("libs/onnxruntime-java-1.28.0.jar"))
     // Crashlytics and Performance are held back: they broke the provider unit tests on the
     // release classpath. They come back once the APK is out and the cause is fixed.
     // Leaks are caught in debug, before they become a slow app.

@@ -185,10 +185,17 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     /** First tap starts recording, second tap stops and uploads what was recorded. */
     fun recordVoice() {
         if (!Recorder.state.value.active) {
-            if (Recorder.start(context)) _uploadError.value = null
-            else _uploadError.value = "record: " + (Recorder.state.value.error ?: "mic")
+            if (Recorder.start(context)) {
+                _uploadError.value = null
+                // The recorder closes the note itself once he has been quiet for a while, and the
+                // stop path below is what it calls: same upload, no extra tap.
+                Recorder.onAutoStop = { recordVoice() }
+            } else {
+                _uploadError.value = "record: " + (Recorder.state.value.error ?: "mic")
+            }
             return
         }
+        Recorder.onAutoStop = null
         val f = Recorder.stopAndTake()
         if (f == null) {
             _uploadError.value = Recorder.state.value.error
@@ -741,7 +748,9 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     }
 
     fun sendStreaming() {
-        val text = _draft.value.trim()
+        // What he typed is what gets sent, except that a name he put between colons is the emoji he
+        // meant. Done here so every send path that starts from the box gets the same text.
+        val text = com.thomas0maged.relay.ui.expandShortcodes(_draft.value.trim())
         if (text.isBlank()) return
         // A new message starts a new turn: the last agent answer stops hanging over the chat.
         _agentEnd.value = null

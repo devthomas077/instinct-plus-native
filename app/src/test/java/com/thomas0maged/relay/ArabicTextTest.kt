@@ -91,4 +91,25 @@ class ArabicTextTest {
         assertEquals(2, hits.size)
         assertTrue(hits[0].last < hits[1].first)
     }
+
+    @Test
+    fun speechKeepsTheLettersThatArePronounced() {
+        // Folding is for matching; the reader must still say alef-with-hamza and taa marbuta.
+        assertEquals("أحمد", ArabicText.forSpeech("أحمد"))
+        assertEquals("مدرسة", ArabicText.forSpeech("مدرسة"))
+        assertEquals("احمد", ArabicText.normalize("أحمد"))
+    }
+
+    @Test
+    fun speechDropsTatweelAndInvisibleControls() {
+        assertEquals("محمد", ArabicText.forSpeech("محـــمد"))
+        assertEquals("مرحبا", ArabicText.forSpeech("مر\u200Fحب\u200Bا\uFEFF"))
+    }
+
+    @Test
+    fun speechKeepsDiacriticsAndSaysDigitsAsNumbers() {
+        assertEquals("كَتَبَ 3 رسايل", ArabicText.forSpeech("كَتَبَ ٣ رسايل"))
+        assertTrue(ArabicText.hasTashkeel("كَتَبَ"))
+        assertFalse(ArabicText.hasTashkeel("كتب"))
+    }
 }

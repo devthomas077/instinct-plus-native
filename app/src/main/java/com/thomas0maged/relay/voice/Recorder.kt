@@ -35,6 +35,15 @@ object Recorder {
 
     val state = MutableStateFlow(State())
 
+    /**
+     * Called when the note ended on its own because he stopped talking. The screen does the same
+     * thing it does for the stop button, so the file is uploaded either way.
+     */
+    var onAutoStop: (() -> Unit)? = null
+
+    /** Watches the level while a note runs; null when auto-stop is switched off. */
+    private var gate: Vad.LevelGate? = null
+
     private var rec: MediaRecorder? = null
     private var file: java.io.File? = null
     private var startedAt = 0L
@@ -60,6 +69,13 @@ object Recorder {
             }
             val bars = if (s.paused) s.bars else (s.bars + level).takeLast(BARS)
             state.value = s.copy(elapsedMs = elapsedNow(), bars = bars)
+            val g = gate
+            if (g != null && !s.paused && g.feed(level)) {
+                // Stop posting first: the callback below ends the note, which clears the tick.
+                handler.removeCallbacks(this)
+                onAutoStop?.invoke()
+                return
+            }
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -103,6 +119,11 @@ object Recorder {
         pausedAt = 0L
         spentPaused = 0L
         state.value = State(active = true, bars = emptyList())
+        gate = if (com.thomas0maged.relay.data.Prefs.get(ctx, "voice.autostop", "1") == "1") {
+            Vad.LevelGate()
+        } else {
+            null
+        }
         handler.postDelayed(tick, TICK_MS)
         return true
     }
@@ -183,6 +204,7 @@ object Recorder {
     /** Drops the recorder without touching the file, which the caller either keeps or deletes. */
     private fun clear() {
         handler.removeCallbacks(tick)
+        gate = null
         rec = null
         file = null
         startedAt = 0L

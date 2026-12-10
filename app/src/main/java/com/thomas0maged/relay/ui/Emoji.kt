@@ -1942,3 +1942,51 @@ fun searchEmoji(query: String, limit: Int = 120): List<EmojiRow> {
     if (q.isEmpty()) return allEmoji.take(limit)
     return allEmoji.filter { it.name.contains(q) }.take(limit)
 }
+
+/**
+ * The glyph for a name like "fire" or "red_heart"; null when the name is not one of ours.
+ *
+ * The table's names are what Unicode calls them, with hyphens and spaces in them, so the name
+ * typed between colons is compared the same way rather than only by its exact spelling.
+ */
+fun emojiFor(name: String): String? {
+    val want = name.trim().lowercase().replace('_', ' ').replace('-', ' ').trim()
+    if (want.isEmpty()) return null
+    return allEmoji.firstOrNull { it.name.replace('-', ' ') == want }?.glyph
+}
+
+/**
+ * `:fire:` typed in the box becomes the glyph when the name is one we know. A name we do not know
+ * is left exactly as it was typed, because a message with a stray `:nope:` in it is his sentence
+ * and not a bug to fix quietly, and because a link is full of colons.
+ */
+fun expandShortcodes(text: String): String {
+    if (text.indexOf(':') < 0) return text
+    val out = StringBuilder(text.length)
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (c != ':') {
+            out.append(c)
+            i++
+            continue
+        }
+        val close = text.indexOf(':', i + 1)
+        if (close < 0) {
+            out.append(text, i, text.length)
+            break
+        }
+        val name = text.substring(i + 1, close)
+        val glyph = if (name.isEmpty() || name.length > 40) null else emojiFor(name)
+        if (glyph == null) {
+            // Keep the colon as typed and look for a pair starting at the next character, so
+            // a link followed by an emoji still expands the part that is an emoji.
+            out.append(c)
+            i++
+        } else {
+            out.append(glyph)
+            i = close + 1
+        }
+    }
+    return out.toString()
+}
