@@ -1908,14 +1908,36 @@ class WalkTest {
             else Pair(false, "screencap produced no frame")
         val officeFrames = frameTimes("office")
         println("GFX " + officeFrames)
+        // One long window first: three seconds cannot tell "slow" from "never", and the office
+        // reported zero completed frames in it on every screen size. Ten seconds can.
+        val officeLong = frameTimes("office over 10s", 10)
+        println("GFX " + officeLong)
+        // Fill rate is the one axis that moves with the pixel count, so the same scene at a
+        // quarter of the pixels separates it from per-frame CPU work without touching the app's
+        // code. Written before the reading so the prediction cannot be fitted afterwards:
+        // frames complete here and not at full size means the cost is per pixel, and nothing
+        // completes even at 240x400 means it is not fill rate at all.
+        val officeSmall = try {
+            device.executeShellCommand("wm size 240x400")
+            Thread.sleep(2500)
+            val r = frameTimes("office at 240x400 over 10s", 10)
+            device.executeShellCommand("wm size reset")
+            Thread.sleep(2000)
+            r
+        } catch (e: Exception) {
+            try { device.executeShellCommand("wm size reset") } catch (ignored: Exception) { }
+            "office at 240x400 (software rendering, swiftshader on an emulator) failed: " + e.message
+        }
+        println("GFX " + officeSmall)
         try {
             File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(
                 "takeScreenshot: " + reading.second + "\n" +
                     "screencap: " + shellReading.second + "\n" +
-                    chatFrames + "\n" + officeFrames + "\n"
+                    chatFrames + "\n" + officeFrames + "\n" + officeLong + "\n" +
+                    officeSmall + "\n"
             )
             File(ctx.getExternalFilesDir(null), "shots/gfx-66-maqar.txt").writeText(
-                chatFrames + "\n" + officeFrames + "\n"
+                chatFrames + "\n" + officeFrames + "\n" + officeLong + "\n" + officeSmall + "\n"
             )
         } catch (e: Exception) { }
         println("BAND takeScreenshot " + reading.second)
