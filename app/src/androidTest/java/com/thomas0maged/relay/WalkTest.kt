@@ -442,7 +442,16 @@ class WalkTest {
             )
         }
         shot("03b-settings")
-        tap("رجوع")
+        // The scroll that reached «الحساب» carried the header off the top of the screen, so رجوع is
+        // not there to tap on the 480x800 phone: the walk shot fail-tap and stopped there (run
+        // 48436913301). A person would use the system back, so the walk does too when the header
+        // has scrolled away.
+        if (device.wait(Until.hasObject(By.text("رجوع")), 2000)) {
+            tap("رجوع")
+        } else {
+            device.pressBack()
+            device.waitForIdle()
+        }
 
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         shot("04-sidebar")
