@@ -400,27 +400,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-      # The artifacts need a sign-in to download, so the frames are also put on this branch where
-      # they can be opened in a browser. Test-thread pictures only.
-      - name: Put the frames on this branch
-        if: always()
+      # The artifacts need a sign-in to download, so the frames are also published where they can be
+      # opened in a browser - but on a branch of their own, never on the branch under test. A capture
+      # job that commits to the ref it is testing moves that ref under the test, and then the commit
+      # reported as measured is not necessarily the commit that was built. The tested branch stays
+      # app-owned and read-only to this workflow.
+      - name: Put the frames on the frames branch
+        # Not on a cancelled run: a job cancelled mid-walk has one start frame and no readings, and
+        # publishing that wipes the device's previous frames from the branch. Run 48464042732 did
+        # exactly that to nexusone-api30, leaving one picture where fourteen had been.
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
           if [ ! -d screenshots ]; then echo "no screenshots to publish"; exit 0; fi
-          # The folder is emptied first: a frame left over from an older run reads as if this run
-          # produced it, which is how a stale fail-tap.png ended up looking like a second copy of
-          # 03b-settings.png. What is on the branch is only ever what the last run saw.
+          # Publishing has to prove it has something worth publishing. A cancelled or early-failed
+          # run leaves one start picture and no readings, and publishing that overwrote a device's
+          # fourteen frames with one (run 48464042732). Below this floor nothing is published and
+          # the previous frames stay.
+          pngs=$(ls screenshots/*.png 2>/dev/null | wc -l)
+          txts=$(ls screenshots/*.txt 2>/dev/null | wc -l)
+          if [ "$pngs" -lt 6 ] || [ "$txts" -lt 1 ]; then
+            echo "::error::not publishing frames: only $pngs pictures and $txts readings, so this run is partial"
+            exit 0
+          fi
+          git config user.name "instinct-ci"
+          git config user.email "instinct-ci@users.noreply.github.com"
+          # A branch of its own, created on first use. Each device only ever writes its own folder.
+          git fetch --depth=1 origin frames-auto 2>/dev/null && git checkout -B frames-auto FETCH_HEAD \
+            || git checkout -B frames-auto
           rm -rf "frames/${{ matrix.name }}"
           mkdir -p "frames/${{ matrix.name }}"
           cp screenshots/*.png "frames/${{ matrix.name }}/" 2>/dev/null || true
-          # The band readings travel with the frames: the log is not readable from here, so the
-          # numbers behind a pixel verdict have to live on the branch next to the picture.
           cp screenshots/*.txt "frames/${{ matrix.name }}/" 2>/dev/null || true
-          git config user.name "instinct-ci"
-          git config user.email "instinct-ci@users.noreply.github.com"
-          git add "frames/${{ matrix.name }}"
-          git commit -m "frames: ${{ matrix.name }} from run ${{ github.run_id }}" || exit 0
-          for i in 1 2 3 4 5; do
-            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push && break
-            sleep 5
+          git add -A "frames/${{ matrix.name }}"
+          git commit -m "frames: ${{ matrix.name }} from run ${{ github.run_id }} on ${GITHUB_SHA:0:7}" || exit 0
+          for i in 1 2 3 4 5 6 7 8; do
+            git pull --rebase --autostash origin frames-auto && git push origin frames-auto && break
+            sleep 4
           done
