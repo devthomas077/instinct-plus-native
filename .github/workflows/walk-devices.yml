@@ -407,6 +407,10 @@ jobs:
         continue-on-error: true
         run: |
           if [ ! -d screenshots ]; then echo "no screenshots to publish"; exit 0; fi
+          # The folder is emptied first: a frame left over from an older run reads as if this run
+          # produced it, which is how a stale fail-tap.png ended up looking like a second copy of
+          # 03b-settings.png. What is on the branch is only ever what the last run saw.
+          rm -rf "frames/${{ matrix.name }}"
           mkdir -p "frames/${{ matrix.name }}"
           cp screenshots/*.png "frames/${{ matrix.name }}/" 2>/dev/null || true
           # The band readings travel with the frames: the log is not readable from here, so the
