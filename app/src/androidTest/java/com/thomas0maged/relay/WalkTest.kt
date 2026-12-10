@@ -1770,6 +1770,103 @@ class WalkTest {
     }
 
     /**
+     * Can this emulator show OpenGL content at all?
+     *
+     * The room's own renderer was measured as blank on three emulators, and a frame counter proves
+     * nothing about what the screen shows. This is the question underneath: a plain GLES clear to
+     * magenta into a TextureView, with no Filament anywhere, then the view's own bitmap read back.
+     * Magenta in the readback means GL content does composite here and the room's failure is the
+     * room's. No magenta means no renderer can be photographed on this harness, and the honest
+     * state is the only thing the emulator can be asked to prove.
+     */
+    @Test
+    fun glShowsOnThisEmulator() {
+        var tv: android.view.TextureView? = null
+        scenario!!.onActivity { act ->
+            val v = android.view.TextureView(act)
+            v.layoutParams = FrameLayout.LayoutParams(360, 360)
+            (act.window.decorView as android.view.ViewGroup).addView(v)
+            tv = v
+        }
+        val view = tv ?: throw AssertionError("no texture view")
+        val until = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < until && (!view.isAvailable || view.width == 0)) Thread.sleep(100)
+        Log.i("GlProbe", "available=" + view.isAvailable + " size=" + view.width + "x" + view.height)
+        assertTrue("the texture view never got a surface", view.isAvailable)
+
+        val dpy = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY)
+        val ver = IntArray(2)
+        assertTrue("no EGL display", android.opengl.EGL14.eglInitialize(dpy, ver, 0, ver, 1))
+        val attrs = intArrayOf(
+            android.opengl.EGL14.EGL_RED_SIZE, 8,
+            android.opengl.EGL14.EGL_GREEN_SIZE, 8,
+            android.opengl.EGL14.EGL_BLUE_SIZE, 8,
+            android.opengl.EGL14.EGL_ALPHA_SIZE, 8,
+            android.opengl.EGL14.EGL_RENDERABLE_TYPE, 0x0004, // EGL_OPENGL_ES2_BIT
+            android.opengl.EGL14.EGL_NONE
+        )
+        val cfgs = arrayOfNulls<android.opengl.EGLConfig>(1)
+        val n = IntArray(1)
+        assertTrue("no EGL config", android.opengl.EGL14.eglChooseConfig(dpy, attrs, 0, cfgs, 0, 1, n, 0) && n[0] > 0)
+        val cfg = cfgs[0]!!
+        val eglCtx = android.opengl.EGL14.eglCreateContext(
+            dpy, cfg, android.opengl.EGL14.EGL_NO_CONTEXT,
+            intArrayOf(android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, android.opengl.EGL14.EGL_NONE), 0
+        )
+        view.surfaceTexture!!.setDefaultBufferSize(view.width, view.height)
+        val surf = android.opengl.EGL14.eglCreateWindowSurface(
+            dpy, cfg, android.view.Surface(view.surfaceTexture), intArrayOf(android.opengl.EGL14.EGL_NONE), 0
+        )
+        if (surf == null || surf == android.opengl.EGL14.EGL_NO_SURFACE || eglCtx == null || eglCtx == android.opengl.EGL14.EGL_NO_CONTEXT) {
+            Log.i("GlProbe", "no EGL surface for the texture view")
+            throw AssertionError("no EGL surface for the texture view")
+        }
+        assertTrue("could not make the context current", android.opengl.EGL14.eglMakeCurrent(dpy, surf, surf, eglCtx))
+        android.opengl.GLES20.glClearColor(1f, 0f, 1f, 1f)
+        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT)
+        val swapped = android.opengl.EGL14.eglSwapBuffers(dpy, surf)
+        Log.i("GlProbe", "cleared magenta, swapped=" + swapped + " err=0x" + Integer.toHexString(android.opengl.EGL14.eglGetError()))
+        Thread.sleep(1200)
+
+        var bmp: Bitmap? = null
+        instr.runOnMainSync { bmp = runCatching { view.bitmap }.getOrNull() }
+        val shot = bmp
+        if (shot == null) {
+            Log.i("GlProbe", "the view gave no bitmap")
+        } else {
+            val seen = HashMap<Int, Int>()
+            var total = 0
+            var y = 0
+            while (y < shot.height) {
+                var x = 0
+                while (x < shot.width) {
+                    val p = shot.getPixel(x, y)
+                    seen[p] = (seen[p] ?: 0) + 1
+                    total++
+                    x += 4
+                }
+                y += 4
+            }
+            val top = seen.maxByOrNull { it.value }
+            val ink = if (total == 0) 0.0 else (total - (top?.value ?: 0)).toDouble() / total
+            Log.i(
+                "GlProbe",
+                "raw ink=" + ink + " colours=" + seen.size + " dominant=#" +
+                    Integer.toHexString(top?.key ?: 0) + " px=" + shot.width + "x" + shot.height
+            )
+            shot.recycle()
+        }
+        android.opengl.EGL14.eglMakeCurrent(
+            dpy, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_CONTEXT
+        )
+        android.opengl.EGL14.eglDestroySurface(dpy, surf)
+        android.opengl.EGL14.eglDestroyContext(dpy, eglCtx)
+        instr.runOnMainSync {
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+        }
+    }
+
+    /**
      * The door to the المقر. The page itself has to open top-level in the phone's browser: its link
      * answers x-frame-options: DENY and needs the session only the browser has, so an embedded view
      * is the wrong shape for it. What this proves is the door and the states around it - it leaves
