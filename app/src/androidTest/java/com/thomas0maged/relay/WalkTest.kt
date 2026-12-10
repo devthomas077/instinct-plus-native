@@ -1479,10 +1479,29 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
+        // The first dump was taken at the bottom of settings, and the bottom is the one place the
+        // picker cannot be: it is drawn above the voice models. So this walks to the group by its
+        // own name first, dumps there, and only then goes to the bottom. Two frames, and between
+        // them the whole group has been on screen.
+        val atGroup = scrollToText("الصوت", 20000)
+        Log.i("I+", "VOICE GROUP REACHED: " + atGroup)
+        Thread.sleep(700)
+        shot("voice-01-group")
+        dumpTextTree("voice-tree-group.txt")
+
         repeat(30) { smallSwipeUp() }
         Thread.sleep(800)
-        shot("voice-01-bottom")
+        shot("voice-02-bottom")
+        dumpTextTree("voice-tree-bottom.txt")
+        // Nothing is asserted here on purpose: a dump that fails is a dump nobody can read.
+    }
 
+    /**
+     * Every text node on the display with the part of it that is actually visible, in tree order.
+     * The accessibility tree is the only place that says what was drawn: a row that exists in the
+     * source and never in this file was not drawn at all.
+     */
+    private fun dumpTextTree(fileName: String) {
         val out = StringBuilder()
         val nodes = try {
             device.findObjects(By.clazz("android.widget.TextView"))
@@ -1496,9 +1515,8 @@ class WalkTest {
             out.append(i++).append("\t").append(r ?: "no-bounds").append("\t").append(t).append("\n")
         }
         val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        File(dir, "voice-tree.txt").writeText(out.toString())
-        Log.i("I+", "VOICE TREE: " + out.length + " chars, " + i + " text nodes")
-        // Nothing is asserted here on purpose: a dump that fails is a dump nobody can read.
+        File(dir, fileName).writeText(out.toString())
+        Log.i("I+", "TEXT TREE " + fileName + ": " + out.length + " chars, " + i + " text nodes")
     }
 
     @Test
