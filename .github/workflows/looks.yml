@@ -94,6 +94,8 @@ jobs:
           # killed the first looks run ("Syntax error: end of file unexpected").
           script: |
             adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure show_ime_with_hard_keyboard 1 || true
+            adb shell settings put secure show_ime 1 || true
             adb install -r -t app/build/outputs/apk/release/app-release.apk
             adb install -r -t $(ls app/build/outputs/apk/androidTest/release/*.apk | head -1)
             mkdir -p frames/share-widget/looks
@@ -112,11 +114,11 @@ jobs:
             echo "::error::the window test failed; see looks-instrumentation.txt"
             exit 1
           fi
-          if [ ! -f frames/share-widget/looks/w-05-ask-typed-ime.png ]; then
+          if [ ! -f frames/share-widget/looks/shots/w-05-ask-typed-ime.png ]; then
             echo "::error::the keyboard-up frame is missing, so the pair does not exist"
             exit 1
           fi
-          echo "the pair is there: w-05-ask-typed-ime.png and w-05b-ask-typed-no-ime.png"
+          echo "the pair is there: shots/w-05-ask-typed-ime.png and shots/w-05b-ask-typed-no-ime.png"
 
       - name: Keep the frames, and say plainly what they are
         if: always()
