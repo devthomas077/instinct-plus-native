@@ -76,17 +76,31 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         modifier = Modifier
             .fillMaxSize()
             .background(Bg)
-            .verticalScroll(rememberScrollState())
             // The last row of settings sat under the system bar: the frame showed the bottom of
             // the screen clipped, and a phone with gesture navigation clips it the same way.
             .navigationBarsPadding()
-            .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The way out stays put and the settings scroll under it. It used to sit inside the list,
+        // and on a 480 x 800 screen scrolling down to «الحساب» took it out of the frame and out of
+        // the accessibility tree: the first run of everyScreenOpens that ever reached a device
+        // failed with «nothing on screen to tap: «رجوع»» (run 48471228314, the Nexus One job). A
+        // person has the same problem the walk had: no way back except the system back button,
+        // which leaves the app. SidebarScreen had this exact defect and this is the same fix.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)
+        ) {
             TextButton(onClick = onBack) { Text(Strings.t(lang, "back"), color = Accent) }
             Spacer(Modifier.width(8.dp))
             Text(Strings.t(lang, "settings"), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
         Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
         // The look. Same chat, same data, same send path: only the drawing changes.
@@ -742,6 +756,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                     color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
                 )
             }
+        }
         }
     }
 }

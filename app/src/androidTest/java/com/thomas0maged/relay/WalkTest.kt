@@ -401,6 +401,18 @@ class WalkTest {
         waitFor("settings screen", "Relay link")
         assertTrue("the settings screen has no account group", scrollToText("الحساب", 20000))
         shot("03b-settings")
+        // The way out has to survive the scroll. It used to sit inside the scrolling list, and the
+        // first run of this walk that ever reached a device failed right here with «nothing on
+        // screen to tap: «رجوع»» (run 48471228314, the Nexus One job): a person who scrolls to the
+        // bottom of settings has no way back either. fullyVisible compares the laid-out rect with
+        // the on-screen rect, so a node that still exists a thousand pixels above the fold fails
+        // here instead of passing as "present in the tree".
+        assertTrue("settings has no bottom row to scroll to", scrollToText("قفل التطبيق", 20000))
+        shot("03c-settings-bottom")
+        assertTrue(
+            "«رجوع» left the screen when settings scrolled to the bottom",
+            fullyVisible("رجوع")
+        )
         tap("رجوع")
 
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
