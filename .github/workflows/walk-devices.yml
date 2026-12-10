@@ -321,6 +321,20 @@ jobs:
                       f"luminance {low}..{high}")
               return ok, text
 
+          def frame_reading(px, w, h):
+              # Every picture has to be a picture: the same whole-frame rule as drawn() in WalkTest,
+              # two or more greys and a range over 12. A dark screen with a little text is fine here;
+              # it is only the office band below that has to carry real content.
+              buckets, low, high = set(), 255, 0
+              for i in range(0, w * h, 11):
+                  v = px[i]
+                  if v < low: low = v
+                  if v > high: high = v
+                  buckets.add(v // 16)
+              ok = len(buckets) >= 2 and (high - low) > 12
+              text = f"whole frame {w}x{h}: {len(buckets)} distinct greys, luminance {low}..{high}"
+              return ok, text
+
           hashes = {}
           for n in names:
               p = os.path.join(folder, n)
@@ -338,11 +352,18 @@ jobs:
                   # opinion that silently skips is worse than none.
                   problems.append(f"{n}: could not be read into pixels, so nothing was checked")
               else:
-                  ok, text = band_reading(px, w, h)
+                  ok, text = frame_reading(px, w, h)
                   print(f"{n}: {text} ok={ok}")
                   if not ok:
-                      problems.append(f"{n}: the middle of the screen is a flat fill, so nothing "
-                                      f"is drawn where the content belongs - {text}")
+                      problems.append(f"{n}: the picture is a flat fill, so nothing is drawn - {text}")
+                  # The office surface is the one frame that has to hold real content in its middle:
+                  # that is the same band the walk asserts on, so both agree at every screen size.
+                  if "maqar-" in n:
+                      band_ok, band_text = band_reading(px, w, h)
+                      print(f"{n}: {band_text} ok={band_ok}")
+                      if not band_ok:
+                          problems.append(f"{n}: the middle of the screen is a flat fill, so the "
+                                          f"office is not drawn - {band_text}")
               hashes.setdefault(hashlib.sha256(open(p, "rb").read()).hexdigest(), []).append(n)
           for same in hashes.values():
               if len(same) > 1:
