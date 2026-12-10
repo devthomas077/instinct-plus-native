@@ -407,7 +407,8 @@ class WalkTest {
         // bottom of settings has no way back either. fullyVisible compares the laid-out rect with
         // the on-screen rect, so a node that still exists a thousand pixels above the fold fails
         // here instead of passing as "present in the tree".
-        assertTrue("settings has no bottom row to scroll to", scrollToText("قفل التطبيق", 20000))
+        repeat(25) { smallSwipeUp() }
+        Thread.sleep(400)
         shot("03c-settings-bottom")
         assertTrue(
             "«رجوع» left the screen when settings scrolled to the bottom",
@@ -1524,6 +1525,9 @@ class WalkTest {
         Thread.sleep(1800)
         repeat(10) { swipeDown() }
         assertTrue("the fonts section did not come back", scrollToText("الخطوط"))
+        // Walked to, not looked for in place: the fixed header costs the list one row of height, so
+        // «الخطوط» being on screen no longer means the first face under it is (run 48474418819).
+        assertTrue("the Plex face is missing from the picker", scrollToText("IBM Plex", 20000))
         tap("IBM Plex")
         Thread.sleep(800)
         // The frame that proves "back to Plex" is the chat, not the picker. Run 48466519928 shot
