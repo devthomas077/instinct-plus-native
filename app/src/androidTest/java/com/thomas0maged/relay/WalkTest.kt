@@ -31,6 +31,11 @@ import java.io.FileOutputStream
  * Opens every screen on a real emulator and keeps a picture of each one.
  * A screen that does not come up fails here, and a failed test fails the build:
  * nothing reaches Thomas without being opened first.
+ *
+ * Which row answers a question is read from the store by `quote_id` and never guessed from the
+ * strings below it on the screen: the store says which row, the screen proves it was drawn, and a
+ * walk that reads only the screen is how another writer's message in the same room was taken for a
+ * reply (run 48477162389).
  */
 @RunWith(AndroidJUnit4::class)
 class WalkTest {
@@ -2026,38 +2031,56 @@ class WalkTest {
         }
         assertTrue("the question never became a bubble in the chat, so nothing was asked", landed)
         Thread.sleep(1500)
-        // Taken after the send, so every bubble that was already on the screen is in the baseline.
-        val before = textNodes(1, 4).toSet()
-        // The emulator keeps the app's data between jobs, so an old conversation can be sitting on
-        // the screen (run 48461695869 read a bubble from the skins test as the answer). A reply can
-        // only be below the question that asked for it.
-        val questionBottom = try {
-            device.findObject(UiSelector().textContains(question))?.getVisibleBounds()?.bottom ?: 0
-        } catch (e: Throwable) {
-            0
-        }
-        for (attempt in 0 until 3) {
-            val stuck = device.findObject(By.textContains("not sent")) ?: break
-            stuck.click()
-            Thread.sleep(6000)
-        }
+        // Which row answers the question is a fact the store knows and the screen cannot: `quote_id`
+        // on an inbound row names the out row it answers. So the walk reads the store for WHICH row
+        // and then requires that row's text on the screen, because a row that exists and never
+        // rendered is not an answer. Reading the screen alone is what let another writer's message
+        // in the same room be taken for the reply (run 48477162389).
+        val store = com.thomas0maged.relay.data.MessageStore(ctx)
         val deadline = System.currentTimeMillis() + 120000
         var reply: String? = null
+        var foreign: String? = null
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(3000)
-            // The question itself is a fresh node of its own, and the first run of this test
-            // recorded «مين انت؟» as the answer. It is excluded by name, and short nodes with it.
-            val fresh = textNodesBelow(questionBottom, 1, 6).filter {
-                it !in before && it.length > 10 && it.trim() != question.trim() &&
-                    !it.contains(question.trim()) && !it.contains("بيتبعت") &&
-                    !it.startsWith("·") && !it.contains("ردّ بـ")
+            val rows = try {
+                store.all()
+            } catch (e: Throwable) {
+                emptyList<com.thomas0maged.relay.data.Msg>()
             }
-            val longest = fresh.maxByOrNull { it.length }
-            if (longest != null) { reply = longest; break }
+            val asked = rows.lastOrNull { it.isOut && it.body.trim() == question.trim() } ?: continue
+            // Another writer in this room: an out row newer than the question that this walk did not
+            // send means the window is contaminated. Refusing to judge is worth more than a pass
+            // that could have been someone else's message.
+            val newer = rows.filter {
+                it.isOut && it.id != asked.id && it.body.trim() != question.trim() &&
+                    (it.createdAt ?: "") > (asked.createdAt ?: "")
+            }
+            if (newer.isNotEmpty()) {
+                foreign = newer.last().body
+                break
+            }
+            val answer = rows.lastOrNull { !it.isOut && it.quoteId == asked.id }
+            if (answer != null) {
+                reply = answer.body
+                break
+            }
         }
+        assertTrue(
+            "another writer put a row in this room after the question, so this window cannot " +
+                "judge it: " + (foreign ?: "").take(40),
+            foreign == null
+        )
         val said = reply
         Log.i("I+", "IDENTITY REPLY: " + (said ?: "<no reply in 120s>"))
         shot("18-identity-reply")
+        if (said != null) {
+            // The store named the row; this is the half that proves it was drawn. A reply that is in
+            // the database and not on the screen is not an answer he can read.
+            assertTrue(
+                "the answering row is in the store but never appeared on the screen: " + said.take(40),
+                device.wait(Until.hasObject(By.textContains(said.take(24))), 20000)
+            )
+        }
         if (said == null) {
             // Two different failures used to land on the same assertion, and they belong to two
             // different owners. If the bubble the app draws when the worker's chain is exhausted
