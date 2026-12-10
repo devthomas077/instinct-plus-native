@@ -517,6 +517,51 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
         block(Size(0.02f, 1.2f, 1.6f), Position(w - t - 0.01f, 1.5f, from + 0.8f), scene.glassColour, roughness = 0.2f)
     }
 
+    // Section 3, the furniture: boxes with the right proportions in the right places. A shell with
+    // nothing in it reads as a grey box from any camera, which is what the first frame proved. None
+    // of this is detailed and none of it needs to be: a desk is a slab on four legs' worth of
+    // silhouette, and a room of them reads as a place before anything is pretty.
+    fun desk(x: Float, z: Float, colour: Int = 0xFFE8E2DA.toInt()) {
+        block(Size(1.20f, 0.06f, 0.62f), Position(x, 0.72f, z), colour)              // top
+        for (dx in listOf(-0.52f, 0.52f)) for (dz in listOf(-0.24f, 0.24f)) {
+            block(Size(0.05f, 0.70f, 0.05f), Position(x + dx, 0.35f, z + dz), 0xFF6E6A66.toInt())
+        }
+        block(Size(0.52f, 0.33f, 0.03f), Position(x, 0.94f, z - 0.06f), 0xFF1F2428.toInt()) // screen
+        block(Size(0.08f, 0.10f, 0.06f), Position(x, 0.78f, z - 0.06f), 0xFF1F2428.toInt()) // stand
+        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z + 0.58f), 0xFF4D3533.toInt()) // chair
+        block(Size(0.44f, 0.40f, 0.05f), Position(x, 0.64f, z + 0.78f), 0xFF4D3533.toInt()) // back
+    }
+
+    // Two rows of three desks in the open middle of the floor, which is where the camera looks.
+    for (x in listOf(2.4f, 4.2f, 6.0f)) for (z in listOf(2.2f, 4.2f)) desk(x, z)
+
+    // The reception counter, inside its own plate, with a stool behind it.
+    block(Size(2.20f, 1.05f, 0.62f), Position(1.85f, 0.525f, 6.70f), 0xFFF3EEEA.toInt())
+    block(Size(2.30f, 0.06f, 0.72f), Position(1.85f, 1.08f, 6.70f), 0xFF4D3533.toInt())
+    block(Size(0.44f, 0.44f, 0.44f), Position(1.85f, 0.24f, 7.45f), 0xFF4D3533.toInt())
+
+    // The meeting table and its six chairs.
+    block(Size(3.00f, 0.06f, 1.20f), Position(8.47f, 0.74f, 7.05f), 0xFFE8E2DA.toInt())
+    for (dx in listOf(-1.30f, 1.30f)) block(Size(0.10f, 0.72f, 0.90f), Position(8.47f + dx, 0.36f, 7.05f), 0xFF6E6A66.toInt())
+    for (x in listOf(7.6f, 8.47f, 9.3f)) for (z in listOf(6.35f, 7.75f)) {
+        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z), 0xFF4D3533.toInt())
+    }
+
+    // The task board standing on the far wall, over its plate.
+    block(Size(2.40f, 1.40f, 0.08f), Position(4.65f, 1.70f, 8.30f), 0xFFFBF8F5.toInt())
+    block(Size(2.52f, 1.52f, 0.04f), Position(4.65f, 1.70f, 8.34f), 0xFF4D3533.toInt())
+
+    // Two plants in the near corners, and two frames on the walls: the small things that stop a
+    // room looking like a floor plan.
+    for (p in listOf(Position(0.65f, 0f, 0.65f), Position(10.75f, 0f, 0.65f))) {
+        block(Size(0.46f, 0.42f, 0.46f), Position(p.x, 0.21f, p.z), 0xFF6E6A66.toInt())
+        block(Size(0.62f, 0.90f, 0.62f), Position(p.x, 0.87f, p.z), 0xFF3E7C4A.toInt(), roughness = 0.7f)
+    }
+    for (z in listOf(2.6f, 4.6f)) {
+        block(Size(0.05f, 0.70f, 0.95f), Position(11.30f, 1.85f, z), 0xFF4D3533.toInt())
+        block(Size(0.03f, 0.56f, 0.81f), Position(11.27f, 1.85f, z), 0xFFD9D2C8.toInt())
+    }
+
     // Section 2: the room plates, 0.020 m thick so they sit on the slab without z-fighting.
     for (plate in scene.plates) {
         block(
