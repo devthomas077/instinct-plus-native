@@ -290,7 +290,7 @@ private fun AskCard(
                     textStyle = TextStyle(
                         color = TextMain,
                         fontSize = 15.sp,
-                        style = TextStyle(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
+                        textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr
                     )
                 )
             }
