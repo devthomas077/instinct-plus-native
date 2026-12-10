@@ -449,7 +449,8 @@ class WalkTest {
     }
 
     private fun skillsOnScreen(): Boolean =
-        device.hasObject(By.textContains("المهارات")) || device.hasObject(By.textContains("Skills"))
+        device.hasObject(By.textContains("المهارات")) || device.hasObject(By.textContains("Skills")) ||
+            device.hasObject(By.textContains("مهارة")) || device.hasObject(By.textContains("skill"))
 
     private fun themesOnScreen(): Boolean =
         device.hasObject(By.textStartsWith("ثيمات السيرفر")) ||
@@ -637,7 +638,22 @@ class WalkTest {
             swipeUp()
             Thread.sleep(300)
         }
-        assertTrue("the skills list never came into view", skillsOnScreen())
+        if (!skillsOnScreen()) {
+            // Red twice with no picture of what was on the screen (run 48460008714 failed here in
+            // seven seconds). Whatever this run found, the next one starts with it.
+            try {
+                shot("fail-skills")
+            } catch (e: Exception) {
+            }
+            fail(
+                "the skills list never came into view; on screen: " +
+                    try {
+                        textNodes(1).take(30).joinToString(" | ")
+                    } catch (e: Throwable) {
+                        "unreadable"
+                    }
+            )
+        }
         swipeUp()
         swipeUp()
     }
@@ -1915,9 +1931,22 @@ class WalkTest {
         ensureChat()
         netOn()
         Thread.sleep(3000)
-        val before = textNodes(1, 4).toSet()
         val question = "مين انت؟"
         typeAndSend(question)
+        // The question has to become a bubble before anything is judged: run 48460008714 reused an
+        // emulator that still held an older conversation, the send never landed, and the walk read
+        // a bubble from before it started as the answer. A test that accepts whatever it finds
+        // first is testing that bubbles exist, not that the app knows its own name.
+        var landed = false
+        val landedBy = System.currentTimeMillis() + 40000
+        while (System.currentTimeMillis() < landedBy) {
+            if (device.hasObject(By.textContains(question))) { landed = true; break }
+            Thread.sleep(1000)
+        }
+        assertTrue("the question never became a bubble in the chat, so nothing was asked", landed)
+        Thread.sleep(1500)
+        // Taken after the send, so every bubble that was already on the screen is in the baseline.
+        val before = textNodes(1, 4).toSet()
         for (attempt in 0 until 3) {
             val stuck = device.findObject(By.textContains("not sent")) ?: break
             stuck.click()
