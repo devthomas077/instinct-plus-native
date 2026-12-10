@@ -116,10 +116,15 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Which renderer draws a reply. The library is on; the hand-written one is one constant away until
- * a walk has photographed the library path on a device.
+ * Which renderer draws a reply.
+ *
+ * The library path is off: on the device it died with
+ * `NoSuchMethodError: No static method BasicText-CL7eQgs(...)` from
+ * androidx.compose.foundation.text.BasicTextKt, which means mikepenz 0.34.0 was compiled against a
+ * newer Compose foundation than this app builds with. That is a toolchain change, not a wiring
+ * change, so the hand-written renderer stays until the Compose and Kotlin versions can move.
  */
-private const val MARKDOWN_RENDERER = true
+private const val MARKDOWN_RENDERER = false
 
 @Composable
 fun ChatScreen(
