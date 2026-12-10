@@ -14,6 +14,7 @@ import androidx.test.uiautomator.By
 import java.util.regex.Pattern
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -525,18 +526,21 @@ class WalkTest {
      * This is the condition every scroll and tap check below uses instead.
      */
     private fun fullyVisible(text: String): Boolean {
+        // UiObject2 only exposes the clipped rect, so a node a thousand pixels below the fold looks
+        // like a node with a small rect. UiObject carries both: getBounds() is the row as laid out,
+        // getVisibleBounds() is the part on the display. Fully visible means the two are the same.
         val node = try {
-            device.findObject(By.text(text))
+            device.findObject(UiSelector().text(text))
         } catch (e: Throwable) {
             null
         } ?: return false
         val b = try {
-            node.bounds
+            node.getBounds()
         } catch (e: Throwable) {
             return false
         } ?: return false
         val v = try {
-            node.visibleBounds
+            node.getVisibleBounds()
         } catch (e: Throwable) {
             return false
         } ?: return false
@@ -1488,13 +1492,8 @@ class WalkTest {
             var drawn = assertOnScreen(group, group)
             var nudges = 0
             while (!drawn && nudges < 6) {
-                val node = try {
-                    device.findObject(By.text(group))
-                } catch (e: Throwable) {
-                    null
-                }
                 val top = try {
-                    node?.bounds?.top ?: 0
+                    device.findObject(UiSelector().text(group))?.getBounds()?.top ?: 0
                 } catch (e: Throwable) {
                     0
                 }
