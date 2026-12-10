@@ -127,6 +127,11 @@ private class MaqarGl(
         swapChain?.let { runCatching { engine.destroySwapChain(it) } }
         swapChain = engine.createSwapChain(Surface(st))
         view.setViewport(Viewport(0, 0, w, h))
+        // The camera has no projection until something gives it one: the library's node only sets
+        // it when the node is attached to its own view, and this renderer builds the view itself.
+        // Without this the camera matrix is identity, every vertex is clipped away, and the frame
+        // is empty no matter how right the scene is.
+        project(w, h)
         android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
         if (!running) {
             running = true
@@ -136,6 +141,22 @@ private class MaqarGl(
 
     fun resize(w: Int, h: Int) {
         view.setViewport(Viewport(0, 0, w, h))
+        project(w, h)
+    }
+
+    private fun project(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        runCatching {
+            cameraNode.camera.setProjection(
+                45.0,
+                w.toDouble() / h.toDouble(),
+                0.1,
+                200.0,
+                com.google.android.filament.Camera.Fov.VERTICAL
+            )
+        }.onFailure {
+            android.util.Log.i("MaqarProbe", "camera projection failed: " + it)
+        }
     }
 
     fun stop() {
