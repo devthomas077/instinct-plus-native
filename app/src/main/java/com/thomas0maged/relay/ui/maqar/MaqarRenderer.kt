@@ -128,6 +128,10 @@ private class MaqarGl(
         texture = tv
         if (nodes.isEmpty()) buildScene()
         swapChain?.let { runCatching { engine.destroySwapChain(it) } }
+        // The buffer size has to be on the SurfaceTexture before the swapchain is made from it: the
+        // raw clear that worked on this same surface set it first, and Filament asked for its
+        // buffers while the texture still had no size.
+        st.setDefaultBufferSize(w, h)
         swapChain = engine.createSwapChain(Surface(st))
         view.setViewport(Viewport(0, 0, w, h))
         // The camera has no projection until something gives it one: the library's node only sets
