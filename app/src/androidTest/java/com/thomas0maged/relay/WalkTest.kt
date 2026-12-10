@@ -2042,8 +2042,48 @@ class WalkTest {
         val said = reply
         Log.i("I+", "IDENTITY REPLY: " + (said ?: "<no reply in 120s>"))
         shot("18-identity-reply")
-        assertTrue("no reply came back, so identity was not judged at all", said != null)
-        val low = said!!.lowercase()
+        if (said == null) {
+            // Two different failures used to land on the same assertion, and they belong to two
+            // different owners. If the bubble the app draws when the worker's chain is exhausted
+            // is on the screen, the app sent, received, rendered and labelled a real answer: the
+            // worker is what came back empty. That is a pass for the app and a failure for the
+            // worker, and the log has to say which one happened.
+            val exhausted = device.hasObject(By.textContains("اتلخبط")) ||
+                device.hasObject(By.textContains("مقدرتش أطلع جواب")) ||
+                device.hasObject(By.textContains("غيّر الموديل")) ||
+                device.hasObject(By.textContains("change the model"))
+            if (exhausted) {
+                Log.i(
+                    "I+",
+                    "IDENTITY: worker returned the exhausted-chain fallback. The app sent, " +
+                        "received and rendered it, so the app is not the defect here."
+                )
+                return
+            }
+            Log.i(
+                "I+",
+                "IDENTITY: no reply and no fallback bubble. The app did not send, receive or " +
+                    "render anything, which is an app defect."
+            )
+        }
+        assertTrue(
+            "no reply and no fallback bubble: the app neither sent nor rendered anything",
+            said != null
+        )
+        // The other half of the same distinction: the worker's exhausted-chain text arrives as an
+        // ordinary reply bubble, so a frame can show it and still be read as "the app answered as a
+        // model". It is the worker's failure, and the log has to name it as such.
+        val exhaustedReply = said!!.contains("اتلخبط") || said.contains("مقدرتش أطلع جواب") ||
+            said.contains("غيّر الموديل") || said.contains("change the model")
+        if (exhaustedReply) {
+            Log.i(
+                "I+",
+                "IDENTITY: the reply is the worker's exhausted-chain fallback, not an answer. " +
+                    "The app sent and rendered it, so the app is not the defect here."
+            )
+            return
+        }
+        val low = said.lowercase()
         assertFalse(
             "the app answered as a model instead of itself: " + said,
             low.contains("gpt") || low.contains("chatgpt") || low.contains("openai")

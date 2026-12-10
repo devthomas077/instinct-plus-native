@@ -108,21 +108,24 @@ val FontSizes: List<Float> = listOf(0.9f, 1.0f, 1.12f)
  * The live choice. It sits in mutable state, like the colour tokens, so a pick in settings
  * redraws the whole app on the spot instead of waiting for a restart.
  */
-var FontArabic by mutableStateOf("plex"); private set
-var FontLatin by mutableStateOf("lato"); private set
+// Tajawal opens the app. Main compared the two frames himself: Plex is tighter and more
+// geometric, Tajawal is rounder with more open counters and reads easier at phone size, and the
+// width it costs means nothing in a short chat message. The picker still reaches both.
+var FontArabic by mutableStateOf("tajawal"); private set
+var FontLatin by mutableStateOf("barlow"); private set
 var FontSizeStep by mutableStateOf(1); private set
 
 fun applyFonts(arabic: String, latin: String, sizeStep: Int) {
-    FontArabic = if (ArabicFaces.any { it.id == arabic }) arabic else "plex"
-    FontLatin = if (LatinFaces.any { it.id == latin }) latin else "lato"
+    FontArabic = if (ArabicFaces.any { it.id == arabic }) arabic else "tajawal"
+    FontLatin = if (LatinFaces.any { it.id == latin }) latin else "barlow"
     FontSizeStep = sizeStep.coerceIn(0, FontSizes.lastIndex)
 }
 
 fun arabicFamilyOf(id: String): FontFamily =
-    ArabicFaces.firstOrNull { it.id == id }?.family ?: PlexArabic
+    ArabicFaces.firstOrNull { it.id == id }?.family ?: TajawalArabic
 
 fun latinFamilyOf(id: String): FontFamily =
-    LatinFaces.firstOrNull { it.id == id }?.family ?: LatoLatin
+    LatinFaces.firstOrNull { it.id == id }?.family ?: BarlowLatin
 
 /** The Latin face that ships with an Arabic one, used when he never opens the picker. */
 fun partnerLatin(arabicId: String): String =

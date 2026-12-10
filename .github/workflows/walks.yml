@@ -141,7 +141,11 @@ jobs:
           #     list, so this is the device that shows whether a deep row is still reachable.
           - name: small
             api: 30
-            profile: nexusone
+            # «nexusone» is not a device id this SDK knows any more: the job died in
+            # avdmanager with "No device found matching --device nexusone" before a single test
+            # ran, and had been red on every run for that reason. The profile's own name is what
+            # avdmanager lists, and it is still the 480 x 800 hdpi screen the comment above wants.
+            profile: Nexus One
             methods: "WalkTest#everyScreenOpens WalkTest#settingsHasTheThreeGroups WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
     steps:
       - uses: actions/checkout@v4
