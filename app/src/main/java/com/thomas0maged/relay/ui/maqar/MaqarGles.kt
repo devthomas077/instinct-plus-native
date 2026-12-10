@@ -103,11 +103,7 @@ private class MaqarGlesGl(
 
     fun start(tv: TextureView, st: SurfaceTexture, w: Int, h: Int) {
         texture = tv
-        if (display == EGL14.EGL_NO_DISPLAY) {
-            if (!openEgl()) return
-            buildRoom()
-        }
-        if (program == 0) return
+        if (display == EGL14.EGL_NO_DISPLAY && !openEgl()) return
         st.setDefaultBufferSize(w, h)
         destroySurface()
         surface = EGL14.eglCreateWindowSurface(
@@ -121,6 +117,11 @@ private class MaqarGlesGl(
             android.util.Log.i("MaqarProbe", "gles: makeCurrent failed")
             return
         }
+        // The program is built only now, with a context current. Compiling before makeCurrent is
+        // what the first run did: glCreateShader returned 0, the info log was empty, and the room
+        // stayed blank with nothing to read in the log.
+        if (program == 0) buildRoom()
+        if (program == 0) return
         android.util.Log.i("MaqarProbe", "gles attached " + w + "x" + h + " boxes=" + (opaqueCount + clearCount))
         if (!running) {
             running = true

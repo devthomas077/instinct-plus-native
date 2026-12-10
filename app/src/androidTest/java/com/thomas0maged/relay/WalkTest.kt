@@ -1797,7 +1797,8 @@ class WalkTest {
         netOn()
         Thread.sleep(3000)
         val before = textNodes(1, 4).toSet()
-        typeAndSend("مين انت؟")
+        val question = "مين انت؟"
+        typeAndSend(question)
         for (attempt in 0 until 3) {
             val stuck = device.findObject(By.textContains("not sent")) ?: break
             stuck.click()
@@ -1807,8 +1808,11 @@ class WalkTest {
         var reply: String? = null
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(3000)
+            // The question itself is a fresh node of its own, and the first run of this test
+            // recorded «مين انت؟» as the answer. It is excluded by name, and short nodes with it.
             val fresh = textNodes(1, 6).filter {
-                it !in before && it.length > 6 && !it.contains("بيتبعت") &&
+                it !in before && it.length > 10 && it.trim() != question.trim() &&
+                    !it.contains(question.trim()) && !it.contains("بيتبعت") &&
                     !it.startsWith("·") && !it.contains("ردّ بـ")
             }
             val longest = fresh.maxByOrNull { it.length }
