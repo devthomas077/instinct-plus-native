@@ -11,8 +11,10 @@ on:
   push:
     branches: [ 'share-sheet-widget' ]
     paths:
-      # GitHub's upload page numbers the file name, so match the name loosely.
-      - '**/*looks*.yml'
+      # The exact file, not `**/*looks*.yml`: the loose glob was there because GitHub's upload page
+      # numbers the file name, and that page is not used any more. A glob that matches any file with
+      # "looks" in its name starts a 70-minute emulator run for a rename.
+      - '.github/workflows/looks.yml'
       - 'app/src/androidTest/**/2-DialogLooksTest.kt'
   workflow_dispatch:
 
