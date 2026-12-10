@@ -60,11 +60,25 @@ sleep 10
 adb exec-out screencap -p > frames/share-widget/09-home-after-reboot.png || true
 adb shell dumpsys appwidget > frames/share-widget/appwidget.txt 2>/dev/null || true
 
+echo "== the answer, read back out of the widget after the reboot"
+set +e
+adb shell am instrument -w -r \
+  -e class "$PKG.AfterRebootTest" \
+  "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee instrumentation-after-reboot.txt
+AFTER_STATUS=${PIPESTATUS[0]}
+set -e
+adb pull "/sdcard/Android/data/$PKG/files/shots" frames/share-widget/ 2>/dev/null || true
+if grep -q 'FAILURES!!!' instrumentation-after-reboot.txt 2>/dev/null; then
+  echo "the widget did not survive the reboot; see instrumentation-after-reboot.txt"
+  AFTER_STATUS=1
+fi
+
 adb logcat -d > logcat.txt || true
 if grep -q 'FAILURES!!!' instrumentation.txt 2>/dev/null; then
   echo "the tests failed; the frames above show what the phone did"
   INSTR_STATUS=1
 fi
+[ "${AFTER_STATUS:-0}" = "0" ] || INSTR_STATUS=1
 echo "instrumentation exit: $INSTR_STATUS"
 ls -la frames/share-widget | head -40
 exit $INSTR_STATUS
