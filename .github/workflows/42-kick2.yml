@@ -1,0 +1,29 @@
+name: kick2
+
+# One-off. GitHub only shows "Run workflow" for a workflow that exists on the default branch, and
+# the proof workflow lives on share-sheet-widget. This one starts itself when it is uploaded (its
+# own path matches the filter), writes a marker line into ci/share_widget.sh, which is one of the
+# paths the proof workflow watches, and that push starts the proof run.
+on:
+  push:
+    paths:
+      - '**/*-kick*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  kick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mark the file the proof workflow watches
+        run: |
+          set -euo pipefail
+          printf '\n# proof run marker %s\n' "$(date -u +%FT%TZ)" >> ci/share_widget.sh
+          git config user.name "Instinct"
+          git config user.email "agent@instinct.com"
+          git add ci/share_widget.sh
+          git commit -m "ci: mark the proof run"
+          git push
