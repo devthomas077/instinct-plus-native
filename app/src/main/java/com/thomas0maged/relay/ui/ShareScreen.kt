@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -301,7 +302,7 @@ fun ShareScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .heightIn(min = 96.dp, max = 220.dp)
                     .padding(top = 10.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(SurfaceCol)
@@ -318,7 +319,8 @@ fun ShareScreen(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .focusRequester(focus),
                     textStyle = TextStyle(
                         color = TextMain,
