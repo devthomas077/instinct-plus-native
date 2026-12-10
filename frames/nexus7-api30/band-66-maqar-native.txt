@@ -1,2 +1,4 @@
 takeScreenshot: band 20%-80% of 800x1280: 12650 samples, 1 distinct greys, luminance 255..255, ok=false
 screencap: band 20%-80% of 800x1280: 12650 samples, 1 distinct greys, luminance 255..255, ok=false
+gfxinfo chat (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 1 frames in 3.0s = 0.3 fps, janky 0 (0.00%), 90th 14ms, 99th 14ms
+gfxinfo office (software rendering, swiftshader on an emulator; CPU cost bound only, not a phone measurement): 0 frames in 3.0s = 0.0 fps, janky 0 (0.00%), 90th 4950ms, 99th 4950ms
