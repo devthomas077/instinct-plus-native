@@ -73,7 +73,9 @@ fun MaqarRenderer(
                         return true
                     }
 
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                    // The view only runs this when it has taken a frame off the queue, so the count
+                    // is the difference between "Filament drew nothing" and "the frame never landed".
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) { gl.updated() }
                 }
             }
         }
@@ -111,6 +113,7 @@ private class MaqarGl(
     private var running = false
     private var frames = 0
     private var refused = 0
+    private var updates = 0
     private var checked = false
     private var texture: TextureView? = null
 
@@ -138,6 +141,8 @@ private class MaqarGl(
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
     }
+
+    fun updated() { updates++ }
 
     fun resize(w: Int, h: Int) {
         view.setViewport(Viewport(0, 0, w, h))
@@ -263,6 +268,7 @@ private class MaqarGl(
         android.util.Log.i(
             "MaqarProbe",
             "view ink=" + ink + " colours=" + seen.size + " frames=" + frames + " refused=" + refused +
+                " updated=" + updates +
                 " dominant=#" + Integer.toHexString(dominant) + " px=" + bmp.width + "x" + bmp.height
         )
         bmp.recycle()
