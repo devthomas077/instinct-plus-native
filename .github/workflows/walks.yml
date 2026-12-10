@@ -176,7 +176,17 @@ jobs:
             exit 1
           fi
 
+      # A harness that never ran must not be readable as a product defect. The `small` job died in
+      # avdmanager on every run ("No device found matching --device nexusone") and the only thing
+      # anyone saw was a red job next to a screen assertion, which reads as "the app breaks at 480
+      # wide". It never was on a device. The step below turns that into its own named result.
+      - name: Which devices this SDK actually has
+        run: |
+          avdmanager list device | grep -iE '^id:|Name:' | head -40
+
       - name: Walk the ${{ matrix.name }} path
+        id: walk
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
@@ -190,6 +200,18 @@ jobs:
           ram-size: 4096
           cores: 2
           script: bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
+
+      - name: The emulator did not start, so nothing in this job is a product result
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
+        run: |
+          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device. Read the emulator step's own log, not a walk result."
+          exit 1
+
+      - name: The walk ran on a device and failed
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') != ''
+        run: |
+          echo "::error title=The walk failed on a device::The emulator started and the tests ran; this is a product or test result. Read instrumentation.txt."
+          exit 1
 
       # Every walk keeps its own pictures and its own log, so a defect comes back with the frame and
       # the step that produced it, and the grids can be read side by side.

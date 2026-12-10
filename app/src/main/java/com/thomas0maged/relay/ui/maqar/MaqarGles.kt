@@ -452,15 +452,35 @@ private class MaqarGlesGl(
     }
 
     private fun target() = Position(
-        spec.camera.target.x, spec.camera.target.y, spec.camera.target.z
+        camera.target.x, camera.target.y, camera.target.z
     )
 
+    /**
+     * The camera is computed for the surface in front of it rather than carried as two numbers
+     * chosen by eye: the room's box is projected, and the distance is the one where that box fills
+     * 85% of the frame's height, aimed at the middle of the room so it sits centred. Both extents
+     * are logged with the surface size, so a frame can be checked against the arithmetic.
+     */
+    private var camera: MaqarCamera = spec.camera
+
     private fun project(w: Int, h: Int) {
-        val eye = eyeFor(spec.camera, target())
-        val proj = perspective(45.0, w.toDouble() / h.toDouble(), 0.1, 200.0)
+        val aspect = w.toDouble() / h.toDouble()
+        camera = MaqarFit.cameraFor(spec, aspect)
+        val extents = MaqarFit.halfExtents(
+            spec, camera.target, camera.distance, camera.elevationDeg, camera.yawDeg, aspect
+        )
+        android.util.Log.i(
+            "MaqarProbe",
+            "gles fit " + w + "x" + h + " aspect=" + String.format("%.3f", aspect) +
+                " distance=" + String.format("%.2f", camera.distance) +
+                " boxW=" + String.format("%.1f", extents[0] * 100) +
+                "% boxH=" + String.format("%.1f", extents[1] * 100) + "%"
+        )
+        val eye = eyeFor(camera, target())
+        val proj = perspective(MaqarFit.FOV_DEG, aspect, 0.1, 200.0)
         val view = lookAt(
             doubleArrayOf(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble()),
-            doubleArrayOf(spec.camera.target.x.toDouble(), spec.camera.target.y.toDouble(), spec.camera.target.z.toDouble())
+            doubleArrayOf(camera.target.x.toDouble(), camera.target.y.toDouble(), camera.target.z.toDouble())
         )
         mvp = multiply(proj, view)
     }
