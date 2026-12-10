@@ -1521,17 +1521,17 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
-        // The first dump was taken at the bottom of settings, and the bottom is the one place the
-        // picker cannot be: it is drawn above the voice models. So this walks to the group by its
-        // own name first, dumps there, and only then goes to the bottom. Two frames, and between
-        // them the whole group has been on screen.
-        val atGroup = scrollToText("الصوت", 20000)
-        Log.i("I+", "VOICE GROUP REACHED: " + atGroup)
-        Thread.sleep(700)
-        shot("voice-01-group")
-        dumpTextTree("voice-tree-group.txt")
+        // Two dumps, the middle and the bottom. The first one searched for the group by the title
+        // in its own source («الصوت») and never found it, which is its own result: either the title
+        // is drawn in a way the accessibility tree does not expose, or the group is not drawn at
+        // all. Hunting for the title again would answer neither, so this stops asking where the
+        // row is and photographs the stretch of the list it would have to be in.
+        repeat(8) { smallSwipeUp() }
+        Thread.sleep(800)
+        shot("voice-01-mid")
+        dumpTextTree("voice-tree-mid.txt")
 
-        repeat(30) { smallSwipeUp() }
+        repeat(22) { smallSwipeUp() }
         Thread.sleep(800)
         shot("voice-02-bottom")
         dumpTextTree("voice-tree-bottom.txt")
