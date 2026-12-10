@@ -177,12 +177,12 @@ fun latinise(text: AnnotatedString, latinId: String = FontLatin): AnnotatedStrin
     return buildAnnotatedString {
         append(text)
         var i = 0
-        while (i < length) {
-            if (!isLatinZone(this[i])) { i++; continue }
+        while (i < text.length) {
+            if (!isLatinZone(text[i])) { i++; continue }
             val start = i
-            while (i < length && isLatinZone(this[i])) i++
+            while (i < text.length && isLatinZone(text[i])) i++
             var end = i
-            while (end > start && this[end - 1].isWhitespace()) end--
+            while (end > start && text[end - 1].isWhitespace()) end--
             if (end > start) addStyle(SpanStyle(fontFamily = family), start, end)
         }
     }
