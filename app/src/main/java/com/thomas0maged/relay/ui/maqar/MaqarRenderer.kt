@@ -136,6 +136,7 @@ private class MaqarGl(
         // is empty no matter how right the scene is.
         project(w, h)
         redClear()
+        rawProbe(st, w, h)
         android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
         if (!running) {
             running = true
@@ -175,6 +176,97 @@ private class MaqarGl(
             }.getOrElse { second -> "none: " + first + " / " + second }
         }
         android.util.Log.i("MaqarProbe", "red clear via " + how)
+    }
+
+    /**
+     * The same magenta control as the walk's, but on the app's own surface at the app's own size.
+     *
+     * A TextureView in the walk takes a GLES clear and reads magenta back. This asks whether this
+     * view, at 1080x2072 inside the compose tree, can do the same with no Filament involved. Magenta
+     * here means the surface and the readback are fine at the real size and the fault is in the
+     * Filament swapchain; nothing here means the surface itself is the problem.
+     */
+    private fun rawProbe(st: SurfaceTexture, w: Int, h: Int) {
+        val dpy = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY)
+        val ver = IntArray(2)
+        if (!android.opengl.EGL14.eglInitialize(dpy, ver, 0, ver, 1)) {
+            android.util.Log.i("MaqarProbe", "raw app: no EGL display")
+            return
+        }
+        val attrs = intArrayOf(
+            android.opengl.EGL14.EGL_RED_SIZE, 8,
+            android.opengl.EGL14.EGL_GREEN_SIZE, 8,
+            android.opengl.EGL14.EGL_BLUE_SIZE, 8,
+            android.opengl.EGL14.EGL_ALPHA_SIZE, 8,
+            android.opengl.EGL14.EGL_RENDERABLE_TYPE, 0x0004,
+            android.opengl.EGL14.EGL_NONE
+        )
+        val cfgs = arrayOfNulls<android.opengl.EGLConfig>(1)
+        val n = IntArray(1)
+        if (!android.opengl.EGL14.eglChooseConfig(dpy, attrs, 0, cfgs, 0, 1, n, 0) || n[0] == 0) {
+            android.util.Log.i("MaqarProbe", "raw app: no config")
+            return
+        }
+        val cfg = cfgs[0]!!
+        val ctx = android.opengl.EGL14.eglCreateContext(
+            dpy, cfg, android.opengl.EGL14.EGL_NO_CONTEXT,
+            intArrayOf(android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, android.opengl.EGL14.EGL_NONE), 0
+        )
+        st.setDefaultBufferSize(w, h)
+        val surf = android.opengl.EGL14.eglCreateWindowSurface(
+            dpy, cfg, Surface(st), intArrayOf(android.opengl.EGL14.EGL_NONE), 0
+        )
+        if (surf == null || surf == android.opengl.EGL14.EGL_NO_SURFACE ||
+            ctx == null || ctx == android.opengl.EGL14.EGL_NO_CONTEXT
+        ) {
+            android.util.Log.i("MaqarProbe", "raw app: no surface")
+            return
+        }
+        if (!android.opengl.EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) {
+            android.util.Log.i("MaqarProbe", "raw app: makeCurrent failed")
+            return
+        }
+        android.opengl.GLES20.glClearColor(1f, 0f, 1f, 1f)
+        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT)
+        val swapped = android.opengl.EGL14.eglSwapBuffers(dpy, surf)
+        android.util.Log.i("MaqarProbe", "raw app cleared magenta swapped=" + swapped)
+        val tv = texture
+        if (tv != null) {
+            tv.postDelayed({
+                val bmp = runCatching { tv.bitmap }.getOrNull()
+                if (bmp == null) {
+                    android.util.Log.i("MaqarProbe", "raw app: no bitmap")
+                } else {
+                    val seen = HashMap<Int, Int>()
+                    var total = 0
+                    var y = 0
+                    while (y < bmp.height) {
+                        var x = 0
+                        while (x < bmp.width) {
+                            val q = bmp.getPixel(x, y)
+                            seen[q] = (seen[q] ?: 0) + 1
+                            total++
+                            x += 16
+                        }
+                        y += 16
+                    }
+                    val top = seen.maxByOrNull { it.value }
+                    android.util.Log.i(
+                        "MaqarProbe",
+                        "raw app ink=" + (if (total == 0) 0.0 else (total - (top?.value ?: 0)).toDouble() / total) +
+                            " colours=" + seen.size + " dominant=#" + Integer.toHexString(top?.key ?: 0) +
+                            " px=" + bmp.width + "x" + bmp.height
+                    )
+                    bmp.recycle()
+                }
+                android.opengl.EGL14.eglMakeCurrent(
+                    dpy, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_SURFACE,
+                    android.opengl.EGL14.EGL_NO_CONTEXT
+                )
+                android.opengl.EGL14.eglDestroySurface(dpy, surf)
+                android.opengl.EGL14.eglDestroyContext(dpy, ctx)
+            }, 1200)
+        }
     }
 
     fun updated() { updates++ }
