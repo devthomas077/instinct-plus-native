@@ -80,29 +80,29 @@ INSTRUMENTATION_STATUS: class=com.thomas0maged.relay.ShareWidgetTest
 INSTRUMENTATION_STATUS: current=6
 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
 INSTRUMENTATION_STATUS: numtests=6
-INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true)
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true, answer kept: 'لا، مش عايز يبقي في متصفح، عاي')
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:259)
+	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:270)
 
 INSTRUMENTATION_STATUS: stream=
 Error in a06_widgetPinnedOnTheHomeScreen(com.thomas0maged.relay.ShareWidgetTest):
-java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true)
+java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true, answer kept: 'لا، مش عايز يبقي في متصفح، عاي')
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:259)
+	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:270)
 
 INSTRUMENTATION_STATUS: test=a06_widgetPinnedOnTheHomeScreen
 INSTRUMENTATION_STATUS_CODE: -2
 INSTRUMENTATION_RESULT: stream=
 
-Time: 69.534
+Time: 81.068
 There was 1 failure:
 1) a06_widgetPinnedOnTheHomeScreen(com.thomas0maged.relay.ShareWidgetTest)
-java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true)
+java.lang.AssertionError: the widget is not on the home screen (pin request accepted: true, answer kept: 'لا، مش عايز يبقي في متصفح، عاي')
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:259)
+	at com.thomas0maged.relay.ShareWidgetTest.a06_widgetPinnedOnTheHomeScreen(ShareWidgetTest.kt:270)
 
 FAILURES!!!
 Tests run: 6,  Failures: 1

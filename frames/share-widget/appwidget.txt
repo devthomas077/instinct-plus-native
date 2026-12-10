@@ -1,5 +1,5 @@
 Providers:
-  [0] provider ProviderId{user:0, app:10099, cmp:ComponentInfo{com.android.calendar/com.android.calendar.widget.CalendarAppWidgetProvider}}
+  [0] provider ProviderId{user:0, app:10101, cmp:ComponentInfo{com.android.calendar/com.android.calendar.widget.CalendarAppWidgetProvider}}
     min=(28161x46081)   minResize=(28161x28161) updatePeriodMillis=0 resizeMode=3 widgetCategory=3 autoAdvanceViewId=-1 initialLayout=#7f0b000d initialKeyguardLayout=#0   zombie=false
   [1] provider ProviderId{user:0, app:10105, cmp:ComponentInfo{com.android.deskclock/com.android.alarmclock.AnalogAppWidgetProvider}}
     min=(28161x28161)   minResize=(14081x14081) updatePeriodMillis=0 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0d0023 initialKeyguardLayout=#0   zombie=false
@@ -13,24 +13,29 @@ Providers:
     min=(46081x46081)   minResize=(28161x28161) updatePeriodMillis=0 resizeMode=3 widgetCategory=3 autoAdvanceViewId=-1 initialLayout=#7f0d0091 initialKeyguardLayout=#0   zombie=false
   [6] provider ProviderId{user:0, app:10106, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}
     min=(66561x10241)   minResize=(66561x10241) updatePeriodMillis=0 resizeMode=0 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0a000d initialKeyguardLayout=#0   zombie=false
-  [7] provider ProviderId{user:0, app:10114, cmp:ComponentInfo{com.android.systemui/com.android.systemui.people.widget.PeopleSpaceWidgetProvider}}
+  [7] provider ProviderId{user:0, app:10117, cmp:ComponentInfo{com.android.systemui/com.android.systemui.people.widget.PeopleSpaceWidgetProvider}}
     min=(34817x0)   minResize=(15361x12801) updatePeriodMillis=60000 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0d01be initialKeyguardLayout=#0   zombie=false
   [8] provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.thomas0maged.relay/com.thomas0maged.relay.widget.InstinctWidget}}
     min=(46081x28161)   minResize=(46081x28161) updatePeriodMillis=0 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0a0009 initialKeyguardLayout=#0   zombie=false
  
 Widgets:
-  [0] id=2
+  [0] id=3
+    host=HostId{user:0, app:10112, hostId:1024, pkg:com.android.launcher3}
+    provider=ProviderId{user:0, app:10141, cmp:ComponentInfo{com.thomas0maged.relay/com.thomas0maged.relay.widget.InstinctWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@faed2c0
+    views=android.widget.RemoteViews@2266bf9
+  [1] id=2
     host=HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}
     provider=ProviderId{user:0, app:10106, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}
-    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@f4c2a5e
-    views=android.widget.RemoteViews@b0ade3f
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@ad8073e
+    views=android.widget.RemoteViews@824299f
  
 Hosts:
   [0] hostId=HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}
-    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@f4c2a5e
+    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@ad8073e
     widgets.size=1 zombie=false
   [1] hostId=HostId{user:0, app:10112, hostId:1024, pkg:com.android.launcher3}
-    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@712030c
-    widgets.size=0 zombie=false
+    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@faed2c0
+    widgets.size=1 zombie=false
  
 Grants:
