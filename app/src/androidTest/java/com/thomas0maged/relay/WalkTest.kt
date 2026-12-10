@@ -1466,7 +1466,6 @@ class WalkTest {
      * that puts English and numbers inside an Arabic sentence. The frames are the evidence; the
      * assertions below only stop the walk from passing over a section that drew nothing.
      */
-    @Test
     /**
      * The voice picker, drawn. It compiled and its unit tests passed on bc/voice-chooser and nobody
      * has seen it, and a picker that compiles is not a picker he can use. This walk lives on a
@@ -1506,6 +1505,7 @@ class WalkTest {
         typeInto("")
     }
 
+    @Test
     fun fontsPickerShowsTheFacesAndAMixedLine() {
         ensureChat()
         openHeaderSheet()
