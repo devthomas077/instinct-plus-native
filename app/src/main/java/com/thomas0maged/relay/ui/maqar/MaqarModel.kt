@@ -92,7 +92,9 @@ object MaqarSpec {
     fun rooms(): List<MaqarPlate> = listOf(
         MaqarPlate("reception", "الاستقبال", 0.600f, 6.300f, 2.550f, 1.500f, 0x26251F21),
         MaqarPlate("meeting", "غرفة الاجتماعات", 6.150f, 6.300f, 4.650f, 1.500f, 0x26251F21),
-        MaqarPlate("board", "لوحة المهام", 3.375f, 6.300f, 2.550f, 1.500f, 0xFFFFFFFF.toInt())
+        // The task board is not a floor plate any more: a white plane at floor level read as a hole
+        // in the geometry. It is a framed panel on the south wall now, drawn in boxSpecs.
+        MaqarPlate("board", "لوحة المهام", 3.375f, 6.300f, 2.550f, 1.500f, 0x00000000)
     )
 
     fun scene(): MaqarScene = MaqarScene(plates = rooms())

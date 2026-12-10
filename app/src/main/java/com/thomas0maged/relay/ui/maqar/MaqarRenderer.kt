@@ -476,10 +476,14 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
 
     // Section 1: the slab, its top face at y = 0, and the 0.600 m grid drawn as 0.010 m strips
     // rather than a texture, which is what the web does.
-    // The slab is the room's floor and then some: at 11.400 x 8.400 the near edge landed inside the
-    // frame and the bottom third of the screen was the clear colour, which reads as a room floating
-    // over a void. The grid below is still drawn only inside the room, so the extra floor is floor.
-    block(Size(w + 18f, 0.1f, d + 18f), Position(cx, -0.05f, cz), scene.floorColour)
+    // Two plates, not one. The room's own slab is 11.400 x 8.400 and it is the light laminate; the
+    // ground it stands on runs past the frame in a much darker colour and sits 0.06 m lower, so the
+    // room reads as enclosed instead of the floor running to the edge of the screen in the same
+    // grey. Without the lower plate the bottom third of the frame was the clear colour, which
+    // looked like the room floating over a void; with one light plate it looked like the walls were
+    // standing in an empty world.
+    block(Size(w + 40f, 0.1f, d + 40f), Position(cx, -0.11f, cz), 0xFF2B2825.toInt())
+    block(Size(w, 0.1f, d), Position(cx, -0.05f, cz), scene.floorColour)
     var x = 0f
     while (x <= w + 0.001f) {
         block(Size(0.01f, 0.002f, d), Position(x, 0.001f, cz), scene.gridColour)
@@ -562,6 +566,19 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // as a model with the lid off: a soffit band gives the walls somewhere to end.
     block(Size(w, 0.10f, 0.80f), Position(cx, h - 0.05f, 0.40f), 0xFFEFEDE9.toInt())
     block(Size(0.80f, 0.10f, d), Position(w - 0.40f, h - 0.05f, cz), 0xFFEFEDE9.toInt())
+
+    // The task board, on the south wall instead of a white rectangle lying on the floor. A pure
+    // white 2.550 x 1.500 plane at floor level read as a hole in the geometry, not as a board; a
+    // framed panel with empty slots on the far wall reads as a board from this camera.
+    block(Size(1.90f, 1.16f, 0.05f), Position(3.60f, 1.62f, t + 0.03f), 0xFF3A2E28.toInt())
+    block(Size(1.74f, 1.00f, 0.03f), Position(3.60f, 1.62f, t + 0.06f), 0xFFF2EEE6.toInt())
+    for (row in 0 until 3) for (col in 0 until 4) {
+        block(
+            Size(0.36f, 0.20f, 0.012f),
+            Position(3.06f + col * 0.36f, 1.92f - row * 0.28f, t + 0.08f),
+            0xFFD8D2C6.toInt()
+        )
+    }
 
     // Section 2: the room plates, 0.020 m thick so they sit on the slab without z-fighting.
     for (plate in scene.plates) {

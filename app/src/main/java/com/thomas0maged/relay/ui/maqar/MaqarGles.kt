@@ -410,10 +410,15 @@ private class MaqarGlesGl(
             GLES20.glDisableVertexAttribArray(colourLoc)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         }
+        // The CPU side of one frame, before the rasteriser is asked to do anything: uniforms, three
+        // pointer binds, the draws. This is the number that travels to his phone unchanged, because
+        // it is work the app does, not work SwiftShader does. The wall time below it is not.
+        val cpuMs = (System.nanoTime() - frameStart) / 1_000_000.0
         EGL14.eglSwapBuffers(display, surface)
         // eglSwapBuffers blocks until the frame is presented, so this is the wall time of one whole
         // frame, CPU plus raster, not the cost of submitting it.
         val frameMs = (System.nanoTime() - frameStart) / 1_000_000.0
+        if (frames <= 3) android.util.Log.i("MaqarProbe", "gles cpuMs=" + cpuMs + " frame=" + (frames + 1))
         frames++
         if (frames <= 3) android.util.Log.i("MaqarProbe", "gles frame " + frames + " wallMs=" + frameMs)
         if (fpsStartNanos == 0L) fpsStartNanos = System.nanoTime()
@@ -423,7 +428,7 @@ private class MaqarGlesGl(
             android.util.Log.i(
                 "MaqarProbe",
                 "gles fps=" + (fpsCount / window) + " frames=" + fpsCount + " windowS=" + window +
-                    " lastWallMs=" + frameMs
+                    " lastWallMs=" + frameMs + " lastCpuMs=" + cpuMs
             )
             fpsCount = 0
             fpsStartNanos = 0L
