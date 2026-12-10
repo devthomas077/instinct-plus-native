@@ -24,9 +24,12 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStreamReader
+import java.util.Locale
 
 /**
  * Opens every screen on a real emulator and keeps a picture of each one.
@@ -342,6 +345,52 @@ class WalkTest {
         } catch (e: Exception) {
             println("SHELLSHOT $name failed: " + e.message)
             null
+        }
+    }
+
+    /**
+     * Frame times as the platform counts them, taken while a screen is on show. Every reading is
+     * labelled software rendering on an emulator in the same line as the number, because that is
+     * all it is: a CPU cost bound, never a measurement of his phone. The asymmetry is the value.
+     * Cheap here means the scene is certainly fine on a real GPU; expensive here says nothing
+     * about a real GPU, because SwiftShader is a CPU rasteriser and a phone is not.
+     */
+    private fun frameTimes(label: String, seconds: Int = 3): String {
+        val pkg = ctx.packageName
+        fun dump(cmd: String): String = try {
+            val pfd = instr.uiAutomation.executeShellCommand(cmd)
+            val reader = BufferedReader(InputStreamReader(FileInputStream(pfd.fileDescriptor)))
+            val text = StringBuilder()
+            reader.forEachLine { text.append(it).append('\n') }
+            try { reader.close() } catch (e: Exception) { }
+            try { pfd.close() } catch (e: Exception) { }
+            text.toString()
+        } catch (e: Exception) {
+            ""
+        }
+        return try {
+            dump("dumpsys gfxinfo $pkg reset")
+            val start = System.currentTimeMillis()
+            Thread.sleep(seconds * 1000L)
+            val text = dump("dumpsys gfxinfo $pkg")
+            val secs = (System.currentTimeMillis() - start) / 1000.0
+            val total = Regex("Total frames rendered: (\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
+            val janky = Regex("Janky frames: (\\d+) \\(([0-9.]+)%\\)").find(text)
+            val p90 = Regex("90th percentile: (\\d+)ms").find(text)?.groupValues?.get(1)
+            val p99 = Regex("99th percentile: (\\d+)ms").find(text)?.groupValues?.get(1)
+            val fps = if (total != null && secs > 0)
+                String.format(Locale.US, "%.1f", total / secs) else "?"
+            String.format(
+                Locale.US,
+                "gfxinfo %s (software rendering, swiftshader on an emulator; CPU cost bound only, " +
+                    "not a phone measurement): %s frames in %.1fs = %s fps, janky %s (%s%%), " +
+                    "90th %sms, 99th %sms",
+                label, total?.toString() ?: "?", secs, fps,
+                janky?.groupValues?.get(1) ?: "?", janky?.groupValues?.get(2) ?: "?",
+                p90 ?: "?", p99 ?: "?"
+            )
+        } catch (e: Exception) {
+            "gfxinfo $label (software rendering, swiftshader on an emulator) failed: " + e.message
         }
     }
 
@@ -1830,6 +1879,12 @@ class WalkTest {
     fun theMaqarDrawsItselfAndTheBrowserDoorStillWorks() {
         ensureChat()
 
+        // The chat screen is the control: it is known to draw, so a frame count near zero here
+        // would mean the platform is not counting this app's frames at all, and the office reading
+        // further down would mean nothing. Both readings are written beside the frames.
+        val chatFrames = frameTimes("chat")
+        println("GFX " + chatFrames)
+
         // The room itself: the phone draws it, so the card no longer leaves the app. The frame has
         // to show the office drawn by the app, not a browser and not a blank surface.
         prefs().edit().remove("maqar.url").commit()
@@ -1851,10 +1906,16 @@ class WalkTest {
         val shellFrame = shellShot("66-maqar-screencap")
         val shellReading = if (shellFrame != null) bandReading(shellFrame, 0.20, 0.80)
             else Pair(false, "screencap produced no frame")
+        val officeFrames = frameTimes("office")
+        println("GFX " + officeFrames)
         try {
             File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(
                 "takeScreenshot: " + reading.second + "\n" +
-                    "screencap: " + shellReading.second + "\n"
+                    "screencap: " + shellReading.second + "\n" +
+                    chatFrames + "\n" + officeFrames + "\n"
+            )
+            File(ctx.getExternalFilesDir(null), "shots/gfx-66-maqar.txt").writeText(
+                chatFrames + "\n" + officeFrames + "\n"
             )
         } catch (e: Exception) { }
         println("BAND takeScreenshot " + reading.second)
