@@ -11,8 +11,10 @@ on:
   push:
     branches: [ 'share-sheet-widget' ]
     paths:
-      # GitHub's upload page numbers the file name, so match the name loosely.
-      - '**/*looks*.yml'
+      # This file's own name, named exactly. It used to be a loose glob because the upload page
+      # numbered the name; now that the name is fixed, the filter names this file and nothing else,
+      # so a stray upload cannot start a run by matching the pattern.
+      - '.github/workflows/looks.yml'
   workflow_dispatch:
 
 concurrency:
