@@ -226,6 +226,24 @@ jobs:
 
       # A picture that is missing, tiny, blank, or the same as another one is a failed walk: a
       # screen that drew nothing is a defect, not a pass.
+      # A job log nobody can read is the same as no log: the log is 403 to anything that is not a
+      # browser session, so everything that decides the verdict is repeated as an annotation, which
+      # the check-runs API does serve. The failing test lines first, so a red walk names its
+      # assertion, then the app's own renderer counter so a green walk carries its frame rate.
+      - name: Say which test failed and how fast it drew
+        if: always()
+        run: |
+          if [ -f instrumentation.txt ]; then
+            grep -E "^INSTRUMENTATION_STATUS: (class|test|stack)=|Failures: [1-9]|FAILURES!!!" instrumentation.txt \
+              | tail -8 | while read -r line; do echo "::notice::FAIL $line"; done
+          fi
+          if [ -f screenshots/gl-logcat.txt ]; then
+            grep -i 'gles attached' screenshots/gl-logcat.txt | tail -1 \
+              | while read -r line; do echo "::notice::GLESATTACH $line"; done
+            grep -i 'gles fps=' screenshots/gl-logcat.txt | tail -3 \
+              | while read -r line; do echo "::notice::FPS $line"; done
+          fi
+
       - name: Look at the pictures
         if: always()
         run: |
@@ -434,7 +452,10 @@ jobs:
           cp screenshots/*.txt "frames/${{ matrix.name }}/" 2>/dev/null || true
           git add -A "frames/${{ matrix.name }}"
           git commit -m "frames: ${{ matrix.name }} from run ${{ github.run_id }} on ${GITHUB_SHA:0:7}" || exit 0
+          # Push first, and only pull when the push is rejected. A loop that pulls before it pushes
+          # can only ever update a branch somebody else already created, so the very first publish -
+          # the case that has never run - silently never happens. Do not "tidy" this back.
           for i in 1 2 3 4 5 6 7 8; do
-            git pull --rebase --autostash origin frames-auto && git push origin frames-auto && break
-            sleep 4
+            if git push origin frames-auto; then break; fi
+            git pull --rebase --autostash origin frames-auto || sleep 4
           done
