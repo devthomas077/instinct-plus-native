@@ -213,34 +213,80 @@ object Voice {
         if (!on) cancel()
     }
 
-    /** The answer, read out. [stopSpeaking] really stops the audio. */
+    /**
+     * The answer, read out. The voice is the one he picked in the settings; when that voice lives
+     * on the cloud and the cloud does not answer, the phone reads it instead of the app saying it
+     * could not.
+     */
     fun speak(ctx: Context, text: String) {
         tapAt = System.currentTimeMillis()
         Timing.mark("tap", 0)
-        // A model on the phone speaks with a voice that does not change from one update to the
-        // next; with no model, the device engine below stays in charge.
-        if (Engine.ready(ctx)) {
-            val said = speakable(text)
+        val pick = Choices.byId(com.thomas0maged.relay.data.Prefs.get(ctx, "voice.pick", Choices.DEFAULT_ID))
+        val where = Choices.route(pick.kind, cloudOk = true, modelReady = Engine.ready(ctx))
+        if (where == Choices.Kind.CLOUD) {
+            val said = marked(ctx, speakable(text))
             if (said.isNotBlank()) {
-                // The reader guesses the vowels when the text has none. This puts them back first,
-                // and only when he asked for it, because it costs a moment before the sound.
-                val marked = if (com.thomas0maged.relay.data.Prefs.get(ctx, "voice.tashkeel", "0") == "1") {
-                    Tashkeel.apply(ctx, said)
-                } else {
-                    said
-                }
-                state.value = state.value.copy(mode = Mode.SPEAKING, partial = "", error = null)
-                speaking = true
-                Engine.speak(ctx, marked, rate(ctx)) {
-                    speaking = false
-                    if (state.value.mode == Mode.SPEAKING) {
-                        state.value = state.value.copy(mode = Mode.OFF)
-                    }
-                    maybeRestart()
-                }
+                speakCloud(ctx, said, pick)
                 return
             }
         }
+        if (where == Choices.Kind.ON_DEVICE) {
+            val said = marked(ctx, speakable(text))
+            if (said.isNotBlank()) {
+                speakOnModel(ctx, said)
+                return
+            }
+        }
+        speakLocal(ctx, text)
+    }
+
+    /**
+     * The reader guesses the vowels when the text has none. This puts them back first, and only
+     * when he asked for it, because it costs a moment before the sound.
+     */
+    private fun marked(ctx: Context, said: String): String =
+        if (com.thomas0maged.relay.data.Prefs.get(ctx, "voice.tashkeel", "0") == "1") Tashkeel.apply(ctx, said) else said
+
+    /** The model on the phone: the same voice every time, and no network at all. */
+    private fun speakOnModel(ctx: Context, said: String) {
+        state.value = state.value.copy(mode = Mode.SPEAKING, partial = "", error = null)
+        speaking = true
+        Engine.speak(ctx, said, rate(ctx)) {
+            speaking = false
+            if (state.value.mode == Mode.SPEAKING) {
+                state.value = state.value.copy(mode = Mode.OFF)
+            }
+            maybeRestart()
+        }
+    }
+
+    /**
+     * A voice on the worker. A refusal there is not a bubble he has to read: the reason is kept for
+     * the settings row and the phone speaks the answer instead.
+     */
+    private fun speakCloud(ctx: Context, text: String, pick: Choices.Choice) {
+        state.value = state.value.copy(mode = Mode.SPEAKING, partial = "", error = null)
+        bg.execute {
+            try {
+                val wav = com.thomas0maged.relay.data.Speech.tts(text, "ar", pick.route)
+                CloudCount.add(ctx, text.length)
+                val f = java.io.File(ctx.cacheDir, "answer.wav")
+                f.writeBytes(wav)
+                android.os.Handler(android.os.Looper.getMainLooper()).post { playFile(ctx, f) }
+            } catch (e: Exception) {
+                val code = (e as? com.thomas0maged.relay.data.Speech.Failed)?.code ?: 0
+                com.thomas0maged.relay.data.Prefs.put(
+                    ctx,
+                    "voice.cloud.why",
+                    Choices.whyLine(code, e.message ?: "", "ar")
+                )
+                android.os.Handler(android.os.Looper.getMainLooper()).post { speakLocal(ctx, text) }
+            }
+        }
+    }
+
+    /** The phone's own engine, and the worker's route when the phone has no Arabic voice. */
+    private fun speakLocal(ctx: Context, text: String) {
         val clean = speakable(text, SPEECH_LONG)
         if (clean.isBlank()) return
         cancel()

@@ -26,7 +26,7 @@ object Speech {
 
     data class Heard(val text: String, val model: String, val ms: Int)
 
-    class Failed(message: String) : Exception(message)
+    class Failed(message: String, val code: Int = 0) : Exception(message)
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -79,9 +79,11 @@ object Speech {
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
         var last = "الصوت من السيرفر فشل"
+        var lastCode = 0
         for (attempt in 0..1) {
             client.newCall(req).execute().use { r ->
                 val body = r.body?.string().orEmpty()
+                lastCode = r.code
                 if (r.isSuccessful) {
                     val o = try {
                         JSONObject(body)
@@ -99,6 +101,6 @@ object Speech {
                 }.ifBlank { "HTTP " + r.code }
             }
         }
-        throw Failed(last)
+        throw Failed(last, lastCode)
     }
 }

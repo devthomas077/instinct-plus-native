@@ -395,6 +395,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 )
             }
         }
+        VoicePickerRow(ctx, lang)
         ArabicVoiceRow(ctx, lang)
         // Which ONNX Runtime the app actually loaded. The Java API comes from a jar and the
         // native library from sherpa's AAR (see app/build.gradle.kts), so a wrong merge shows
@@ -546,8 +547,8 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             }
         }
         Text(
-            if (lang == "ar") "السرعة والصوت بيسروا على الردود اللي بتتقرا على التليفون. لو مفيش صوت عربي على الجهاز، الصوت بييجي من السيرفر."
-            else "Speed and voice apply to answers read on the phone. With no Arabic voice on the device, the audio comes from the server.",
+            if (lang == "ar") "السرعة والصوت بيسروا على الردود اللي بتتقرا. الصوت السحابي بيتخصم من حصة الشهر، واللي على الجهاز مجاني. لو مفيش صوت عربي على الجهاز، الصوت بييجي من السيرفر."
+            else "Speed and voice apply to answers read out. A cloud voice spends the month's characters; the ones on the phone are free. With no Arabic voice on the device, the audio comes from the server.",
             color = TextDim, fontSize = 11.sp
         )
 
@@ -759,5 +760,61 @@ private fun ArabicVoiceRow(ctx: android.content.Context, lang: String) {
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             )
         }
+    }
+}
+
+/**
+ * Which voice reads the answer, and what each one costs. The cloud count is this phone's own
+ * count, not the plan's, so the line says "estimate": it is what left here this month.
+ */
+@Composable
+private fun VoicePickerRow(ctx: android.content.Context, lang: String) {
+    var picked by remember {
+        mutableStateOf(Prefs.get(ctx, "voice.pick", com.thomas0maged.relay.voice.Choices.DEFAULT_ID))
+    }
+    var tick by remember { mutableStateOf(0) }
+    val leftChars = remember(tick) { com.thomas0maged.relay.voice.CloudCount.left(ctx) }
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text(
+            if (lang == "ar") "الصوت اللي بيقرا" else "The voice that reads",
+            color = TextMain, fontSize = 15.sp, modifier = Modifier.padding(bottom = 2.dp)
+        )
+        for (c in com.thomas0maged.relay.voice.Choices.all) {
+            val on = c.id == picked
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Surface2 else Color.Transparent)
+                    .clickable {
+                        Prefs.put(ctx, "voice.pick", c.id)
+                        picked = c.id
+                        tick++
+                    }
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (on) "●" else "○", color = if (on) Accent else TextDim, fontSize = 13.sp)
+                    Text(
+                        c.label,
+                        color = if (on) Accent else TextMain,
+                        fontSize = 14.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.padding(start = 8.dp).weight(1f)
+                    )
+                }
+                Text(c.note, color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 22.dp))
+                Text(
+                    com.thomas0maged.relay.voice.Choices.costLine(c.kind, leftChars, lang),
+                    color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 22.dp)
+                )
+            }
+        }
+        val why = Prefs.get(ctx, "voice.cloud.why", "")
+        if (why.isNotBlank()) Text(
+            (if (lang == "ar") "آخر مرة السحابة مردّتش: " else "Last cloud failure: ") + why,
+            color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
+        )
     }
 }
