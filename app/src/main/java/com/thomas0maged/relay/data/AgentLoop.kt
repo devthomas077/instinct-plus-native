@@ -89,6 +89,13 @@ object AgentEnvelope {
     }
 }
 
+/** One earlier message, as the model sees it. */
+data class Turn(val fromUser: Boolean, val text: String)
+
+/** Twelve turns fit beside a reply with room for eight tool steps; each is capped at 600 chars. */
+const val HISTORY_TURNS = 12
+const val HISTORY_CHARS = 600
+
 /**
  * The agent loop. `ask` sends the whole transcript to the model and returns its reply;
  * `tools` maps a tool name to a local executor. A tool failure or timeout becomes the
@@ -101,17 +108,34 @@ class AgentLoop(
     private val replyLanguage: String = "ar",
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val maxSteps: Int = 8,
+    /** The phone's own clock, read at send time: a model with no clock cannot answer "what day is it". */
+    private val now: () -> String = {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm EEEE", java.util.Locale.US)
+        f.format(java.util.Date()) + " (" + java.util.TimeZone.getDefault().id + ")"
+    },
     private val shown: Int = 400
 ) {
     suspend fun run(
         question: String,
         isStopped: () -> Boolean,
-        onStep: (AgentStep) -> Unit
+        onStep: (AgentStep) -> Unit,
+        history: List<Turn> = emptyList()
     ): AgentResult {
         val offered = tools.keys
         val transcript = StringBuilder()
         transcript.append(AgentEnvelope.systemPrompt(offered, descriptions, replyLanguage))
-            .append("\n\nUser: ").append(question)
+        transcript.append("\nThe date and time on his phone right now: ").append(now()).append('\n')
+        // The thread he is looking at, before the question. Without it the model answered a single
+        // sentence with no history and said, truthfully, that it had no data about anything.
+        val recent = history.filter { it.text.isNotBlank() }.takeLast(HISTORY_TURNS)
+        if (recent.isNotEmpty()) {
+            transcript.append("\nThe conversation so far, oldest first:\n")
+            for (t in recent) {
+                transcript.append(if (t.fromUser) "User: " else "Assistant: ")
+                    .append(t.text.take(HISTORY_CHARS)).append('\n')
+            }
+        }
+        transcript.append("\nUser: ").append(question)
         val steps = ArrayList<AgentStep>()
         var corrected = false
         while (true) {
