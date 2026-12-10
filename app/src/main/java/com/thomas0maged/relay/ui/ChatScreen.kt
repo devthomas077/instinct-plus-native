@@ -975,7 +975,7 @@ fun ChatScreen(
                         BasicTextField(
                             value = drawPrompt,
                             onValueChange = { drawPrompt = it },
-                            textStyle = androidx.compose.ui.text.TextStyle(color = TextMain, fontSize = 13.sp),
+                            textStyle = fieldStyle(13, TextMain),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                             modifier = Modifier.weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
@@ -1266,7 +1266,7 @@ fun ChatScreen(
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it; vm.search(it) },
-                            textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                            textStyle = fieldStyle(14, TextMain),
                             cursorBrush = SolidColor(Accent),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1842,7 +1842,7 @@ fun ChatScreen(
                         BasicTextField(
                             value = text,
                             onValueChange = { text = it },
-                            textStyle = TextStyle(fontSize = 15.sp, color = TextMain),
+                            textStyle = fieldStyle(15, TextMain),
                             cursorBrush = SolidColor(Accent),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -2277,10 +2277,14 @@ private fun Message(
     // The bubble follows the language of its own words: Arabic starts on the right even when
     // the app around it is in English, and the other way round.
     val rtl = isArabicText(m.body)
+    // The family is named here rather than inherited: a style passed to Text replaces the theme's
+    // own, and a style with no family draws in the system face.
     val textStyle = if (out)
-        TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain, textAlign = TextAlign.Start)
+        TextStyle(fontSize = 16.5.sp, lineHeight = 28.sp, color = TextMain, textAlign = TextAlign.Start,
+            fontFamily = arabicFamilyOf(FontArabic))
     else
-        TextStyle(fontSize = 17.5.sp, lineHeight = 33.sp, color = TextMain, textAlign = TextAlign.Start)
+        TextStyle(fontSize = 17.5.sp, lineHeight = 33.sp, color = TextMain, textAlign = TextAlign.Start,
+            fontFamily = arabicFamilyOf(FontArabic))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2545,7 +2549,7 @@ private fun TaskSheet(
                 BasicTextField(
                     value = newTitle,
                     onValueChange = { newTitle = it },
-                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    textStyle = fieldStyle(13, TextMain),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -2572,7 +2576,7 @@ private fun TaskSheet(
                     BasicTextField(
                         value = note,
                         onValueChange = { note = it },
-                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        textStyle = fieldStyle(13, TextMain),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -2630,7 +2634,7 @@ private fun TaskSheet(
                     BasicTextField(
                         value = schedMin,
                         onValueChange = { v -> schedMin = v.filter { it.isDigit() }.take(5) },
-                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        textStyle = fieldStyle(13, TextMain),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2640,7 +2644,7 @@ private fun TaskSheet(
                     BasicTextField(
                         value = schedBody,
                         onValueChange = { schedBody = it },
-                        textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                        textStyle = fieldStyle(13, TextMain),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3009,7 +3013,8 @@ private fun Composer(
                 BasicTextField(
                     value = draft,
                     onValueChange = onDraft,
-                    textStyle = TextStyle(fontSize = 16.sp, color = TextMain, lineHeight = 22.sp),
+                    textStyle = fieldStyle(16, TextMain, 22),
+                    visualTransformation = LatinSpans,
                     cursorBrush = SolidColor(Accent),
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()

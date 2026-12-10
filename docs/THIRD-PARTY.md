@@ -18,6 +18,19 @@ Hugging Face and project sites that publish their own source all count.
 | compose-richtext | github.com/halilozercan/compose-richtext | Apache-2.0 | rich text in replies | earlier |
 | highlights | github.com/SnipMeDev/Highlights | Apache-2.0 | code highlighting | earlier |
 | sqldelight | github.com/sqldelight/sqldelight | Apache-2.0 | the phone's local store | earlier |
+| IBM Plex Sans Arabic | github.com/google/fonts (ofl/ibmplexsansarabic) | OFL-1.1 | the reading face, bundled in res/font | 10 Dec |
+| Tajawal | github.com/google/fonts (ofl/tajawal) | OFL-1.1 | the compact geometric Arabic face | 10 Dec |
+| Amiri | github.com/google/fonts (ofl/amiri) | OFL-1.1 | the naskh Arabic face | 10 Dec |
+| Aref Ruqaa | github.com/google/fonts (ofl/arefruqaa) | OFL-1.1 | the display Arabic face | 10 Dec |
+| Lato | github.com/google/fonts (ofl/lato) | OFL-1.1 | Latin partner of Plex | 10 Dec |
+| Barlow | github.com/google/fonts (ofl/barlow) | OFL-1.1 | Latin partner of Tajawal | 10 Dec |
+| PT Serif | github.com/google/fonts (ofl/ptserif) | OFL-1.1 | Latin partner of the naskh faces | 10 Dec |
+| Space Mono | github.com/google/fonts (ofl/spacemono) | OFL-1.1 | Latin face for code-shaped text | 10 Dec |
+
+The eight fonts above are the one place a licence was checked line by line rather than noted: each
+family's own `OFL.txt` was read from the same directory as the `.ttf` files, and all eight are SIL
+Open Font License 1.1. They are files in `res/font`, not a runtime download, so no screen can open
+into boxes.
 
 Nothing off GitHub is in the build yet: the next skin is the first candidate, and its line goes
 here with the source and the licence in the same commit that takes it.

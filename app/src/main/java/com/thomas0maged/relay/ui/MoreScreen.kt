@@ -362,7 +362,7 @@ fun MoreScreen(
                 BasicTextField(
                     value = jsCode,
                     onValueChange = { jsCode = it },
-                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    textStyle = fieldStyle(13, TextMain),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -384,7 +384,7 @@ fun MoreScreen(
                 BasicTextField(
                     value = sqlCode,
                     onValueChange = { sqlCode = it },
-                    textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                    textStyle = fieldStyle(13, TextMain),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1583,7 +1583,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String) {
         BasicTextField(
             value = value,
             onValueChange = onChange,
-            textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+            textStyle = fieldStyle(13, TextMain),
             cursorBrush = SolidColor(Accent),
             modifier = Modifier.fillMaxWidth()
         )
