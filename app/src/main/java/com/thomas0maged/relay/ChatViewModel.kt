@@ -690,7 +690,9 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
     }
 
     fun sendStreaming() {
-        val text = _draft.value.trim()
+        // What he typed is what gets sent, except that a name he put between colons is the emoji he
+        // meant. Done here so every send path that starts from the box gets the same text.
+        val text = com.thomas0maged.relay.ui.expandShortcodes(_draft.value.trim())
         if (text.isBlank()) return
         // A new message starts a new turn: the last agent answer stops hanging over the chat.
         _agentEnd.value = null
