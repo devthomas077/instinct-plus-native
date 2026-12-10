@@ -1331,6 +1331,19 @@ class WalkTest {
         return typed
     }
 
+    /**
+     * The frames exist to judge the chat, and a keyboard over half of it judges the keyboard. ESC
+     * dismisses the input method without leaving the screen; BACK would close the chat when the
+     * keyboard is already down.
+     */
+    private fun hideKeyboard() {
+        try {
+            device.executeShellCommand("input keyevent 111")
+        } catch (e: Throwable) {
+        }
+        Thread.sleep(1200)
+    }
+
     private fun typeAndSend(text: String) {
         val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
         assertTrue("there is no box to type in", box != null)
@@ -1378,6 +1391,7 @@ class WalkTest {
         }
         Thread.sleep(20000)
         shot("36-skin-muse-sent")
+        hideKeyboard()
         shot("35-skin-muse")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
@@ -1402,6 +1416,7 @@ class WalkTest {
         typeAndSend("فحص سكن لاست شات")
         // Give the reply time to land, so the picture shows a question and an answer, not one row.
         Thread.sleep(25000)
+        hideKeyboard()
         shot("37-skin-lastchat")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
@@ -1482,6 +1497,7 @@ class WalkTest {
         )
         // Give the reply time to land, so the picture shows a question and an answer, not one row.
         Thread.sleep(25000)
+        hideKeyboard()
         shot("38-skin-miniichat")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
