@@ -52,6 +52,12 @@ class ShareWidgetTest {
         }
     }
 
+    /** True when the keyboard is actually on screen, so the pair of frames is honest. */
+    private fun imeShown(): Boolean {
+        val out = device.executeShellCommand("dumpsys input_method | grep -c 'mInputShown=true'")
+        return (out.trim().split("\n").lastOrNull()?.trim()?.toIntOrNull() ?: 0) > 0
+    }
+
     /** A frame of the real screen, kept where the CI script can pull it. */
     private fun shot(name: String) {
         device.waitForIdle()
@@ -208,7 +214,18 @@ class ShareWidgetTest {
         assertTrue("the ask dialog has no field to type in", field != null)
         field!!.text = "قول جملة واحدة قصيرة: الويدجت شغال؟"
         Thread.sleep(800)
-        shot("05-ask-typed")
+        // The pair the window fix is judged by: the same dialog with the keyboard up and with it
+        // down. Setting text through UiAutomator does not raise the IME, so the field is tapped.
+        val fb = field.visibleBounds
+        device.click(fb.centerX(), fb.centerY())
+        Thread.sleep(2500)
+        val imeUp = imeShown()
+        shot("05-ask-typed-ime")
+        if (imeUp) {
+            device.executeShellCommand("input keyevent 4")
+            Thread.sleep(1800)
+        }
+        shot("05b-ask-typed-no-ime")
 
         val send = device.wait(Until.findObject(By.text("ابعت")), 10000)
         assertTrue("the ask dialog has no send button", send != null)
