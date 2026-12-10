@@ -1,0 +1,17 @@
+This is a WINDOW TEST, not a proof of the ask flow.
+
+The one question it answers: with the keyboard up, does the ask card shift or clip?
+
+Which token it did not use, and why: none. The build's relay base was
+https://looks-only.invalid/ and no bridge token was passed, so the app in these
+frames cannot reach the worker at all. A token was not needed to answer a window
+question, and using one would have meant a question of his leaving the phone to
+answer a question about a rectangle on the screen.
+
+The proof that does talk to the worker is the separate share-widget workflow, and it
+refuses to build without SCRATCH_TOKEN so that it can only ever post into a scratch
+room.
+
+Frames: w-05-ask-typed-ime.png (keyboard up), w-05b-ask-typed-no-ime.png (keyboard
+down), plus w-ime-state.txt, which records what dumpsys input_method said at each
+shot so the pair cannot be taken on trust.
