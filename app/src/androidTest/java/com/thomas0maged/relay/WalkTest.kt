@@ -798,7 +798,21 @@ class WalkTest {
         var before = ""
         while (!themesOnScreen()) {
             if (before.isEmpty()) before = currentThemeLine()
-            assertTrue("the list reached its bottom after $steps steps without a theme section", stalled < 3)
+            if (stalled >= 3) {
+                // Red twice with nothing to read. Whatever the walk found, the next run starts with it.
+                try {
+                    shot("fail-themes")
+                } catch (e: Exception) {
+                }
+                fail(
+                    "the list reached its bottom after $steps steps without a theme section; on screen: " +
+                        try {
+                            textNodes(1).take(30).joinToString(" | ")
+                        } catch (e: Throwable) {
+                            "unreadable"
+                        }
+                )
+            }
             assertTrue("the theme section never came into view", steps < 120)
             if (steps++ % 15 == 14) swipeUp() else smallSwipeUp()
             Thread.sleep(300)
@@ -1500,6 +1514,12 @@ class WalkTest {
         assertTrue("the fonts section did not come back", scrollToText("الخطوط"))
         tap("IBM Plex")
         Thread.sleep(800)
+        // The frame that proves "back to Plex" is the chat, not the picker. Run 48466519928 shot
+        // the settings screen and called it back-to-plex: the green dot had moved, which proves the
+        // choice changed, not that the chat came back. So go back and photograph the conversation.
+        scrollToTop("رجوع")
+        tap("رجوع")
+        Thread.sleep(2500)
         shot("fonts-07-back-to-plex")
     }
 

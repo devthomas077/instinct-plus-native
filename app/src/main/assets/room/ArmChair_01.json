@@ -1,0 +1,13 @@
+{
+ "id": "ArmChair_01",
+ "vertices": 16878,
+ "triangles": 5626,
+ "size": [
+  0.7568,
+  0.95,
+  0.683
+ ],
+ "colour": "0xFF3E4248",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ArmChair_01/ArmChair_01_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

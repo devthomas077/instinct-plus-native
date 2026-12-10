@@ -195,7 +195,7 @@ def convert(model_id, colour, target_height=None, max_tris=60000):
 # from what the object is.
 MODELS = [
     ("metal_office_desk", "0xFFD8BE96", 0.75),      # a desk, scaled by its own height
-    ("modern_arm_chair_01", "0xFF3E4248", 0.95),    # office chair
+    ("ArmChair_01", "0xFF3E4248", 0.95),          # office chair, 16,878 verts instead of 26,748
     ("plastic_monobloc_chair_01", "0xFF3E4248", 0.85),
     ("round_wooden_table_01", "0xFFC9AE87", 0.75),  # meeting table
     ("steel_frame_shelves_01", "0xFF4A4E52", 2.00),

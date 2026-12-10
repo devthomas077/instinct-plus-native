@@ -43,7 +43,7 @@ internal fun meshInstances(): List<MeshInstance> = buildList {
     // desks are the far side of the room from the camera, so they fill the top of the frame.
     for (x in listOf(2.4f, 4.2f, 6.0f)) for (z in listOf(2.2f, 4.2f)) {
         add(MeshInstance("metal_office_desk", x, 0f, z, DESK))
-        add(MeshInstance("modern_arm_chair_01", x + 0.10f, 0f, z + 0.80f, DARK, rotY = 3.05f))
+        add(MeshInstance("ArmChair_01", x + 0.10f, 0f, z + 0.80f, DARK, rotY = 3.05f))
     }
     // The meeting table and its six chairs: the thing the camera is aimed at, in the north-east
     // quarter where the spec puts the meeting room.
