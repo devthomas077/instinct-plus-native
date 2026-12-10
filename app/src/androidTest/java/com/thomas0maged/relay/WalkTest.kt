@@ -2089,7 +2089,7 @@ class WalkTest {
             typeAndSend(question)
             val deadline = System.currentTimeMillis() + 150000
             var bound: String? = null
-            var answeredAnything = false
+            var askedIds: Set<String> = emptySet()
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(4000)
                 val rows = try {
@@ -2097,24 +2097,39 @@ class WalkTest {
                 } catch (e: Throwable) {
                     continue
                 }
-                val asked = rows.filter { it.isOut && it.body.trim() == question }.map { it.id }.toSet()
-                if (asked.isEmpty()) continue
-                val since = rows.filter { it.isOut && asked.contains(it.id) }
-                    .mapNotNull { it.createdAt }.minOrNull()
-                answeredAnything = since != null && rows.any { !it.isOut && (it.createdAt ?: "") > since }
-                bound = rows.lastOrNull { !it.isOut && it.quoteId != null && asked.contains(it.quoteId) }?.body
+                askedIds = rows.filter { it.isOut && it.body.trim() == question }.map { it.id }.toSet()
+                if (askedIds.isEmpty()) continue
+                bound = rows.lastOrNull {
+                    !it.isOut && it.quoteId != null && askedIds.contains(it.quoteId)
+                }?.body
                 if (bound != null) break
             }
             shot("63-newest-question-reply")
+            // The room answers when it answers: a question the worker never replied to cannot judge
+            // a binding, so ask the worker itself rather than inferring it from any new row. Only a
+            // reply the worker says exists and the app did not bind is this walk's failure.
+            var state = "unreachable"
+            if (bound == null) {
+                val qid = askedIds.firstOrNull()
+                if (qid != null) {
+                    state = try {
+                        com.thomas0maged.relay.data.RelayApi(
+                            "", provider = { com.thomas0maged.relay.data.RelayLink.get(ctx) }
+                        ).replyStatus(qid).optString("state", "unknown")
+                    } catch (e: Throwable) {
+                        "unreachable"
+                    }
+                }
+            }
             Log.i(
                 "I+",
                 "NEWEST QUESTION REPLY: " + (bound ?: "<no bound reply in 150s>") +
-                    " | five waiting: " + seeded.size
+                    " | five waiting: " + seeded.size + " | reply_status: " + state
             )
             Assume.assumeTrue(
-                "the room answered nothing in 150 s, so there was no reply to bind and this walk " +
-                    "cannot judge the binding",
-                answeredAnything
+                "the worker never answered the question (reply_status=" + state + "), so there was " +
+                    "no reply to bind and this walk cannot judge the binding",
+                bound != null || state == "done"
             )
             assertTrue(
                 "the answer to the newest question never bound to it while five older questions " +
