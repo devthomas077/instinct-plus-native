@@ -557,7 +557,7 @@ class WalkTest {
         }
     }
 
-    private fun scrollToText(text: String, deadlineMs: Long = 45000): Boolean {
+    private fun scrollToText(text: String, deadlineMs: Long = 60000): Boolean {
         if (fullyVisible(text)) return true
         // A burst up and the same burst down explores one band and lands back where it started, so a
         // row further down the list is never reached: run 48315553235 spent 24 seconds swiping and
@@ -565,7 +565,10 @@ class WalkTest {
         val deadline = System.currentTimeMillis() + deadlineMs
         var forward = true
         while (System.currentTimeMillis() < deadline) {
-            for (i in 0 until 30) {
+            // 30 steps of 27% of the screen reach eight screens. Settings grew past that (models,
+            // sandboxes, the font picker), so «الخطوط» sat further down than the walk could travel
+            // before it turned round, and two runs failed on a section that was there all along.
+            for (i in 0 until 70) {
                 if (forward) smallSwipeUp() else smallSwipeDown()
                 if (fullyVisible(text)) return true
                 if (System.currentTimeMillis() > deadline) return false
