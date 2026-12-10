@@ -82,3 +82,5 @@ fi
 echo "instrumentation exit: $INSTR_STATUS"
 ls -la frames/share-widget | head -40
 exit $INSTR_STATUS
+
+# proof run marker 2026-12-10T03:56:57Z
