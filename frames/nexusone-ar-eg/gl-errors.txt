@@ -1,0 +1,58 @@
+12-10 03:49:11.343  2154  2156 W dex2oat32: Accessing hidden method Landroid/view/ScrollCaptureSession;->getSurface()Landroid/view/Surface; (blacklist, linking, denied)
+12-10 03:49:11.343  2154  2156 W dex2oat32: Accessing hidden method Landroid/view/ScrollCaptureSession;->getSurface()Landroid/view/Surface; (blacklist, linking, denied)
+12-10 03:49:11.368  2154  2156 W dex2oat32: Accessing hidden method Landroid/graphics/Bitmap;->getHardwareBuffer()Landroid/hardware/HardwareBuffer; (blacklist, linking, denied)
+12-10 03:49:12.887  2184  2203 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:12.887  2184  2210 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:49:13.449  2184  2212 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:49:18.517  2184  2203 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:18.832   339   356 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10130 pid=2184
+12-10 03:49:18.855  2184  2203 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:18.855  2184  2203 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:21.768   339   352 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10131 pid=2291
+12-10 03:49:22.069   339   339 E Layer   : [Surface(name=Task=10)/@0x3acb742 - animation-leash#0] No local sync point found
+12-10 03:49:22.069   339   339 E Layer   : [Surface(name=Task=10)/@0x3acb742 - animation-leash#0] No local sync point found
+12-10 03:49:22.069   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:49:22.069   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:49:22.094   493   546 W Gralloc4: allocator 3.x is not supported
+12-10 03:49:22.416  2341  2362 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:22.417  2341  2369 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:49:22.446  2341  2362 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:22.451  2341  2362 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:22.452  2341  2362 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:25.102  2422  2442 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:25.103  2422  2449 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:49:25.130  2422  2450 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:49:25.196  2422  2442 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:25.206  2422  2442 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:25.206  2422  2442 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:25.634   493   584 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: com.google.android.wifi
+12-10 03:49:25.644   493   584 W system_server: Core platform API violation: Lsun/misc/Unsafe;->allocateInstance(Ljava/lang/Class;)Ljava/lang/Object; from /apex/com.android.wifi/javalib/service-wifi.jar using linking
+12-10 03:49:29.397   493   584 W LastMileLogger: Failed to open free_buffer pseudo-file: /sys/kernel/debug/tracing/instances/wifi/free_buffer: open failed: ENOENT (No such file or directory)
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=13)/@0xa2fbf85 - animation-leash#0] No local sync point found
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=13)/@0xa2fbf85 - animation-leash#0] No local sync point found
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=12)/@0x5017d07 - animation-leash#0] No local sync point found
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=12)/@0x5017d07 - animation-leash#0] No local sync point found
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:50:07.953   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:50:08.881  2540  2560 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:08.882  2540  2567 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:50:08.914  2540  2568 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:50:08.993  2540  2560 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:08.998  2540  2560 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:08.998  2540  2560 E Metadata: Google Play services missing or without correct permission.
+12-10 03:50:11.821  2540  2540 W Gralloc4: allocator 3.x is not supported
+12-10 03:50:17.308  2540  2540 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-10 03:50:17.965   339   356 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10100 pid=2636
+12-10 03:50:29.652   339   339 E Layer   : [Surface(name=Task=14)/@0x93bb18e - animation-leash#0] No local sync point found
+12-10 03:50:29.652   339   339 E Layer   : [Surface(name=Task=14)/@0x93bb18e - animation-leash#0] No local sync point found
+12-10 03:50:29.652   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:50:29.652   339   339 E Layer   : [Surface(name=Task=1)/@0x3437499 - animation-leash#0] No local sync point found
+12-10 03:50:32.343  2816  2837 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:32.364  2816  2845 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:50:32.376  2816  2837 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:32.381  2816  2837 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:32.381  2816  2837 E Metadata: Google Play services missing or without correct permission.
+12-10 03:50:40.444   493   511 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:50:40.629   493   514 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:50:44.611   493   511 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:50:44.715   493   514 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
