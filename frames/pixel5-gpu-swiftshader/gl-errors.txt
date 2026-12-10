@@ -1,0 +1,72 @@
+12-10 03:48:27.064  2354  2384 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:48:27.065  2354  2377 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:28.654  2354  2386 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:48:28.982  2354  2377 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:28.990  2354  2354 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:48:29.075   391   594 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10141 pid=0
+12-10 03:48:29.075   391   594 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10141 pid=0
+12-10 03:48:29.096  2354  2401 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:48:29.321   504   879 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10141 pid=0
+12-10 03:48:29.321   504   879 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10141 pid=0
+12-10 03:48:29.696  2354  2377 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:29.696  2354  2377 E Metadata: Google Play services missing or without correct permission.
+12-10 03:48:32.429  2342  2476 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:48:32.889  2477  2477 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:48:32.899   391   405 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=2477
+12-10 03:48:32.899   391   405 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=2477
+12-10 03:48:32.903   391   404 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-10 03:48:32.922   504  2495 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:48:32.943  2477  2492 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:48:33.231   504  1592 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-10 03:48:33.232   504  1592 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-10 03:48:33.972   504  2552 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:48:33.974  2530  2549 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:33.976  2530  2557 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:48:34.011  2530  2549 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:34.047  2530  2530 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:48:34.047  2530  2549 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:34.047  2530  2549 E Metadata: Google Play services missing or without correct permission.
+12-10 03:48:34.178  2530  2558 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:12.137  3357  3357 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 03:50:12.502   504   527 W WindowManager: 	at com.android.server.wm.WindowAnimator.executeAfterPrepareSurfacesRunnables(WindowAnimator.java:294)
+12-10 03:50:12.708  3374  3392 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:12.709  3374  3400 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:50:12.760  3374  3399 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:50:12.874  3374  3392 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:12.883  3374  3374 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:50:12.893  3374  3392 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:12.893  3374  3392 E Metadata: Google Play services missing or without correct permission.
+12-10 03:50:13.120  3374  3406 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:15.083  3361  3447 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:16.368  3374  3383 W System  : A resource failed to call Surface.release. 
+12-10 03:50:21.247  3361  3369 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-10 03:50:21.247  3361  3369 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-10 03:50:21.247  3361  3369 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-10 03:50:21.247  3361  3369 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-10 03:50:21.808  3499  3499 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 03:50:22.395  3374  3374 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-10 03:50:22.784  3505  3505 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:50:22.841   391   789 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10099 pid=0
+12-10 03:50:22.842   391   404 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10099 pid=3505
+12-10 03:50:22.855  3505  3524 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:23.282   504  1047 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10099 pid=0
+12-10 03:50:23.282   504  1047 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10099 pid=0
+12-10 03:50:32.481  3361  3369 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-10 03:50:32.481  3361  3369 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-10 03:50:32.481  3361  3369 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-10 03:50:32.481  3361  3369 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-10 03:50:33.179  3374  3383 W System  : A resource failed to call Surface.release. 
+12-10 03:50:38.364   504  2552 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:38.372  3746  3763 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:38.378  3746  3773 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:50:38.492  3746  3763 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:38.504  3746  3763 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:50:38.504  3746  3763 E Metadata: Google Play services missing or without correct permission.
+12-10 03:50:38.516  3746  3746 W OpenGLRenderer: Unknown dataspace 0
+12-10 03:50:38.653  3746  3770 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:46.279  3814  3814 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 03:50:46.509   504  3726 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:50:46.567  1041  1580 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-10 03:50:46.602   801  1337 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-10 03:50:50.565  3829  3829 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 03:50:50.776   504  3726 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
