@@ -447,6 +447,17 @@ internal fun eyeFor(camera: MaqarCamera, target: Position): Position {
     )
 }
 
+/** The colour a 12% black overlay would have left, worked out once so it can be drawn opaque. */
+internal fun darken(colour: Int, factor: Float): Int {
+    val r = ((colour shr 16) and 0xFF) * factor
+    val g = ((colour shr 8) and 0xFF) * factor
+    val b = (colour and 0xFF) * factor
+    return (0xFF shl 24) or
+        (r.toInt().coerceIn(0, 255) shl 16) or
+        (g.toInt().coerceIn(0, 255) shl 8) or
+        b.toInt().coerceIn(0, 255)
+}
+
 /** One box of the room: what to draw, where, in what colour. The engine only decides how. */
 internal data class BoxSpec(
     val size: Size,
@@ -476,6 +487,13 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
 
     // Section 1: the slab, its top face at y = 0, and the 0.600 m grid drawn as 0.010 m strips
     // rather than a texture, which is what the web does.
+    // The grid used to be 12% black lines blended over the floor: thirty-three of them, and thirty
+    // three of the forty-five boxes in the transparent pass were grid lines. A blended pixel cannot
+    // be depth-rejected and has to be read, blended and written, so the cheapest lines in the room
+    // were the most expensive pixels in it. The same 12% over this floor, worked out once, is an
+    // opaque colour: no blending, no separate draw, and it looks the same.
+    val gridPaint = darken(scene.floorColour, 0.88f)
+
     // Two plates, not one. The room's own slab is 11.400 x 8.400 and it is the light laminate; the
     // ground it stands on runs past the frame in a much darker colour and sits 0.06 m lower, so the
     // room reads as enclosed instead of the floor running to the edge of the screen in the same
@@ -486,12 +504,12 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     block(Size(w, 0.1f, d), Position(cx, -0.05f, cz), scene.floorColour)
     var x = 0f
     while (x <= w + 0.001f) {
-        block(Size(0.01f, 0.002f, d), Position(x, 0.001f, cz), scene.gridColour)
+        block(Size(0.01f, 0.002f, d), Position(x, 0.001f, cz), gridPaint)
         x += scene.gridPitch
     }
     var z = 0f
     while (z <= d + 0.001f) {
-        block(Size(w, 0.002f, 0.01f), Position(cx, 0.001f, z), scene.gridColour)
+        block(Size(w, 0.002f, 0.01f), Position(cx, 0.001f, z), gridPaint)
         z += scene.gridPitch
     }
 
