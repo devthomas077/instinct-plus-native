@@ -1467,6 +1467,45 @@ class WalkTest {
      * assertions below only stop the walk from passing over a section that drew nothing.
      */
     @Test
+    /**
+     * The voice picker, drawn. It compiled and its unit tests passed on bc/voice-chooser and nobody
+     * has seen it, and a picker that compiles is not a picker he can use. This walk lives on a
+     * throwaway branch to leave two frames and nothing else.
+     */
+    @Test
+    fun voicePickerDrawsTheChoices() {
+        ensureChat()
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        repeat(10) { swipeDown() }
+        assertTrue("the voice picker never came into view", scrollToText("الصوت اللي بيقرا", 20000))
+        Thread.sleep(600)
+        shot("voice-01-picker")
+        // A heading with nothing under it is the failure this frame exists to rule out, so the
+        // voices are walked to by name rather than assumed to be below the heading.
+        assertTrue("the picker drew a heading and no voice under it", scrollToText("سارة", 20000))
+        assertTrue("the second voice is missing from the picker", scrollToText("أنتوني", 20000))
+        Thread.sleep(400)
+        Log.i("I+", "VOICE PICKER: the heading and two voices are drawn")
+        shot("voice-01b-picker-choices")
+
+        // A name between colons becomes its glyph at send time, so the box holds the name and the
+        // bubble would hold the glyph. This frame is the box, and nothing is sent: a test row in
+        // his chat is not this walk's to write.
+        scrollToTop("رجوع")
+        tap("رجوع")
+        Thread.sleep(1500)
+        val box = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20000)
+        assertTrue("there is no box to type in", box != null)
+        box!!.click()
+        Thread.sleep(600)
+        assertTrue("the box did not take the shortcode", typeInto(":fire:"))
+        Thread.sleep(600)
+        shot("voice-02-shortcode-typed")
+        typeInto("")
+    }
+
     fun fontsPickerShowsTheFacesAndAMixedLine() {
         ensureChat()
         openHeaderSheet()
