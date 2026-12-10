@@ -6,27 +6,18 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * Where the camera stands, worked out from the room instead of picked by eye.
+ * How much of the frame the room actually takes, measured instead of estimated.
  *
- * Two numbers used to decide the whole frame: 15 m and 35 degrees. They were chosen by looking at
- * a picture, adjusted by looking at another picture, and they meant nothing on a screen of a
- * different shape. This file replaces the distance with arithmetic: take the room's own box,
- * project its eight corners, and stand the camera where the projected box fills [FILL] of the
- * frame along the axis a wide room can actually fill. The angles stay the design's; the distance
- * is computed for the aspect in front of it, so a phone and a desktop get the same rule rather
- * than the same number.
- *
- * Why the height and not "the shorter side": the box is 11.400 x 2.800 x 8.400 m, and at a 35
- * degree elevation it projects about 2.6 times wider than it is tall. On the 1080 x 2072 surface
- * this renderer actually gets, filling 85% of the width needs a 99 degree vertical field of view
- * at 15 m, or a camera 40 m away. Neither is a room. The height is the axis a wide box can fill on
- * any aspect, so that is what [cameraFor] solves for, and [halfExtents] reports both numbers so the
- * frame can be checked against the arithmetic instead of against an opinion.
+ * The camera itself is the scene's own numbers again (15 m, 35 degrees, aimed at the meeting
+ * table). This file was written to replace them with a computed fit, and the fit was tried on a
+ * device and rejected: a 11.400 x 2.800 x 8.400 m room projects about 2.3 times wider than it is
+ * tall, so on the 1080 x 2072 surface this renderer gets, filling 85% of the height crops the width
+ * by 1.93 times and takes half the meeting table off the right edge, and filling the width needs
+ * the camera 41 m away. No yaw gets the crop below 1.78. The measurement is what survives: [halfExtents]
+ * projects the room's eight corners and says what fraction of the frame the box covers on each axis,
+ * so the renderer can log boxW and boxH and a frame can be checked against arithmetic.
  */
 object MaqarFit {
-
-    /** How much of the frame the room's box should take along the axis it is fitted on. */
-    const val FILL = 0.85
 
     /** The vertical field of view the renderer projects with. */
     const val FOV_DEG = 45.0
@@ -43,10 +34,6 @@ object MaqarFit {
         }
         return out
     }
-
-    /** The middle of that box: the point the camera aims at so the room sits centred. */
-    fun boxCentre(scene: MaqarScene): Vec3 =
-        Vec3(scene.floorWidth / 2f, scene.wallHeight / 2f, scene.floorDepth / 2f)
 
     private class Orbit(val eye: Vec3, val forward: DoubleArray, val right: DoubleArray, val up: DoubleArray)
 
@@ -112,29 +99,5 @@ object MaqarFit {
             hy = kotlin.math.max(hy, abs(y / z) / tanV)
         }
         return doubleArrayOf(hx, hy)
-    }
-
-    /**
-     * The camera for one aspect: aimed at the middle of the room, on the design's elevation and
-     * yaw, at the distance where the box's projected height is [fill] of the frame. Found by
-     * bisection because the projected extent falls steadily as the camera pulls back, which is all
-     * a solve needs.
-     */
-    fun cameraFor(
-        scene: MaqarScene,
-        aspect: Double,
-        fill: Double = FILL,
-        elevationDeg: Float = scene.camera.elevationDeg,
-        yawDeg: Float = scene.camera.yawDeg
-    ): MaqarCamera {
-        val centre = boxCentre(scene)
-        var near = 0.5f
-        var far = 300f
-        repeat(48) {
-            val mid = (near + far) / 2f
-            val e = halfExtents(scene, centre, mid, elevationDeg, yawDeg, aspect)
-            if (e[1] > fill) near = mid else far = mid
-        }
-        return MaqarCamera(target = centre, distance = far, elevationDeg = elevationDeg, yawDeg = yawDeg)
     }
 }

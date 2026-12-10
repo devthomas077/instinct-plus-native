@@ -465,7 +465,12 @@ private class MaqarGlesGl(
 
     private fun project(w: Int, h: Int) {
         val aspect = w.toDouble() / h.toDouble()
-        camera = MaqarFit.cameraFor(spec, aspect)
+        // The camera is the one in the scene again. The computed fit was tried (c677b7b) and it
+        // cannot frame a 2.3:1 room on a 0.52-aspect screen: filling the height crops the width by
+        // 1.93x and takes half the meeting table off the right edge, and filling the width needs a
+        // camera 41 m away. The hand-set 15 m and 35 degrees keeps the table whole, and it is
+        // 1 fps faster. MaqarFit stays for the measurement below, which is the part worth keeping.
+        camera = spec.camera
         val extents = MaqarFit.halfExtents(
             spec, camera.target, camera.distance, camera.elevationDeg, camera.yawDeg, aspect
         )
