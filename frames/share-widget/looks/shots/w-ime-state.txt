@@ -1,0 +1,3 @@
+keyboard up when the first frame was taken: false
+keyboard up when the second frame was taken: false
+no question was sent: this run never reaches the worker, by construction.
