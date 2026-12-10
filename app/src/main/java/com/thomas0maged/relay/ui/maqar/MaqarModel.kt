@@ -47,9 +47,7 @@ data class MaqarPlate(
 data class MaqarScene(
     val floorWidth: Float = 11.4f,
     val floorDepth: Float = 8.4f,
-    // PROBE: mid grey, so a lit floor cannot read as pure white. Back to 0xFFFBF8F5 once the frame
-    // shows the office.
-    val floorColour: Int = 0xFF808080.toInt(),
+    val floorColour: Int = 0xFFFBF8F5.toInt(),
     val gridPitch: Float = 0.6f,
     // The web draws the grid at 5% alpha on a 1000 x 520 px stage. At phone size the same alpha is
     // invisible, so the native frame carries it at 24%: the line is the same colour, only legible.
