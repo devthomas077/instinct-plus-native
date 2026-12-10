@@ -688,8 +688,11 @@ class WalkTest {
         openSkills()
         shot("09-skills-ar")
 
-        // Back to the chat, switch the language with the header button, and look again.
-        repeat(8) { swipeDown() }
+        // Back to the chat, switch the language with the header button, and look again. Walked to,
+        // not counted: eight swipes was a guess about how far down the list the test had got, and it
+        // failed on a run where the same code had passed (run 48477162389).
+        scrollToTop("رجوع")
+        assertTrue("«رجوع» is not on screen after scrolling the skills list", fullyVisible("رجوع"))
         tap("رجوع")
         // The row in the ⋯ sheet names the other language, so take whichever one is showing.
         switchLanguage()
