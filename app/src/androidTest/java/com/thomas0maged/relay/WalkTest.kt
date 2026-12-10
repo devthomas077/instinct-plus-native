@@ -1517,6 +1517,9 @@ class WalkTest {
         // Pick a face, then put the default back: the tap has to land, and the walk must not leave
         // the app on a face the other tests were written against.
         scrollToText("الخط العربي")
+        // Walked to, like every other face here: the fixed header costs the list a row, so having
+        // «الخط العربي» on screen does not put «Tajawal» under it (run 48480321315).
+        assertTrue("the Tajawal face is missing from the picker", scrollToText("Tajawal", 20000))
         tap("Tajawal")
         Thread.sleep(1200)
         shot("fonts-05-tajawal")
