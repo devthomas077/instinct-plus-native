@@ -101,6 +101,8 @@ private class MaqarGlesGl(
     private var boxVbo = 0
     private var meshVbo = 0
     private var meshVertices = 0
+    private var clearAlphas = FloatArray(0)
+    private var alphaLoc = -1
     private var opaqueCount = 0
     private var clearCount = 0
     private var mvp = FloatArray(16)
@@ -249,6 +251,7 @@ private class MaqarGlesGl(
             uniform vec3 uFillColour;
             uniform vec3 uTopAmbient;
             uniform vec3 uBottomAmbient;
+            uniform float uAlpha;
 
             vec3 lamp(vec3 pos, vec3 colour, vec3 n) {
                 vec3 d = pos - vPos;
@@ -267,7 +270,11 @@ private class MaqarGlesGl(
                 // Contact darkening where a wall or a leg meets the floor: the cheapest shadow
                 // there is, and the thing that makes objects sit on a floor instead of float.
                 if (abs(n.y) < 0.5) light *= 0.62 + 0.38 * smoothstep(0.0, 0.55, vPos.y);
-                gl_FragColor = vec4(vColour * light, 1.0);
+                // The alpha travels from the block colour. It used to be hardcoded to 1.0, which
+                // meant every "translucent" plate in the room was an opaque slab: the meeting
+                // plate at 15% drew as a near-black rectangle over the rug, and the 2% glass panes
+                // drew as black holes in the east wall.
+                gl_FragColor = vec4(vColour * light, uAlpha);
             }
         """.trimIndent()
         val v = compile(GLES20.GL_VERTEX_SHADER, vs)
@@ -294,6 +301,7 @@ private class MaqarGlesGl(
         fillColourLoc = GLES20.glGetUniformLocation(program, "uFillColour")
         topAmbientLoc = GLES20.glGetUniformLocation(program, "uTopAmbient")
         bottomAmbientLoc = GLES20.glGetUniformLocation(program, "uBottomAmbient")
+        alphaLoc = GLES20.glGetUniformLocation(program, "uAlpha")
 
         val boxes = boxSpecs(spec)
         val opaque = ArrayList<BoxSpec>()
@@ -303,6 +311,7 @@ private class MaqarGlesGl(
         }
         opaqueCount = opaque.size
         clearCount = translucent.size
+        clearAlphas = FloatArray(translucent.size) { ((translucent[it].colour ushr 24) and 0xFF) / 255f }
         val data = FloatArray((opaque.size + translucent.size) * 36 * 9)
         var i = 0
         for (b in opaque + translucent) {
@@ -374,6 +383,7 @@ private class MaqarGlesGl(
         GLES20.glUniform3f(fillColourLoc, 0.35f, 0.48f, 0.78f)
         GLES20.glUniform3f(topAmbientLoc, 0.42f, 0.43f, 0.45f)
         GLES20.glUniform3f(bottomAmbientLoc, 0.22f, 0.21f, 0.20f)
+        GLES20.glUniform1f(alphaLoc, 1f)
         if (boxVbo != 0) {
             // The opaque boxes first, then the furniture, then the see-through plates over them.
             bindVbo(boxVbo)
@@ -383,10 +393,16 @@ private class MaqarGlesGl(
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, meshVertices)
             }
             if (clearCount > 0) {
+                // One draw per plate, because each carries its own alpha. Forty-five small draws
+                // against one that ignored the alpha and painted the floor black is the right trade.
                 bindVbo(boxVbo)
                 GLES20.glEnable(GLES20.GL_BLEND)
                 GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, opaqueCount * 36, clearCount * 36)
+                for (i in 0 until clearCount) {
+                    GLES20.glUniform1f(alphaLoc, clearAlphas.getOrElse(i) { 1f })
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, (opaqueCount + i) * 36, 36)
+                }
+                GLES20.glUniform1f(alphaLoc, 1f)
                 GLES20.glDisable(GLES20.GL_BLEND)
             }
             GLES20.glDisableVertexAttribArray(posLoc)
