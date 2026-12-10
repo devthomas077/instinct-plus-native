@@ -2,7 +2,9 @@ package com.thomas0maged.relay.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Typography
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.darkColorScheme
@@ -98,9 +100,16 @@ fun RelayTheme(content: @Composable () -> Unit) {
         error = Danger
     )
     // Text reads from the start of the line everywhere; a centred paragraph is not a screen.
-    MaterialTheme(colorScheme = colors, typography = Typography(), content = {
+    // The face is state, so a pick in settings redraws every screen at once. The size step rides
+    // on the density's font scale, which is the only way to reach the few hundred Text calls that
+    // carry their own fontSize: their dp layout stays put, their type grows.
+    val typography = remember(FontArabic) { appTypography() }
+    val d = LocalDensity.current
+    val step = FontSizes[FontSizeStep.coerceIn(0, FontSizes.lastIndex)]
+    MaterialTheme(colorScheme = colors, typography = typography, content = {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(textAlign = TextAlign.Start),
+            LocalDensity provides Density(d.density, d.fontScale * step),
             content = content
         )
     })

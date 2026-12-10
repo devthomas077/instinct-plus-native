@@ -1,0 +1,13 @@
+{
+ "id": "round_wooden_table_01",
+ "vertices": 25920,
+ "triangles": 8640,
+ "size": [
+  1.0443,
+  0.75,
+  1.0443
+ ],
+ "colour": "0xFFC9AE87",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

@@ -1,3 +1,40 @@
+# Provenance
+
+Every project whose code, look or assets end up in I+ gets one line here: the project, where it
+came from, and its licence. This is a record, not a gate. Thomas's instruction, 10 December 2026:
+«مش مهم الرخص ده شخصي» — the licence does not block what the app uses, because the app is his own
+and is not distributed. The line exists so the list is useful on the day it is handed to someone
+else, which for Study Buddy already happened.
+
+Sources are not limited to GitHub: GitLab, Codeberg, SourceHut, F-Droid, Maven Central, npm,
+Hugging Face and project sites that publish their own source all count.
+
+| project | from | licence | what it is in I+ | taken |
+|---|---|---|---|---|
+| SceneView | github.com/SceneView/sceneview-android | Apache-2.0 | the Filament seam, now behind `MAQAR_FILAMENT` | 9-10 Dec |
+| sherpa-onnx | github.com/k2-fsa/sherpa-onnx | Apache-2.0 | on-device speech | earlier |
+| openai-kotlin | github.com/aallam/openai-kotlin | MIT | the model client shape | earlier |
+| markdown-renderer | github.com/jeziellago/compose-markdown | Apache-2.0 | markdown in replies | earlier |
+| compose-richtext | github.com/halilozercan/compose-richtext | Apache-2.0 | rich text in replies | earlier |
+| highlights | github.com/SnipMeDev/Highlights | Apache-2.0 | code highlighting | earlier |
+| sqldelight | github.com/sqldelight/sqldelight | Apache-2.0 | the phone's local store | earlier |
+| IBM Plex Sans Arabic | github.com/google/fonts (ofl/ibmplexsansarabic) | OFL-1.1 | the reading face, bundled in res/font | 10 Dec |
+| Tajawal | github.com/google/fonts (ofl/tajawal) | OFL-1.1 | the compact geometric Arabic face | 10 Dec |
+| Amiri | github.com/google/fonts (ofl/amiri) | OFL-1.1 | the naskh Arabic face | 10 Dec |
+| Aref Ruqaa | github.com/google/fonts (ofl/arefruqaa) | OFL-1.1 | the display Arabic face | 10 Dec |
+| Lato | github.com/google/fonts (ofl/lato) | OFL-1.1 | Latin partner of Plex | 10 Dec |
+| Barlow | github.com/google/fonts (ofl/barlow) | OFL-1.1 | Latin partner of Tajawal | 10 Dec |
+| PT Serif | github.com/google/fonts (ofl/ptserif) | OFL-1.1 | Latin partner of the naskh faces | 10 Dec |
+| Space Mono | github.com/google/fonts (ofl/spacemono) | OFL-1.1 | Latin face for code-shaped text | 10 Dec |
+
+The eight fonts above are the one place a licence was checked line by line rather than noted: each
+family's own `OFL.txt` was read from the same directory as the `.ttf` files, and all eight are SIL
+Open Font License 1.1. They are files in `res/font`, not a runtime download, so no screen can open
+into boxes.
+
+Nothing off GitHub is in the build yet: the next skin is the first candidate, and its line goes
+here with the source and the licence in the same commit that takes it.
+
 # Vendored open source (third_party/)
 
 Audit copies on disk under `third_party/<project>/upstream/`, each with a `PROVENANCE.md`

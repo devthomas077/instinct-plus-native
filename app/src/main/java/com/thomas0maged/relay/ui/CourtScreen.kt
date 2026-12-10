@@ -384,7 +384,7 @@ private fun FieldBox(lang: String, value: String, onChange: (String) -> Unit, hi
         BasicTextField(
             value = value,
             onValueChange = onChange,
-            textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+            textStyle = fieldStyle(14, TextMain),
             modifier = Modifier.fillMaxWidth()
         )
     }

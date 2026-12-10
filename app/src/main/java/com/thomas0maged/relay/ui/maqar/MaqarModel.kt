@@ -17,10 +17,15 @@ data class Vec3(val x: Float, val y: Float, val z: Float)
  * orbit needs; the orthographic original cannot orbit.
  */
 data class MaqarCamera(
-    val target: Vec3 = Vec3(5.7f, 0.6f, 4.2f),
-    val distance: Float = 13f,
-    val elevationDeg: Float = 32f,
-    val yawDeg: Float = -42f
+    // Pulled back and turned a little further east than the spec's section 9 view: at 13 m the
+    // meeting table and its six chairs sat outside the frame, so the room read as a grid of desks
+    // instead of one space with two areas.
+    // Aimed at the meeting table rather than at the middle of the floor: the table and its chairs
+    // are the subject now that the room has real furniture, and the desks read behind them.
+    val target: Vec3 = Vec3(7.5f, 0.55f, 6.10f),
+    val distance: Float = 15.0f,
+    val elevationDeg: Float = 35f,
+    val yawDeg: Float = -30f
 )
 
 /**
@@ -47,15 +52,21 @@ data class MaqarPlate(
 data class MaqarScene(
     val floorWidth: Float = 11.4f,
     val floorDepth: Float = 8.4f,
-    val floorColour: Int = 0xFFFBF8F5.toInt(),
+    // The floor is a warm laminate and the walls are a cool light grey: the same matte white on both
+    // is what made the room read as one cast object.
+    val floorColour: Int = 0xFFE7DCCB.toInt(),
     val gridPitch: Float = 0.6f,
-    val gridColour: Int = 0x0D251F21,
+    // The web draws the grid at 5% alpha on a 1000 x 520 px stage. At phone size the same alpha is
+    // invisible, so the native frame carries it at 24%: the line is the same colour, only legible.
+    // Halved again on main's note: at 24% the grid was still the loudest thing in the frame and
+    // fought the furniture. The lines are the same colour, only quieter.
+    val gridColour: Int = 0x1F251F21,
     val wallHeight: Float = 2.8f,
     val wallThickness: Float = 0.15f,
-    val wallColour: Int = 0xFFF3EEEA.toInt(),
+    val wallColour: Int = 0xFFE9E7E3.toInt(),
     val doorColour: Int = 0xFFFBF8F5.toInt(),
     val doorFrameColour: Int = 0xFF4D3533.toInt(),
-    val glassColour: Int = 0x4DBFD3D8,
+    val glassColour: Int = 0x66CFE3EE,
     val plates: List<MaqarPlate> = emptyList(),
     val camera: MaqarCamera = MaqarCamera(),
     /**
@@ -79,8 +90,8 @@ object MaqarSpec {
      * wall starts at z 4.800), so it stays as measured until the zones move.
      */
     fun rooms(): List<MaqarPlate> = listOf(
-        MaqarPlate("reception", "الاستقبال", 0.600f, 6.300f, 2.550f, 1.500f, 0x08251F21),
-        MaqarPlate("meeting", "غرفة الاجتماعات", 6.150f, 6.300f, 4.650f, 1.500f, 0x08251F21),
+        MaqarPlate("reception", "الاستقبال", 0.600f, 6.300f, 2.550f, 1.500f, 0x26251F21),
+        MaqarPlate("meeting", "غرفة الاجتماعات", 6.150f, 6.300f, 4.650f, 1.500f, 0x26251F21),
         MaqarPlate("board", "لوحة المهام", 3.375f, 6.300f, 2.550f, 1.500f, 0xFFFFFFFF.toInt())
     )
 

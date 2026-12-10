@@ -1,0 +1,13 @@
+{
+ "id": "wall_clock",
+ "vertices": 10974,
+ "triangles": 3658,
+ "size": [
+  0.45,
+  0.45,
+  0.0663
+ ],
+ "colour": "0xFF2A2E32",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wall_clock/wall_clock_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

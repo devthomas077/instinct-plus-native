@@ -71,7 +71,7 @@ fun EmojiDialog(lang: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                            textStyle = fieldStyle(14, TextMain),
                             cursorBrush = SolidColor(Accent),
                             modifier = Modifier.fillMaxWidth()
                         )

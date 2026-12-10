@@ -178,7 +178,7 @@ fun AssistantScreen(
                 BasicTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                    textStyle = fieldStyle(14, TextMain),
                     cursorBrush = SolidColor(Accent),
                     modifier = Modifier.fillMaxWidth()
                 )

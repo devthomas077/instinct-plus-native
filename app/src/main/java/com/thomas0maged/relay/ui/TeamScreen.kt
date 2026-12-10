@@ -132,7 +132,7 @@ fun TeamScreen(
                                 value = r.name,
                                 onValueChange = { v -> saveRoles(roles.toMutableList().also { it[i] = r.copy(name = v) }) },
                                 singleLine = true,
-                                textStyle = TextStyle(fontSize = 13.sp, color = TextMain),
+                                textStyle = fieldStyle(13, TextMain),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -178,7 +178,7 @@ fun TeamScreen(
                 BasicTextField(
                     value = question,
                     onValueChange = { question = it },
-                    textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                    textStyle = fieldStyle(14, TextMain),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

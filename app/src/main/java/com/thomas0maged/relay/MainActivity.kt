@@ -35,6 +35,7 @@ import com.thomas0maged.relay.ui.PinScreen
 import com.thomas0maged.relay.ui.RelayTheme
 import com.thomas0maged.relay.ui.WebShell
 import com.thomas0maged.relay.ui.THEME_OLED
+import com.thomas0maged.relay.ui.applyFonts
 import com.thomas0maged.relay.ui.applyTheme
 
 class MainActivity : ComponentActivity() {
@@ -96,6 +97,12 @@ class MainActivity : ComponentActivity() {
         val repo = Graph.repo(this)
         readIntent(intent)
         applyTheme(Prefs.get(this, "theme", THEME_OLED))
+        // The type is his choice and it survives a restart, the same way the theme does.
+        applyFonts(
+            Prefs.get(this, "font.arabic", "plex"),
+            Prefs.get(this, "font.latin", "lato"),
+            Prefs.get(this, "font.size", "1").toIntOrNull() ?: 1
+        )
         // The notification permission is asked from the chat, behind an explanation
         // sheet that says what it is for. No silent system dialog on first open.
         com.thomas0maged.relay.push.Fcm.start(this)

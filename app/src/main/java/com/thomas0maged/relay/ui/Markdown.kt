@@ -21,7 +21,7 @@ import androidx.compose.ui.text.withStyle
  * [layout] reads each line without the wrapper and the wrapper goes back around what is drawn, so
  * the line keeps the direction isolateCode gave it.
  */
-fun markdown(text: String): AnnotatedString = buildAnnotatedString {
+fun markdown(text: String): AnnotatedString = latinise(buildAnnotatedString {
     layout(text).forEachIndexed { index, line ->
         if (index > 0) append("\n")
         if (line.wrapped) append(LRI)
@@ -41,7 +41,7 @@ fun markdown(text: String): AnnotatedString = buildAnnotatedString {
         }
         if (line.wrapped) append(PDI)
     }
-}
+})
 
 /** One run of a line, with the styles that apply to it. */
 private data class Run(

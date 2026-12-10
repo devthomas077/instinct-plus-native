@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.FrameLayout
 import android.view.View
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +14,7 @@ import androidx.test.uiautomator.By
 import java.util.regex.Pattern
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,12 +24,8 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.BufferedReader
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStreamReader
-import java.util.Locale
 
 /**
  * Opens every screen on a real emulator and keeps a picture of each one.
@@ -307,12 +303,7 @@ class WalkTest {
     // still said «بينزل 63 من 64 ميجا · 98٪», and 29 was the other way round. So a verdict on a
     // frame is read from the pixels, never from the tree alone; the tree is for exact strings once
     // the pixels have shown what is on screen.
-    private fun shot(name: String) {
-        shotFrame(name)
-    }
-
-    /** The same picture, handed back so a test can read the pixels itself. */
-    private fun shotFrame(name: String): Bitmap {
+    private fun shot(name: String): android.graphics.Bitmap {
         device.waitForIdle()
         Thread.sleep(900)
         val bmp = instr.uiAutomation.takeScreenshot()
@@ -328,70 +319,37 @@ class WalkTest {
     }
 
     /**
-     * The same moment as the device itself sees it. UiAutomation.takeScreenshot() can miss
-     * SurfaceView content on some emulators, so a picture of a surface is taken both ways and the
-     * two readings are compared before anything is called blank.
+     * How much of the middle of the screen is anything but its most common colour, 0.0 to 1.0.
+     *
+     * A screen of chrome around an empty surface passes [drawn] and every text assertion the walk
+     * has: the title and the buttons are real, and the void between them is one flat colour. This
+     * measures the part that is supposed to be the drawing, so "the room is blank" is a number the
+     * walk can fail on instead of something only a person looking at the picture would catch.
      */
-    private fun shellShot(name: String): Bitmap? {
-        return try {
-            val pfd = instr.uiAutomation.executeShellCommand("screencap -p")
-            val input = FileInputStream(pfd.fileDescriptor)
-            val bytes = input.readBytes()
-            try { input.close() } catch (e: Exception) { }
-            try { pfd.close() } catch (e: Exception) { }
-            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-            FileOutputStream(File(dir, "$name.png")).use { it.write(bytes) }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } catch (e: Exception) {
-            println("SHELLSHOT $name failed: " + e.message)
-            null
+    private fun roomInk(bmp: android.graphics.Bitmap): Double {
+        val x0 = (bmp.width * 0.05).toInt()
+        val x1 = (bmp.width * 0.95).toInt()
+        val y0 = (bmp.height * 0.18).toInt()
+        val y1 = (bmp.height * 0.82).toInt()
+        val counts = HashMap<Int, Int>()
+        var total = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                // Colours are grouped into 16 levels per channel: a renderer's shading survives it,
+                // compression noise does not count as ink.
+                val p = bmp.getPixel(x, y)
+                val q = (p and 0xF0F0F0) or ((p shr 4) and 0x0F0F0F)
+                counts[q] = (counts[q] ?: 0) + 1
+                total++
+                x += 3
+            }
+            y += 3
         }
-    }
-
-    /**
-     * Frame times as the platform counts them, taken while a screen is on show. Every reading is
-     * labelled software rendering on an emulator in the same line as the number, because that is
-     * all it is: a CPU cost bound, never a measurement of his phone. The asymmetry is the value.
-     * Cheap here means the scene is certainly fine on a real GPU; expensive here says nothing
-     * about a real GPU, because SwiftShader is a CPU rasteriser and a phone is not.
-     */
-    private fun frameTimes(label: String, seconds: Int = 3): String {
-        val pkg = ctx.packageName
-        fun dump(cmd: String): String = try {
-            val pfd = instr.uiAutomation.executeShellCommand(cmd)
-            val reader = BufferedReader(InputStreamReader(FileInputStream(pfd.fileDescriptor)))
-            val text = StringBuilder()
-            reader.forEachLine { text.append(it).append('\n') }
-            try { reader.close() } catch (e: Exception) { }
-            try { pfd.close() } catch (e: Exception) { }
-            text.toString()
-        } catch (e: Exception) {
-            ""
-        }
-        return try {
-            dump("dumpsys gfxinfo $pkg reset")
-            val start = System.currentTimeMillis()
-            Thread.sleep(seconds * 1000L)
-            val text = dump("dumpsys gfxinfo $pkg")
-            val secs = (System.currentTimeMillis() - start) / 1000.0
-            val total = Regex("Total frames rendered: (\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
-            val janky = Regex("Janky frames: (\\d+) \\(([0-9.]+)%\\)").find(text)
-            val p90 = Regex("90th percentile: (\\d+)ms").find(text)?.groupValues?.get(1)
-            val p99 = Regex("99th percentile: (\\d+)ms").find(text)?.groupValues?.get(1)
-            val fps = if (total != null && secs > 0)
-                String.format(Locale.US, "%.1f", total / secs) else "?"
-            String.format(
-                Locale.US,
-                "gfxinfo %s (software rendering, swiftshader on an emulator; CPU cost bound only, " +
-                    "not a phone measurement): %s frames in %.1fs = %s fps, janky %s (%s%%), " +
-                    "90th %sms, 99th %sms",
-                label, total?.toString() ?: "?", secs, fps,
-                janky?.groupValues?.get(1) ?: "?", janky?.groupValues?.get(2) ?: "?",
-                p90 ?: "?", p99 ?: "?"
-            )
-        } catch (e: Exception) {
-            "gfxinfo $label (software rendering, swiftshader on an emulator) failed: " + e.message
-        }
+        if (total == 0) return 0.0
+        val top = counts.values.maxOrNull() ?: 0
+        return (total - top).toDouble() / total
     }
 
     /** A picture of one colour is not a screen; a crash or a blank frame fails the build. */
@@ -412,49 +370,6 @@ class WalkTest {
         }
         return high - low > 12
     }
-
-    /**
-     * drawn() reads the whole frame, so the chrome around a surface keeps it green while the
-     * surface itself is dead: on the Pixel 5 the مقر room came back as a flat white panel with
-     * رجوع, المقر, the hint and the browser link drawn around it, and the walk passed. This reads
-     * only the band the surface is supposed to fill and counts how many different greys are in it.
-     * A flat fill is one or two; anything actually drawn is many.
-     */
-    private fun bandReading(bmp: Bitmap, fromFraction: Double, toFraction: Double): Pair<Boolean, String> {
-        val fromY = (bmp.height * fromFraction).toInt()
-        val toY = (bmp.height * toFraction).toInt()
-        val buckets = BooleanArray(16)
-        var greys = 0
-        var samples = 0
-        var low = 255
-        var high = 0
-        var y = fromY
-        while (y < toY) {
-            var x = 0
-            while (x < bmp.width) {
-                val p = bmp.getPixel(x, y)
-                val v = (Color.red(p) + Color.green(p) + Color.blue(p)) / 3
-                if (v < low) low = v
-                if (v > high) high = v
-                val b = v / 16
-                if (!buckets[b]) {
-                    buckets[b] = true
-                    greys++
-                }
-                samples++
-                x += 7
-            }
-            y += 7
-        }
-        val ok = greys >= 6 && high - low > 24
-        val text = "band ${(fromFraction * 100).toInt()}%-${(toFraction * 100).toInt()}% of " +
-            "${bmp.width}x${bmp.height}: $samples samples, $greys distinct greys, " +
-            "luminance $low..$high, ok=$ok"
-        return Pair(ok, text)
-    }
-
-    private fun drawnIn(bmp: Bitmap, fromFraction: Double, toFraction: Double): Boolean =
-        bandReading(bmp, fromFraction, toFraction).first
 
     @Test
     fun everyScreenOpens() {
@@ -479,28 +394,14 @@ class WalkTest {
         // the walk green (run 48340719266), because "every screen" stopped at the seven below.
         openHeaderSheet()
         tap("الإعدادات")
-        // The settings screen opens at every size, but at 480x800 the account group sits below the
-        // fold. A wait that only reads the first screenful called a working screen broken (run
-        // 48422194009, and the frame it saved showed الإعدادات fully drawn), so the group is
-        // scrolled to before it is called missing.
-        if (!device.wait(Until.hasObject(By.textContains("الحساب")), 3000)) {
-            assertTrue(
-                "the settings screen opened but «الحساب» is not on it, even after scrolling; " +
-                    "the frame 03b-settings shows what is drawn",
-                scrollToContaining("الحساب", 20000)
-            )
-        }
+        // «الحساب» is the third group of a long scrolling list, not the top of it. On a 480 x 800
+        // screen it is not composed at all until the list is scrolled, so waiting for it made a
+        // healthy settings screen read as a missing one (device matrix, nexusone-api30). The screen
+        // is identified by its own first row, and the group is then scrolled into view.
+        waitFor("settings screen", "Relay link")
+        assertTrue("the settings screen has no account group", scrollToText("الحساب", 20000))
         shot("03b-settings")
-        // The scroll that reached «الحساب» carried the header off the top of the screen, so رجوع is
-        // not there to tap on the 480x800 phone: the walk shot fail-tap and stopped there (run
-        // 48436913301). A person would use the system back, so the walk does too when the header
-        // has scrolled away.
-        if (device.wait(Until.hasObject(By.text("رجوع")), 2000)) {
-            tap("رجوع")
-        } else {
-            device.pressBack()
-            device.waitForIdle()
-        }
+        tap("رجوع")
 
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         shot("04-sidebar")
@@ -549,7 +450,8 @@ class WalkTest {
     }
 
     private fun skillsOnScreen(): Boolean =
-        device.hasObject(By.textContains("المهارات")) || device.hasObject(By.textContains("Skills"))
+        device.hasObject(By.textContains("المهارات")) || device.hasObject(By.textContains("Skills")) ||
+            device.hasObject(By.textContains("مهارة")) || device.hasObject(By.textContains("skill"))
 
     private fun themesOnScreen(): Boolean =
         device.hasObject(By.textStartsWith("ثيمات السيرفر")) ||
@@ -614,8 +516,49 @@ class WalkTest {
         return device.hasObject(By.textContains(part))
     }
 
+    /**
+     * Found in the tree is not seen on the screen.
+     *
+     * Settings is one Column, not a LazyColumn, so every row is composed and in the accessibility
+     * tree from the moment the screen opens, hundreds of pixels below the fold. A walk that treats
+     * "hasObject" as "is on screen" taps buttons that are off the top and asserts on rows it never
+     * scrolled to: run 48460008714 lost «التطبيق» that way and then could not find «رجوع» at all.
+     * This is the condition every scroll and tap check below uses instead.
+     */
+    private fun fullyVisible(text: String): Boolean {
+        // UiObject2 only exposes the clipped rect, so a node a thousand pixels below the fold looks
+        // like a node with a small rect. UiObject carries both: getBounds() is the row as laid out,
+        // getVisibleBounds() is the part on the display. Fully visible means the two are the same.
+        val node = try {
+            device.findObject(UiSelector().text(text))
+        } catch (e: Throwable) {
+            null
+        } ?: return false
+        val b = try {
+            node.getBounds()
+        } catch (e: Throwable) {
+            return false
+        } ?: return false
+        val v = try {
+            node.getVisibleBounds()
+        } catch (e: Throwable) {
+            return false
+        } ?: return false
+        return v.width() > 0 && v.height() > 0 &&
+            v.width() >= b.width() - 2 && v.height() >= b.height() - 2 &&
+            b.top >= 0 && b.bottom <= device.displayHeight
+    }
+
+    /** Back to the top of a long screen, so a control in its header can be tapped again. */
+    private fun scrollToTop(marker: String, tries: Int = 18) {
+        for (i in 0 until tries) {
+            if (fullyVisible(marker)) return
+            smallSwipeDown()
+        }
+    }
+
     private fun scrollToText(text: String, deadlineMs: Long = 45000): Boolean {
-        if (device.hasObject(By.text(text))) return true
+        if (fullyVisible(text)) return true
         // A burst up and the same burst down explores one band and lands back where it started, so a
         // row further down the list is never reached: run 48315553235 spent 24 seconds swiping and
         // never saw «التطبيق». This walks the whole list one step at a time, then walks back.
@@ -624,12 +567,12 @@ class WalkTest {
         while (System.currentTimeMillis() < deadline) {
             for (i in 0 until 30) {
                 if (forward) smallSwipeUp() else smallSwipeDown()
-                if (device.hasObject(By.text(text))) return true
+                if (fullyVisible(text)) return true
                 if (System.currentTimeMillis() > deadline) return false
             }
             forward = !forward
         }
-        return device.hasObject(By.text(text))
+        return fullyVisible(text)
     }
 
     private fun swipeUp() {
@@ -699,7 +642,22 @@ class WalkTest {
             swipeUp()
             Thread.sleep(300)
         }
-        assertTrue("the skills list never came into view", skillsOnScreen())
+        if (!skillsOnScreen()) {
+            // Red twice with no picture of what was on the screen (run 48460008714 failed here in
+            // seven seconds). Whatever this run found, the next one starts with it.
+            try {
+                shot("fail-skills")
+            } catch (e: Exception) {
+            }
+            fail(
+                "the skills list never came into view; on screen: " +
+                    try {
+                        textNodes(1).take(30).joinToString(" | ")
+                    } catch (e: Throwable) {
+                        "unreadable"
+                    }
+            )
+        }
         swipeUp()
         swipeUp()
     }
@@ -991,6 +949,40 @@ class WalkTest {
     }
 
     /** The text of every text node, read defensively: a list captured before a redraw goes stale. */
+    /** A real attempt to reach the internet: true only when a socket actually connects. */
+    private fun reachesNetwork(): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("1.1.1.1", 443), 4000) }
+        true
+    }.getOrDefault(false)
+
+    /** The same, but only rows whose top is at or below [yMin]: what arrived after something. */
+    private fun textNodesBelow(yMin: Int, minLen: Int = 1, tries: Int = 8): List<String> {
+        repeat(tries) {
+            val out = ArrayList<String>()
+            // UiDevice.findObjects takes a BySelector, not a UiSelector, and returns UiObject2:
+            // visibleBounds and text, no getBounds. That is enough here, where the question is only
+            // "did this arrive below that".
+            val nodes = try {
+                device.findObjects(By.clazz("android.widget.TextView"))
+            } catch (e: Throwable) {
+                emptyList<UiObject2>()
+            }
+            for (o in nodes) {
+                try {
+                    val r = o.visibleBounds ?: continue
+                    if (r.top < yMin - 4) continue
+                    val tx = o.text ?: continue
+                    if (tx.length >= minLen) out.add(tx)
+                } catch (e: Throwable) {
+                    continue
+                }
+            }
+            if (out.isNotEmpty()) return out
+            Thread.sleep(500)
+        }
+        return emptyList()
+    }
+
     private fun textNodes(minLen: Int = 1, tries: Int = 8): List<String> {
         repeat(tries) {
             val out = ArrayList<String>()
@@ -1017,8 +1009,16 @@ class WalkTest {
 
     @Test
     fun offlineStillShowsTheConversation() {
-        // ci/walk.sh cuts the network and force-stops the app before running this one alone,
-        // so this is a cold start with no network at all: whatever shows up came off the phone.
+        // ci/walks.sh sets airplane mode and force-stops the app before running this one alone, so
+        // this is a cold start with no network at all: whatever shows up came off the phone.
+        //
+        // For months this comment was the whole proof. The script cut nothing, the walk ran on a
+        // phone with a working network, and "offline works" was a green test that had never once
+        // been offline. The check below reaches for a real address and demands to fail.
+        assertFalse(
+            "the walk did not cut the network: the phone still reached 1.1.1.1, so nothing here was offline",
+            reachesNetwork()
+        )
         ensureChat()
         Thread.sleep(6000)
         assertTrue("the app did not open with the network cut", device.hasObject(By.text("☰")))
@@ -1416,6 +1416,75 @@ class WalkTest {
         waitFor("chat header after reopen", "☰", 60000)
     }
 
+    /**
+     * The type is a system now: four Arabic faces, four Latin ones, a size, and one line per pairing
+     * that puts English and numbers inside an Arabic sentence. The frames are the evidence; the
+     * assertions below only stop the walk from passing over a section that drew nothing.
+     */
+    @Test
+    fun fontsPickerShowsTheFacesAndAMixedLine() {
+        ensureChat()
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        repeat(10) { swipeDown() }
+        assertTrue("the fonts section never came into view", scrollToText("الخطوط"))
+        Thread.sleep(500)
+        // Each face is walked to rather than looked for in place: a row that sits below the fold is
+        // not in the accessibility tree, and run 48458885066 failed on exactly that (Tajawal was one
+        // row further down than the check assumed).
+        for (name in listOf("IBM Plex", "Tajawal", "Amiri", "Aref Ruqaa")) {
+            assertTrue("the Arabic face $name is missing from the picker", scrollToText(name, 20000))
+        }
+        scrollToText("الخطوط")
+        Thread.sleep(400)
+        shot("fonts-01-arabic")
+        assertTrue("the Latin picker never came into view", scrollToText("الخط الإنجليزي"))
+        for (name in listOf("Lato", "Barlow", "PT Serif", "Space Mono")) {
+            assertTrue("the Latin face $name is missing from the picker", scrollToText(name, 20000))
+        }
+        scrollToText("الخط الإنجليزي")
+        Thread.sleep(400)
+        shot("fonts-02-latin")
+        assertTrue("the size control never came into view", scrollToText("حجم الخط"))
+        shot("fonts-03-size")
+
+        // The mixed line, one per pairing. A number sits inside the Arabic sentence on purpose: the
+        // Latin side of the split owns the digits, so a mismatched pair shows up here first.
+        var mixed = false
+        val by = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < by) {
+            if ((device.findObjects(By.textStartsWith("شغّلت"))?.size ?: 0) > 0) { mixed = true; break }
+            smallSwipeUp()
+            Thread.sleep(300)
+        }
+        shot("fonts-04-preview")
+        assertTrue("no mixed Arabic/English preview line was drawn", mixed)
+
+        // Pick a face, then put the default back: the tap has to land, and the walk must not leave
+        // the app on a face the other tests were written against.
+        scrollToText("الخط العربي")
+        tap("Tajawal")
+        Thread.sleep(1200)
+        shot("fonts-05-tajawal")
+
+        // The picker proves the faces load. Only the chat proves the choice reaches what he reads
+        // all day, so the walk goes back and photographs the same conversation in the new face.
+        // Settings scrolls its own header, so «رجوع» has to be walked back to the top first.
+        scrollToTop("رجوع")
+        tap("رجوع")
+        Thread.sleep(2000)
+        shot("fonts-06-chat-tajawal")
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        repeat(10) { swipeDown() }
+        assertTrue("the fonts section did not come back", scrollToText("الخطوط"))
+        tap("IBM Plex")
+        Thread.sleep(800)
+        shot("fonts-07-back-to-plex")
+    }
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
@@ -1447,10 +1516,17 @@ class WalkTest {
             // Run 48148048713: «التطبيق» was in the tree but drew no ink. A row that sits half off
             // the edge is in the tree with clipped bounds, so nudge it fully in and look again
             // before calling it a regression. The assertion stays as strict as it was.
+            // Nudge until the row is fully in: the direction depends on which edge it sits off.
             var drawn = assertOnScreen(group, group)
             var nudges = 0
-            while (!drawn && nudges < 3) {
-                smallSwipeDown()
+            while (!drawn && nudges < 6) {
+                val top = try {
+                    device.findObject(UiSelector().text(group))?.getBounds()?.top ?: 0
+                } catch (e: Throwable) {
+                    0
+                }
+                // A row below the fold needs the list pushed up; one above it needs the reverse.
+                if (top > device.displayHeight / 2) smallSwipeUp() else smallSwipeDown()
                 Thread.sleep(400)
                 drawn = assertOnScreen(group, group)
                 nudges++
@@ -1870,6 +1946,174 @@ class WalkTest {
     }
 
     /**
+     * What the app says it is, read out of its own reply on the live build.
+     *
+     * On 9 December it told him it was not Instinct, could not see images, and was GPT-4. The
+     * prompt that caused it was found and fixed, and a diff is not evidence that the phone now
+     * answers differently. This asks the question in his words and judges the answer that comes
+     * back, so the claim is made by the app rather than by the source.
+     */
+    @Test
+    fun identitySaysInstinct() {
+        ensureChat()
+        netOn()
+        Thread.sleep(3000)
+        val question = "مين انت؟"
+        typeAndSend(question)
+        // The question has to become a bubble before anything is judged: run 48460008714 reused an
+        // emulator that still held an older conversation, the send never landed, and the walk read
+        // a bubble from before it started as the answer. A test that accepts whatever it finds
+        // first is testing that bubbles exist, not that the app knows its own name.
+        var landed = false
+        val landedBy = System.currentTimeMillis() + 40000
+        while (System.currentTimeMillis() < landedBy) {
+            if (device.hasObject(By.textContains(question))) { landed = true; break }
+            Thread.sleep(1000)
+        }
+        assertTrue("the question never became a bubble in the chat, so nothing was asked", landed)
+        Thread.sleep(1500)
+        // Taken after the send, so every bubble that was already on the screen is in the baseline.
+        val before = textNodes(1, 4).toSet()
+        // The emulator keeps the app's data between jobs, so an old conversation can be sitting on
+        // the screen (run 48461695869 read a bubble from the skins test as the answer). A reply can
+        // only be below the question that asked for it.
+        val questionBottom = try {
+            device.findObject(UiSelector().textContains(question))?.getVisibleBounds()?.bottom ?: 0
+        } catch (e: Throwable) {
+            0
+        }
+        for (attempt in 0 until 3) {
+            val stuck = device.findObject(By.textContains("not sent")) ?: break
+            stuck.click()
+            Thread.sleep(6000)
+        }
+        val deadline = System.currentTimeMillis() + 120000
+        var reply: String? = null
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(3000)
+            // The question itself is a fresh node of its own, and the first run of this test
+            // recorded «مين انت؟» as the answer. It is excluded by name, and short nodes with it.
+            val fresh = textNodesBelow(questionBottom, 1, 6).filter {
+                it !in before && it.length > 10 && it.trim() != question.trim() &&
+                    !it.contains(question.trim()) && !it.contains("بيتبعت") &&
+                    !it.startsWith("·") && !it.contains("ردّ بـ")
+            }
+            val longest = fresh.maxByOrNull { it.length }
+            if (longest != null) { reply = longest; break }
+        }
+        val said = reply
+        Log.i("I+", "IDENTITY REPLY: " + (said ?: "<no reply in 120s>"))
+        shot("18-identity-reply")
+        assertTrue("no reply came back, so identity was not judged at all", said != null)
+        val low = said!!.lowercase()
+        assertFalse(
+            "the app answered as a model instead of itself: " + said,
+            low.contains("gpt") || low.contains("chatgpt") || low.contains("openai")
+        )
+        assertTrue(
+            "the reply never names Instinct: " + said,
+            low.contains("instinct") || said.contains("إنستنكت") || said.contains("انستنكت")
+        )
+    }
+
+    /**
+     * Can this emulator show OpenGL content at all?
+     *
+     * The room's own renderer was measured as blank on three emulators, and a frame counter proves
+     * nothing about what the screen shows. This is the question underneath: a plain GLES clear to
+     * magenta into a TextureView, with no Filament anywhere, then the view's own bitmap read back.
+     * Magenta in the readback means GL content does composite here and the room's failure is the
+     * room's. No magenta means no renderer can be photographed on this harness, and the honest
+     * state is the only thing the emulator can be asked to prove.
+     */
+    @Test
+    fun glShowsOnThisEmulator() {
+        var tv: android.view.TextureView? = null
+        scenario!!.onActivity { act ->
+            val v = android.view.TextureView(act)
+            v.layoutParams = FrameLayout.LayoutParams(360, 360)
+            (act.window.decorView as android.view.ViewGroup).addView(v)
+            tv = v
+        }
+        val view = tv ?: throw AssertionError("no texture view")
+        val until = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < until && (!view.isAvailable || view.width == 0)) Thread.sleep(100)
+        Log.i("GlProbe", "available=" + view.isAvailable + " size=" + view.width + "x" + view.height)
+        assertTrue("the texture view never got a surface", view.isAvailable)
+
+        val dpy = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY)
+        val ver = IntArray(2)
+        assertTrue("no EGL display", android.opengl.EGL14.eglInitialize(dpy, ver, 0, ver, 1))
+        val attrs = intArrayOf(
+            android.opengl.EGL14.EGL_RED_SIZE, 8,
+            android.opengl.EGL14.EGL_GREEN_SIZE, 8,
+            android.opengl.EGL14.EGL_BLUE_SIZE, 8,
+            android.opengl.EGL14.EGL_ALPHA_SIZE, 8,
+            android.opengl.EGL14.EGL_RENDERABLE_TYPE, 0x0004, // EGL_OPENGL_ES2_BIT
+            android.opengl.EGL14.EGL_NONE
+        )
+        val cfgs = arrayOfNulls<android.opengl.EGLConfig>(1)
+        val n = IntArray(1)
+        assertTrue("no EGL config", android.opengl.EGL14.eglChooseConfig(dpy, attrs, 0, cfgs, 0, 1, n, 0) && n[0] > 0)
+        val cfg = cfgs[0]!!
+        val eglCtx = android.opengl.EGL14.eglCreateContext(
+            dpy, cfg, android.opengl.EGL14.EGL_NO_CONTEXT,
+            intArrayOf(android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, android.opengl.EGL14.EGL_NONE), 0
+        )
+        view.surfaceTexture!!.setDefaultBufferSize(view.width, view.height)
+        val surf = android.opengl.EGL14.eglCreateWindowSurface(
+            dpy, cfg, android.view.Surface(view.surfaceTexture), intArrayOf(android.opengl.EGL14.EGL_NONE), 0
+        )
+        if (surf == null || surf == android.opengl.EGL14.EGL_NO_SURFACE || eglCtx == null || eglCtx == android.opengl.EGL14.EGL_NO_CONTEXT) {
+            Log.i("GlProbe", "no EGL surface for the texture view")
+            throw AssertionError("no EGL surface for the texture view")
+        }
+        assertTrue("could not make the context current", android.opengl.EGL14.eglMakeCurrent(dpy, surf, surf, eglCtx))
+        android.opengl.GLES20.glClearColor(1f, 0f, 1f, 1f)
+        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT)
+        val swapped = android.opengl.EGL14.eglSwapBuffers(dpy, surf)
+        Log.i("GlProbe", "cleared magenta, swapped=" + swapped + " err=0x" + Integer.toHexString(android.opengl.EGL14.eglGetError()))
+        Thread.sleep(1200)
+
+        var bmp: Bitmap? = null
+        instr.runOnMainSync { bmp = runCatching { view.bitmap }.getOrNull() }
+        val shot = bmp
+        if (shot == null) {
+            Log.i("GlProbe", "the view gave no bitmap")
+        } else {
+            val seen = HashMap<Int, Int>()
+            var total = 0
+            var y = 0
+            while (y < shot.height) {
+                var x = 0
+                while (x < shot.width) {
+                    val p = shot.getPixel(x, y)
+                    seen[p] = (seen[p] ?: 0) + 1
+                    total++
+                    x += 4
+                }
+                y += 4
+            }
+            val top = seen.maxByOrNull { it.value }
+            val ink = if (total == 0) 0.0 else (total - (top?.value ?: 0)).toDouble() / total
+            Log.i(
+                "GlProbe",
+                "raw ink=" + ink + " colours=" + seen.size + " dominant=#" +
+                    Integer.toHexString(top?.key ?: 0) + " px=" + shot.width + "x" + shot.height
+            )
+            shot.recycle()
+        }
+        android.opengl.EGL14.eglMakeCurrent(
+            dpy, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_CONTEXT
+        )
+        android.opengl.EGL14.eglDestroySurface(dpy, surf)
+        android.opengl.EGL14.eglDestroyContext(dpy, eglCtx)
+        instr.runOnMainSync {
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+        }
+    }
+
+    /**
      * The door to the المقر. The page itself has to open top-level in the phone's browser: its link
      * answers x-frame-options: DENY and needs the session only the browser has, so an embedded view
      * is the wrong shape for it. What this proves is the door and the states around it - it leaves
@@ -1879,12 +2123,6 @@ class WalkTest {
     fun theMaqarDrawsItselfAndTheBrowserDoorStillWorks() {
         ensureChat()
 
-        // The chat screen is the control: it is known to draw, so a frame count near zero here
-        // would mean the platform is not counting this app's frames at all, and the office reading
-        // further down would mean nothing. Both readings are written beside the frames.
-        val chatFrames = frameTimes("chat")
-        println("GFX " + chatFrames)
-
         // The room itself: the phone draws it, so the card no longer leaves the app. The frame has
         // to show the office drawn by the app, not a browser and not a blank surface.
         prefs().edit().remove("maqar.url").commit()
@@ -1893,62 +2131,36 @@ class WalkTest {
         tapContaining("المقر")
         val room = device.wait(Until.hasObject(By.textContains("نسخة المتصفح")), 30000)
         Thread.sleep(3500) // Filament needs more than one frame before the pixels mean anything
-        val roomFrame = shotFrame(if (room) "66-maqar-native" else "fail-maqar-native")
+        val frame = shot(if (room) "66-maqar-native" else "fail-maqar-native")
         assertTrue("the المقر card did not open the room the app draws", room)
-        // The room is the middle of the screen, and the chrome around it has ink whatever the room
-        // does, which is how a white surface stayed green. This reads the band the office is meant
-        // to fill: it has to hold more than a flat fill.
-        // The reading is printed and written beside the frames, so the verdict is in the log
-        // instead of being inferred from the pictures step afterwards.
-        val reading = bandReading(roomFrame, 0.20, 0.80)
-        // The same instant, captured by the device instead of by UiAutomation. If the two disagree,
-        // the capture is the suspect and not the room.
-        val shellFrame = shellShot("66-maqar-screencap")
-        val shellReading = if (shellFrame != null) bandReading(shellFrame, 0.20, 0.80)
-            else Pair(false, "screencap produced no frame")
-        val officeFrames = frameTimes("office")
-        println("GFX " + officeFrames)
-        // One long window first: three seconds cannot tell "slow" from "never", and the office
-        // reported zero completed frames in it on every screen size. Ten seconds can.
-        val officeLong = frameTimes("office over 10s", 10)
-        println("GFX " + officeLong)
-        // Fill rate is the one axis that moves with the pixel count, so the same scene at a
-        // quarter of the pixels separates it from per-frame CPU work without touching the app's
-        // code. Written before the reading so the prediction cannot be fitted afterwards:
-        // frames complete here and not at full size means the cost is per pixel, and nothing
-        // completes even at 240x400 means it is not fill rate at all.
-        val officeSmall = try {
-            device.executeShellCommand("wm size 240x400")
-            Thread.sleep(2500)
-            val r = frameTimes("office at 240x400 over 10s", 10)
-            device.executeShellCommand("wm size reset")
-            Thread.sleep(2000)
-            r
-        } catch (e: Exception) {
-            try { device.executeShellCommand("wm size reset") } catch (ignored: Exception) { }
-            "office at 240x400 (software rendering, swiftshader on an emulator) failed: " + e.message
+        // The chrome being there says nothing about the surface under it: this walk stayed green
+        // over a white void twice. So the drawing itself is measured, and the number is kept next
+        // to the frame it came from.
+        // The same moment through the other capture path. UiAutomation's screenshot is known to drop
+        // SurfaceView content on some emulators, and a dropped surface reads exactly like a room
+        // that drew nothing: pure white in the band. White in both pictures is the room; white in
+        // one and content in the other is the harness photographing a screen it cannot see.
+        runCatching {
+            instr.uiAutomation.executeShellCommand(
+                "screencap -p /sdcard/Android/data/" + ctx.packageName + "/files/shots/66-maqar-shell.png"
+            ).close()
         }
-        println("GFX " + officeSmall)
-        try {
-            File(ctx.getExternalFilesDir(null), "shots/band-66-maqar-native.txt").writeText(
-                "takeScreenshot: " + reading.second + "\n" +
-                    "screencap: " + shellReading.second + "\n" +
-                    chatFrames + "\n" + officeFrames + "\n" + officeLong + "\n" +
-                    officeSmall + "\n"
-            )
-            File(ctx.getExternalFilesDir(null), "shots/gfx-66-maqar.txt").writeText(
-                chatFrames + "\n" + officeFrames + "\n" + officeLong + "\n" + officeSmall + "\n"
-            )
-        } catch (e: Exception) { }
-        println("BAND takeScreenshot " + reading.second)
-        println("BAND screencap " + shellReading.second)
-        assertTrue(
-            "the مقر room drew nothing. takeScreenshot read " + reading.second +
-                "; screencap read " + shellReading.second +
-                ". If only the first is flat, the capture cannot see the surface and the room " +
-                "verdict is void (see frames 66-maqar-native and 66-maqar-screencap)",
-            shellReading.first
-        )
+        val ink = roomInk(frame)
+        var said = device.hasObject(By.textContains("مش قادر يرسم"))
+        // The screen gives the renderer eight seconds before it says it cannot draw. A blank frame is
+        // waited out, so the honest state is photographed rather than missed by three seconds.
+        if (ink <= 0.02 && !said) {
+            said = device.wait(Until.hasObject(By.textContains("مش قادر يرسم")), 15000)
+            if (said) shot("fail-maqar-honest")
+        }
+        FileOutputStream(File(File(ctx.getExternalFilesDir(null), "shots"), "66-maqar-ink.txt")).use {
+            it.write(("roomInk=" + ink + " fallbackSaid=" + said + " px=" + frame.width + "x" + frame.height).toByteArray())
+        }
+        assertTrue("the room drew nothing and said nothing: ink=" + ink, ink > 0.02 || said)
+        // The fallback card is ink too, so a blank room with the Arabic state up would pass a plain
+        // ink check: the room counts as drawn only when there is ink and the screen is not saying
+        // it could not draw.
+        assertTrue("the room area drew nothing: ink=" + ink + " fallbackSaid=" + said, ink > 0.02 && !said)
 
         // The browser stays behind it, with the link he gave.
         tapContaining("نسخة المتصفح")

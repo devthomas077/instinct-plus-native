@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +77,9 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             .fillMaxSize()
             .background(Bg)
             .verticalScroll(rememberScrollState())
+            // The last row of settings sat under the system bar: the frame showed the bottom of
+            // the screen clipped, and a phone with gesture navigation clips it the same way.
+            .navigationBarsPadding()
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -386,6 +390,108 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             else "The theme and the server themes are in More → Appearance.",
             color = TextDim, fontSize = 11.sp
         )
+
+        // ---- الخطوط: كل عائلة جوه التطبيق، ومفيش حاجة بتتحمل وقت التشغيل ----
+        Text(
+            if (lang == "ar") "الخطوط" else "Fonts",
+            color = TextMain, fontSize = 15.sp,
+            modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+        )
+        Text(if (lang == "ar") "الخط العربي" else "Arabic face", color = TextDim, fontSize = 12.sp)
+        for (face in ArabicFaces) {
+            val on = FontArabic == face.id
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        // The Latin partner follows the Arabic pick unless he has chosen otherwise,
+                        // which is what keeps a fresh install looking deliberate.
+                        applyFonts(face.id, partnerLatin(face.id), FontSizeStep)
+                        Prefs.put(ctx, "font.arabic", face.id)
+                        Prefs.put(ctx, "font.latin", partnerLatin(face.id))
+                    }
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (on) "●" else "○", color = if (on) Accent else TextDim, fontSize = 12.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    face.label, fontFamily = face.family,
+                    color = if (on) Accent else TextMain, fontSize = 17.sp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(face.hint, color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("أبجد هوّز", fontFamily = face.family, color = TextDim, fontSize = 15.sp)
+            }
+        }
+        Text(
+            if (lang == "ar") "الخط الإنجليزي" else "Latin face",
+            color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+        )
+        for (face in LatinFaces) {
+            val on = FontLatin == face.id
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        applyFonts(FontArabic, face.id, FontSizeStep)
+                        Prefs.put(ctx, "font.latin", face.id)
+                    }
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (on) "●" else "○", color = if (on) Accent else TextDim, fontSize = 12.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    face.label, fontFamily = face.family,
+                    color = if (on) Accent else TextMain, fontSize = 16.sp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(face.hint, color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("Instinct 1.67", fontFamily = face.family, color = TextDim, fontSize = 14.sp)
+            }
+        }
+        Text(
+            if (lang == "ar") "حجم الخط" else "Type size",
+            color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((step, label) in listOf(
+                0 to (if (lang == "ar") "صغير" else "Small"),
+                1 to (if (lang == "ar") "عادي" else "Normal"),
+                2 to (if (lang == "ar") "كبير" else "Large")
+            )) {
+                val on = FontSizeStep == step
+                Text(
+                    label,
+                    color = if (on) Accent else TextDim,
+                    fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            applyFonts(FontArabic, FontLatin, step)
+                            Prefs.put(ctx, "font.size", step.toString())
+                        }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                )
+            }
+        }
+        // The proof that the pair works: one sentence with English inside it, drawn once per pair.
+        Text(
+            if (lang == "ar") "معاينة: سطر عربي فيه إنجليزي، لكل زوج" else "Preview: one mixed line per pairing",
+            color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+        )
+        for (face in ArabicFaces) {
+            Text(
+                mixed("شغّلتُ GPT-4 على 3 أجهزة، 12 من 20", face.latin),
+                fontFamily = face.family, color = TextMain, fontSize = 14.sp,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            )
+        }
 
         // ---- الصوت: how his own answers sound, kept inside التطبيق so there are still three groups ----
         Text(

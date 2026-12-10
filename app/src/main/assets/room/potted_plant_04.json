@@ -1,0 +1,13 @@
+{
+ "id": "potted_plant_04",
+ "vertices": 26787,
+ "triangles": 8929,
+ "size": [
+  0.7533,
+  1.2,
+  0.8289
+ ],
+ "colour": "0xFF3E7C4A",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/potted_plant_04/potted_plant_04_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

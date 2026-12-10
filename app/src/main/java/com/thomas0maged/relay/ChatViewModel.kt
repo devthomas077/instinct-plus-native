@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.thomas0maged.relay.data.AgentLoop
+import com.thomas0maged.relay.data.Turn
 import com.thomas0maged.relay.data.Perf
 import com.thomas0maged.relay.data.AgentResult
 import com.thomas0maged.relay.data.AgentStep
@@ -672,7 +673,10 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
                 replyLanguage = lang.value
             )
             val result = try {
-                loop.run(q, { agentStop }, { step -> _agentSteps.value = _agentSteps.value + step })
+                val history = repo.messages.value
+                    .filter { !it.deleted && it.body.isNotBlank() }
+                    .map { Turn(fromUser = it.direction == "in", text = it.body) }
+                loop.run(q, { agentStop }, { step -> _agentSteps.value = _agentSteps.value + step }, history)
             } catch (e: Throwable) {
                 AgentResult.Stopped("وقفت بخطأ: " + (e.message ?: e.javaClass.simpleName), _agentSteps.value)
             }

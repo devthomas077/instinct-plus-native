@@ -174,7 +174,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
                     BasicTextField(
                         value = mine,
                         onValueChange = { mine = it },
-                        textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                        textStyle = fieldStyle(14, TextMain),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -217,7 +217,7 @@ fun RoomScreen(lang: String, onBack: () -> Unit) {
                     BasicTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        textStyle = TextStyle(fontSize = 14.sp, color = TextMain),
+                        textStyle = fieldStyle(14, TextMain),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

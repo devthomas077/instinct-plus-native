@@ -1,0 +1,13 @@
+{
+ "id": "plastic_monobloc_chair_01",
+ "vertices": 10068,
+ "triangles": 3356,
+ "size": [
+  0.6201,
+  0.85,
+  0.6063
+ ],
+ "colour": "0xFF3E4248",
+ "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
+ "licence": "CC0 (Poly Haven)"
+}

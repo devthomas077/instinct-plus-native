@@ -119,7 +119,6 @@ dependencies {
     implementation("com.aallam.openai:openai-client:4.2.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer:0.34.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.34.0")
-    implementation("dev.snipme:highlights:1.0.0")
     implementation("app.cash.sqldelight:runtime:2.1.0")
     implementation("app.cash.sqldelight:android-driver:2.1.0")
     implementation("com.halilibo.compose-richtext:richtext-commonmark:1.0.0-alpha02")

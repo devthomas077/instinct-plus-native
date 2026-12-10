@@ -50,6 +50,21 @@ adb shell am instrument -w -r -e class "$PKG.LinkGateTest#aRightLinkOpensTheChat
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" > link.txt || true
 snap 01-start
 
+# The offline walk has to run with the phone actually offline. It said so in a comment for months
+# while the script never cut anything, so the walk was green on a phone with a working network.
+# Airplane mode is set here, checked here, and checked again inside the test itself.
+if [ "$NAME" = "offline" ]; then
+  adb shell cmd connectivity airplane-mode enable || adb shell svc wifi disable || true
+  sleep 5
+  echo "airplane_mode_on=$(adb shell settings get global airplane_mode_on | tr -d '\r')"
+  if adb shell ping -c 1 -W 3 1.1.1.1 > /dev/null 2>&1; then
+    echo "::error::the phone still reached the network after airplane mode was set"
+    exit 1
+  fi
+  echo "network is off: ping to 1.1.1.1 failed"
+  adb shell am force-stop "$PKG" || true
+fi
+
 set +e
 for m in $METHODS; do
   echo "== $m"
