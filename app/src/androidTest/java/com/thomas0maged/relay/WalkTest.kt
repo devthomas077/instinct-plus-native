@@ -2083,7 +2083,7 @@ class WalkTest {
             )
             return
         }
-        val low = said.lowercase()
+        val low = said!!.lowercase()
         assertFalse(
             "the app answered as a model instead of itself: " + said,
             low.contains("gpt") || low.contains("chatgpt") || low.contains("openai")
