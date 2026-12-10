@@ -1508,6 +1508,59 @@ class WalkTest {
      * that puts English and numbers inside an Arabic sentence. The frames are the evidence; the
      * assertions below only stop the walk from passing over a section that drew nothing.
      */
+    /**
+     * Dump, not a verdict. The voice picker was searched for by a label taken from its own source
+     * and never came into view, and there are three different reasons that can be true: the label is
+     * not what is drawn, the row is below where the scroll reaches, or the row is not drawn at all.
+     * So this walk scrolls to the bottom of settings and writes every text node with its bounds into
+     * the artifact, in order, and asserts nothing. The dump is the deliverable.
+     */
+    @Test
+    fun voicePickerTreeDump() {
+        ensureChat()
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        // The first dump was taken at the bottom of settings, and the bottom is the one place the
+        // picker cannot be: it is drawn above the voice models. So this walks to the group by its
+        // own name first, dumps there, and only then goes to the bottom. Two frames, and between
+        // them the whole group has been on screen.
+        val atGroup = scrollToText("الصوت", 20000)
+        Log.i("I+", "VOICE GROUP REACHED: " + atGroup)
+        Thread.sleep(700)
+        shot("voice-01-group")
+        dumpTextTree("voice-tree-group.txt")
+
+        repeat(30) { smallSwipeUp() }
+        Thread.sleep(800)
+        shot("voice-02-bottom")
+        dumpTextTree("voice-tree-bottom.txt")
+        // Nothing is asserted here on purpose: a dump that fails is a dump nobody can read.
+    }
+
+    /**
+     * Every text node on the display with the part of it that is actually visible, in tree order.
+     * The accessibility tree is the only place that says what was drawn: a row that exists in the
+     * source and never in this file was not drawn at all.
+     */
+    private fun dumpTextTree(fileName: String) {
+        val out = StringBuilder()
+        val nodes = try {
+            device.findObjects(By.clazz("android.widget.TextView"))
+        } catch (e: Throwable) {
+            emptyList<UiObject2>()
+        }
+        var i = 0
+        for (o in nodes) {
+            val t = try { o.text } catch (e: Throwable) { null } ?: continue
+            val r = try { o.visibleBounds } catch (e: Throwable) { null }
+            out.append(i++).append("\t").append(r ?: "no-bounds").append("\t").append(t).append("\n")
+        }
+        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(dir, fileName).writeText(out.toString())
+        Log.i("I+", "TEXT TREE " + fileName + ": " + out.length + " chars, " + i + " text nodes")
+    }
+
     @Test
     fun fontsPickerShowsTheFacesAndAMixedLine() {
         ensureChat()

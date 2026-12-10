@@ -29,7 +29,9 @@ object Models {
         /** Expected size in bytes, 0 when it is not pinned. */
         val bytes: Long,
         /** Lowercase hex SHA-256, empty when it is not pinned. */
-        val sha256: String
+        val sha256: String,
+        /** False for a file that is used as it arrives; true when it is an archive to unpack. */
+        val zip: Boolean = true
     )
 
     /** A voice he can pick, with the licence that was read before it was listed here. */
@@ -72,6 +74,44 @@ object Models {
         )
     )
 
+    /**
+     * The diacritizer: one ONNX model and the two vocabulary files it was exported with. Plain
+     * files rather than an archive, so each carries its own size and hash.
+     *
+     * Shakkala v3 by Ahmad Barqawi, MIT; the ONNX export is TigreGotico's and is output-identical
+     * to the original Keras model (~5.65% DER on their Arabic test split). The input is a fixed
+     * window of 315 character ids; the output is one diacritic class per character.
+     */
+    val tashkeelSpecs: List<Spec> = listOf(
+        Spec(
+            id = "shakkala_onnx",
+            fileName = "shakkala_v3.onnx",
+            bytes = 10_171_485L,
+            sha256 = "c9200aeebd2b4a31033f00dddd0feaca00c987a37130317ed5c52904cc3bec4c",
+            zip = false
+        ),
+        Spec(
+            id = "shakkala_vocab_in",
+            fileName = "input_vocab_to_int.json",
+            bytes = 1_261L,
+            sha256 = "002cbc004dacdf781595027dc34d32c0cbfd973a3da6ce33e5c81aa7871cfbb7",
+            zip = false
+        ),
+        Spec(
+            id = "shakkala_vocab_out",
+            fileName = "output_int_to_vocab.json",
+            bytes = 365L,
+            sha256 = "285de78b7fb33ed71b201b556d740fc5a0cf8c4d90bc7ab7e61eeb90d6ecda47",
+            zip = false
+        )
+    )
+
+    /** Downloads files that only work together; true when every one of them is in place. */
+    suspend fun fetchAll(ctx: Context, specs: List<Spec>): Boolean {
+        for (s in specs) if (!fetch(ctx, s)) return false
+        return true
+    }
+
     /** What speaks when he has not picked anything: the only licensed Arabic voice in the batch. */
     val defaultVoiceId: String = "ar_msa_miro_v2"
 
@@ -113,7 +153,11 @@ object Models {
 
     /** True when the archive is already unpacked and the engine can be pointed at it. */
     fun unpacked(ctx: Context, spec: Spec): Boolean =
-        File(dir(ctx, spec), "tokens.txt").exists()
+        if (!spec.zip) {
+            file(ctx, spec).exists()
+        } else {
+            File(dir(ctx, spec), "tokens.txt").exists()
+        }
 
     /**
      * Unpacks the archive that already passed its size and hash check. The archive stays on disk so
@@ -207,7 +251,7 @@ object Models {
             if (!part.renameTo(out)) throw IllegalStateException("الملف مش راضي يتسجل")
             // The archive is unpacked before it is called ready: a model he can see but the engine
             // cannot open is worse than one that is still downloading.
-            if (!unpack(ctx, spec)) throw IllegalStateException("فك الضغط فشل")
+            if (spec.zip && !unpack(ctx, spec)) throw IllegalStateException("فك الضغط فشل")
             state.value = State(id = spec.id, done = out.length(), total = out.length(), ready = true)
             true
         } catch (e: Exception) {

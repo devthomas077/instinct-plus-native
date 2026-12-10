@@ -123,7 +123,7 @@ jobs:
             methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
           # 4. Settings end to end, and the theme picker inside it.
           - name: settings
-            methods: "WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes WalkTest#fontsPickerShowsTheFacesAndAMixedLine"
+            methods: "WalkTest#voicePickerTreeDump WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes WalkTest#fontsPickerShowsTheFacesAndAMixedLine"
           # 5. The network cut mid-send, then back.
           - name: network
             methods: "WalkTest#offlineQueuesWhileTheNetworkIsOff WalkTest#queuedMessagesGoOutWhenTheNetworkReturns"
