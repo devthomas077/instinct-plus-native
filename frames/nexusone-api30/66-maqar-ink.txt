@@ -1,0 +1,1 @@
+roomInk=0.8664717348927875 fallbackSaid=false px=480x800
