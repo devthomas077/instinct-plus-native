@@ -1,0 +1,118 @@
+12-10 03:48:40.657  2324  2324 W dex2oat32: Accessing hidden method Landroid/view/ScrollCaptureSession;->getSurface()Landroid/view/Surface; (blacklist, linking, denied)
+12-10 03:48:40.657  2324  2324 W dex2oat32: Accessing hidden method Landroid/view/ScrollCaptureSession;->getSurface()Landroid/view/Surface; (blacklist, linking, denied)
+12-10 03:48:40.681  2324  2324 W dex2oat32: Accessing hidden method Landroid/graphics/Bitmap;->getHardwareBuffer()Landroid/hardware/HardwareBuffer; (blacklist, linking, denied)
+12-10 03:48:42.039  2358  2378 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:42.039  2358  2385 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:48:43.629  2358  2386 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:48:47.694  2358  2378 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:47.963  2358  2378 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:47.963  2358  2378 E Metadata: Google Play services missing or without correct permission.
+12-10 03:48:48.036   344   592 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10130 pid=2358
+12-10 03:48:51.293   344   355 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10131 pid=2440
+12-10 03:48:51.386   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.386   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.386   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:51.386   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:51.477   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.477   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:51.619   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.619   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:51.641   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.641   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:51.643   502  1189 W Gralloc4: allocator 3.x is not supported
+12-10 03:48:51.669   344   344 E Layer   : [Surface(name=Task=10)/@0x3347ca7 - animation-leash#0] No local sync point found
+12-10 03:48:51.669   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:48:52.151  2492  2513 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:52.159  2492  2524 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:48:52.167  2492  2513 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:52.179  2492  2513 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:52.179  2492  2513 E Metadata: Google Play services missing or without correct permission.
+12-10 03:48:54.732  2576  2595 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:54.732  2576  2603 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:48:54.752  2576  2601 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:48:54.850  2576  2595 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:54.864  2576  2595 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:48:54.864  2576  2595 E Metadata: Google Play services missing or without correct permission.
+12-10 03:48:55.771   502   645 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: com.google.android.wifi
+12-10 03:48:55.777   502   645 W system_server: Core platform API violation: Lsun/misc/Unsafe;->allocateInstance(Ljava/lang/Class;)Ljava/lang/Object; from /apex/com.android.wifi/javalib/service-wifi.jar using linking
+12-10 03:48:59.526   502   645 W LastMileLogger: Failed to open free_buffer pseudo-file: /sys/kernel/debug/tracing/instances/wifi/free_buffer: open failed: ENOENT (No such file or directory)
+12-10 03:49:06.436   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.436   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.436   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.436   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.473   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.473   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.486   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.486   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.510  2576  2601 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:49:06.553   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.553   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.659   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.659   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.686   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.686   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.719   344   344 E Layer   : [Surface(name=Task=12)/@0x87357c9 - animation-leash#0] No local sync point found
+12-10 03:49:06.719   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:06.729  2576  2595 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:06.765  2576  2595 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:06.765  2576  2595 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:13.119   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.119   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.119   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.119   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.170   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.170   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.186   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.186   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.266   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.266   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.266   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.266   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.321   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.321   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.403   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.403   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:13.440   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:13.440   344   344 E Layer   : [Surface(name=Task=15)/@0x7603124 - animation-leash#0] No local sync point found
+12-10 03:49:14.297  2732  2752 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:14.297  2732  2759 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:49:14.344  2732  2760 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-10 03:49:14.427  2732  2752 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:14.449  2732  2752 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:14.449  2732  2752 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:16.978  2732  2732 W Gralloc4: allocator 3.x is not supported
+12-10 03:49:23.135  2732  2732 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-10 03:49:24.464   344   591 W ServiceManager: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10100 pid=2833
+12-10 03:49:37.719   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.719   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.719   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.719   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.753   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.753   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.753   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.753   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.786   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.786   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.805   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.805   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.822   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.822   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.870   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.870   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.915   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.915   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:37.952   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:37.952   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:38.003   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:38.003   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:38.036   344   344 E Layer   : [Surface(name=Task=16)/@0xb4ea502 - animation-leash#0] No local sync point found
+12-10 03:49:38.036   344   344 E Layer   : [Surface(name=Task=1)/@0x2df4761 - animation-leash#0] No local sync point found
+12-10 03:49:40.601  3022  3043 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:40.603  3022  3050 E FirebaseMessaging: Google Play services missing or without correct permission.
+12-10 03:49:40.646  3022  3043 W FirebaseMessaging: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:40.667  3022  3043 W Metadata: Failed to find package android.content.pm.PackageManager$NameNotFoundException: com.google.android.gms
+12-10 03:49:40.667  3022  3043 E Metadata: Google Play services missing or without correct permission.
+12-10 03:49:48.731   502   534 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:49:49.035   502   537 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:49:52.937   502   534 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-10 03:49:53.190   502   537 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
