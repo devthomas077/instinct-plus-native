@@ -959,14 +959,17 @@ class WalkTest {
     private fun textNodesBelow(yMin: Int, minLen: Int = 1, tries: Int = 8): List<String> {
         repeat(tries) {
             val out = ArrayList<String>()
+            // UiDevice.findObjects takes a BySelector, not a UiSelector, and returns UiObject2:
+            // visibleBounds and text, no getBounds. That is enough here, where the question is only
+            // "did this arrive below that".
             val nodes = try {
-                device.findObjects(UiSelector().className("android.widget.TextView"))
+                device.findObjects(By.clazz("android.widget.TextView"))
             } catch (e: Throwable) {
-                emptyList<androidx.test.uiautomator.UiObject>()
+                emptyList<UiObject2>()
             }
             for (o in nodes) {
                 try {
-                    val r = o.getVisibleBounds() ?: continue
+                    val r = o.visibleBounds ?: continue
                     if (r.top < yMin - 4) continue
                     val tx = o.text ?: continue
                     if (tx.length >= minLen) out.add(tx)
