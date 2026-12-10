@@ -543,6 +543,40 @@ class WalkTest {
      * scrolled to: run 48460008714 lost «التطبيق» that way and then could not find «رجوع» at all.
      * This is the condition every scroll and tap check below uses instead.
      */
+    /**
+     * The text of the row the store says answers [question], or null while nothing does. This is the
+     * only pairing the app has: `quote_id` on an inbound row names the out row it answers. The screen
+     * has no direction information, so reading replies off it is how another walk's outgoing message
+     * in the same room was taken for an answer (runs 48477162389 and 48480321315).
+     */
+    private fun answeredText(question: String): String? {
+        val rows = try {
+            com.thomas0maged.relay.data.MessageStore(ctx).all()
+        } catch (e: Throwable) {
+            return null
+        }
+        val asked = rows.lastOrNull { it.isOut && it.body.trim() == question.trim() } ?: return null
+        return rows.lastOrNull { !it.isOut && it.quoteId == asked.id }?.body
+    }
+
+    /**
+     * An out row newer than [question] that this walk did not send: another writer is in the room, so
+     * any judgement about who answered what would be a guess. Returns its body, or null when the room
+     * is ours alone.
+     */
+    private fun foreignOutAfter(question: String): String? {
+        val rows = try {
+            com.thomas0maged.relay.data.MessageStore(ctx).all()
+        } catch (e: Throwable) {
+            return null
+        }
+        val asked = rows.lastOrNull { it.isOut && it.body.trim() == question.trim() } ?: return null
+        return rows.filter {
+            it.isOut && it.id != asked.id && it.body.trim() != question.trim() &&
+                (it.createdAt ?: "") > (asked.createdAt ?: "")
+        }.lastOrNull()?.body
+    }
+
     private fun fullyVisible(text: String): Boolean {
         // UiObject2 only exposes the clipped rect, so a node a thousand pixels below the fold looks
         // like a node with a small rect. UiObject carries both: getBounds() is the row as laid out,
@@ -1926,7 +1960,6 @@ class WalkTest {
             // A reply to the previous prompt can still be landing, and the first run of this test
             // counted one of those as prompt 0's answer. Let the thread go quiet first.
             Thread.sleep(8000)
-            val before = textNodes(1, 4).toSet()
             typeAndSend(prompt)
             for (attempt in 0 until 3) {
                 val stuck = device.findObject(By.textContains("not sent")) ?: break
@@ -1935,22 +1968,22 @@ class WalkTest {
             }
             val deadline = System.currentTimeMillis() + 120000
             var reply: String? = null
+            var foreign: String? = null
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(3000)
-                // The day-name answer starts with the same word as the question ("النهارده"), so
-                // dropping anything sharing the prompt's first characters threw away a real reply
-                // in run 48373077346. Only the prompt row itself is excluded now.
-                // Status chips (" · بيتبعت", "ردّ بـ gem:flashlite") are fresh text nodes too, and in
-                // run 48376701654 two of those were captured as answers. The answer is the longest
-                // fresh node that is not the prompt row and not one of the app's own status chips.
-                val fresh = textNodes(1, 6).filter {
-                    it !in before && it.length > 6 && it.trim() != prompt.trim() &&
-                        !it.contains(prompt.trim()) && !it.contains("بيتبعت") &&
-                        !it.startsWith("·") && !it.contains("ردّ بـ")
-                }
-                val longest = fresh.maxByOrNull { it.length }
-                if (longest != null) { reply = longest; break }
+                // Which row answered this prompt is a fact the store has and the screen does not.
+                // Run 48480321315 read two of another walk's outgoing prompts out of the room and
+                // called them replies, so the replies could not have been three different ones.
+                foreign = foreignOutAfter(prompt)
+                if (foreign != null) break
+                reply = answeredText(prompt)
+                if (reply != null) break
             }
+            assertTrue(
+                "another writer put a row in this room after the prompt, so this window cannot " +
+                    "judge it: " + (foreign ?: "").take(40),
+                foreign == null
+            )
             Log.i("I+", "PROMPT$i: " + prompt)
             Log.i("I+", "REPLY$i: " + (reply ?: "<no reply in 120s>"))
             shot("6" + i + "-prompt-reply")

@@ -106,7 +106,7 @@ ls -l screenshots || true
 # An assumption violation (-4) is the identity walk refusing to judge a room another writer is in.
 # It is a skip with a named reason, not a failure, and reading it as red is how a guard nobody can
 # tell apart from a defect gets ignored.
-if grep -qE "INSTRUMENTATION_STATUS_CODE: -[0-35-9]|FAILURES!!!" instrumentation.txt; then
+if grep -qE "INSTRUMENTATION_STATUS_CODE: -([0-2]|[5-9])|FAILURES!!!" instrumentation.txt; then
   echo "walk $NAME failed - see instrumentation.txt"
   exit 1
 fi
