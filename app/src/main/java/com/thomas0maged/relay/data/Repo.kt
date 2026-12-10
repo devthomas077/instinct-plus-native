@@ -153,7 +153,11 @@ open class Repo(context: Context) {
             m.direction == "out" && !m.deleted && !answered.contains(m.id) &&
                 ageMs(m.createdAt, now) > 20_000L
         }
-        for (m in waiting.take(5)) {
+        // The newest five, not the oldest. A room keeps the rows nothing ever answered, so asking
+        // about the first five asks the same dead questions for ever and the question just typed is
+        // never among them: its answer sits on the server and is never tied to it. Run 48494272231
+        // drew the answer on screen while the row it belonged to had no link at all.
+        for (m in waiting.takeLast(5)) {
             val o = try {
                 api.replyStatus(m.id)
             } catch (e: Exception) {
