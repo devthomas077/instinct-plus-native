@@ -204,7 +204,6 @@ private fun AskCard(
                 else -> reason = if (ar) "مفيش رد" else "No answer"
             }
         }
-        waitFor(j, text)
     }
 
     // Voice: the same microphone the chat uses, with the words landing in the field so a wrong
@@ -291,7 +290,7 @@ private fun AskCard(
                     textStyle = TextStyle(
                         color = TextMain,
                         fontSize = 15.sp,
-                        textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr
+                        style = TextStyle(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
                     )
                 )
             }
@@ -309,13 +308,13 @@ private fun AskCard(
                             answer,
                             color = TextMain,
                             fontSize = 14.sp,
-                            textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr
+                            style = TextStyle(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
                         )
                         partial.isNotBlank() -> Text(
                             partial,
                             color = TextDim,
                             fontSize = 14.sp,
-                            textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr
+                            style = TextStyle(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
                         )
                         thinking -> Text(
                             if (ar) "بيفكر…" else "Thinking…",
