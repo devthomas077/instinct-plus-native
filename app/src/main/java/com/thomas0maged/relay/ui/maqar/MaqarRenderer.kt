@@ -566,7 +566,10 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
         block(Size(0.46f, 0.42f, 0.46f), Position(p.x, 0.21f, p.z), 0xFF6E6A66.toInt())
         block(Size(0.62f, 0.90f, 0.62f), Position(p.x, 0.87f, p.z), 0xFF3E7C4A.toInt(), roughness = 0.7f)
     }
-    for (z in listOf(2.6f, 4.6f)) {
+    // One frame, on the far half of the east wall. The second one sat at z 2.6, which with this
+    // camera is a metre from the lens: it filled the middle of the frame with a brown slab and hid
+    // the meeting area behind it.
+    for (z in listOf(4.6f)) {
         block(Size(0.05f, 0.70f, 0.95f), Position(11.30f, 1.85f, z), 0xFF4D3533.toInt())
         block(Size(0.03f, 0.56f, 0.81f), Position(11.27f, 1.85f, z), 0xFFD9D2C8.toInt())
     }

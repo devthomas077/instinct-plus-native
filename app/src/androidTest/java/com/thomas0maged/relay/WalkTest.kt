@@ -1344,14 +1344,21 @@ class WalkTest {
         repeat(10) { swipeDown() }
         assertTrue("the fonts section never came into view", scrollToText("الخطوط"))
         Thread.sleep(500)
+        // Each face is walked to rather than looked for in place: a row that sits below the fold is
+        // not in the accessibility tree, and run 48458885066 failed on exactly that (Tajawal was one
+        // row further down than the check assumed).
         for (name in listOf("IBM Plex", "Tajawal", "Amiri", "Aref Ruqaa")) {
-            assertTrue("the Arabic face $name is missing from the picker", device.hasObject(By.text(name)))
+            assertTrue("the Arabic face $name is missing from the picker", scrollToText(name, 20000))
         }
+        scrollToText("الخطوط")
+        Thread.sleep(400)
         shot("fonts-01-arabic")
         assertTrue("the Latin picker never came into view", scrollToText("الخط الإنجليزي"))
         for (name in listOf("Lato", "Barlow", "PT Serif", "Space Mono")) {
-            assertTrue("the Latin face $name is missing from the picker", device.hasObject(By.text(name)))
+            assertTrue("the Latin face $name is missing from the picker", scrollToText(name, 20000))
         }
+        scrollToText("الخط الإنجليزي")
+        Thread.sleep(400)
         shot("fonts-02-latin")
         assertTrue("the size control never came into view", scrollToText("حجم الخط"))
         shot("fonts-03-size")

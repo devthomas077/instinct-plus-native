@@ -20,10 +20,10 @@ data class MaqarCamera(
     // Pulled back and turned a little further east than the spec's section 9 view: at 13 m the
     // meeting table and its six chairs sat outside the frame, so the room read as a grid of desks
     // instead of one space with two areas.
-    val target: Vec3 = Vec3(6.4f, 0.5f, 4.6f),
-    val distance: Float = 15f,
-    val elevationDeg: Float = 34f,
-    val yawDeg: Float = -36f
+    val target: Vec3 = Vec3(6.9f, 0.5f, 4.4f),
+    val distance: Float = 15.5f,
+    val elevationDeg: Float = 36f,
+    val yawDeg: Float = -30f
 )
 
 /**
