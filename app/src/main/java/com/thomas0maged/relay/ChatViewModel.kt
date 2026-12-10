@@ -589,7 +589,7 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
             }
         } ?: "ERROR: timeout بعد 20 ثانية"
 
-    private fun agentTools(): Map<String, suspend (String) -> String> {
+    private suspend fun agentTools(): Map<String, suspend (String) -> String> {
         val tools = LinkedHashMap<String, suspend (String) -> String>()
         tools["run_js"] = { code -> timed { JsSandbox.run(code) } }
         tools["run_sql"] = { sql -> timed { SqlSandbox.run(sql) } }
@@ -643,7 +643,33 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
                 }
             }
         }
+        // The public APIs from dispatch-tools.json, one tool per row, named api_<id>. Nothing else
+        // in the loop changes: it already offers every name in this map and prints its description.
+        dispatchRegistry()?.let { dispatch -> tools.putAll(dispatch.tools()) }
         return tools
+    }
+
+    /** Parsed once per process: 111 KB of JSON is not worth re-reading on every question. */
+    private var dispatch: com.thomas0maged.relay.data.dispatch.DispatchRegistry? = null
+
+    private suspend fun dispatchRegistry(): com.thomas0maged.relay.data.dispatch.DispatchRegistry? {
+        dispatch?.let { return it }
+        // Off the main thread: 111 KB of JSON parsed on the frame that starts the answer would be
+        // a visible stall, and he can feel those.
+        val loaded = try {
+            withContext(Dispatchers.IO) {
+                val json = context.assets
+                    .open(com.thomas0maged.relay.data.dispatch.DispatchRegistry.ASSET)
+                    .use { it.readBytes().toString(Charsets.UTF_8) }
+                com.thomas0maged.relay.data.dispatch.DispatchRegistry.fromJson(json)
+            }
+        } catch (e: Throwable) {
+            // A missing or unreadable file must not take the agent down with it: no dispatch tools
+            // is the app exactly as it was before this was added.
+            null
+        }
+        dispatch = loaded
+        return loaded
     }
 
     private val agentToolHelp = mapOf(
@@ -668,7 +694,8 @@ class ChatViewModel(private val repo: Repo, private val context: Context) : View
             val loop = AgentLoop(
                 ask = { prompt -> askOnce(prompt) },
                 tools = tools,
-                descriptions = agentToolHelp.filterKeys { it in tools.keys },
+                descriptions = (agentToolHelp + (dispatchRegistry()?.descriptions() ?: emptyMap<String, String>()))
+                    .filterKeys { it in tools.keys },
                 // The answer comes back in the language the app is showing him.
                 replyLanguage = lang.value
             )

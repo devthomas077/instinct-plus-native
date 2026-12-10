@@ -1446,7 +1446,8 @@ fun ChatScreen(
             }
 
             // The «+» sheet: five rows, the last of them a switch, and «الأدوات» opens the
-            // six tools that actually run instead of an empty plugin store.
+            // tools that actually run instead of an empty plugin store: the six built-ins, then
+            // the public APIs as one row.
             if (showAttach) {
                 Sheet(onDismiss = { showAttach = false }) {
                     if (attachPage == "tools") {
@@ -3836,21 +3837,34 @@ private fun AttachSheetRow(icon: String, label: String, arrow: Boolean = false, 
     }
 }
 
-/** The six tools the agent loop really has, named the way the screen says them. */
+/**
+ * The tools the agent loop really has, named the way the screen says them: the six built-ins, then
+ * the public APIs from dispatch-tools.json as one row with their count.
+ *
+ * The APIs are ninety-three separate tools the model can choose by name, and listing ninety-three
+ * rows here would bury the six. One row with the real number is the honest shape: a screen that
+ * says six while the loop offers ninety-nine is telling him something untrue about his own app.
+ * The number is the 93 rows DispatchRegistry offers; DispatchToolsTest pins it, so a change to the
+ * catalog that alters the count fails the build instead of leaving this row lying.
+ */
+private const val PUBLIC_API_TOOLS = 93
+
 private fun toolRows(lang: String): List<Pair<String, String>> = if (lang == "ar") listOf(
     "run_js" to "تشغيل كود",
     "run_sql" to "استعلام SQL",
     "read_file" to "قراءة ملف من المهمة",
     "web_search" to "بحث في الويب",
     "schedule" to "جدولة رسالة",
-    "save_memory" to "حفظ ملاحظة في المهمة"
+    "save_memory" to "حفظ ملاحظة في المهمة",
+    "api_*" to "واجهات API عامة (" + PUBLIC_API_TOOLS + ")"
 ) else listOf(
     "run_js" to "Run code",
     "run_sql" to "SQL query",
     "read_file" to "Read a task file",
     "web_search" to "Search the web",
     "schedule" to "Schedule a message",
-    "save_memory" to "Save a task note"
+    "save_memory" to "Save a task note",
+    "api_*" to "Public APIs (" + PUBLIC_API_TOOLS + ")"
 )
 
 /**
