@@ -23,12 +23,12 @@ data class MaqarCamera(
     // Aimed at the meeting table rather than at the middle of the floor: the table and its chairs
     // are the subject now that the room has real furniture, and the desks read behind them.
     val target: Vec3 = Vec3(7.5f, 0.55f, 6.10f),
-    // Closer and lower on main's note that the room sat in a corner of the frame with the
-    // ground it stands on filling the band below it: at 35 degrees and 15 m the near ground
-    // took the lower quarter of the screen. The aim point is unchanged, because moving it to
-    // the middle of the floor pushes the meeting table and its far chair off the right edge.
-    val distance: Float = 13.5f,
-    val elevationDeg: Float = 26f,
+    // Tried at 13.5 m and 26 degrees and reverted on main's own condition: the room did fill more
+    // of the frame, but the east chair of the meeting table ran off the right edge, and the frame
+    // rate fell from 15.6/17.0 to 13.8/14.1 because a lower camera puts more floor on the screen.
+    // A room framed correctly beats a room framed closer.
+    val distance: Float = 15.0f,
+    val elevationDeg: Float = 35f,
     val yawDeg: Float = -30f
 )
 
