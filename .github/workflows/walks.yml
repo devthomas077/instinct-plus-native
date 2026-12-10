@@ -109,12 +109,18 @@ jobs:
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
             methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
-          # 2b. What the app says it is, judged from its own reply on the live build.
-          - name: identity
-            methods: "WalkTest#identitySaysInstinct"
+          # 2b. The two walks that judge a reply out of one shared room, one after the other.
+          #     They used to sit in two parallel jobs and kept reading each other's outgoing rows:
+          #     `identity` skipped every run with "another writer put a row in this room", and
+          #     `threeDifferentPrompts` failed with two identical answers. Serialising this pair is
+          #     cheaper than serialising twelve, and everything else stays parallel. The pause lets
+          #     the room go quiet so the next question is not judged against the previous answer.
+          - name: reply
+            pause: 90
+            methods: "WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#identitySaysInstinct"
           # 3. Switching looks: the three skins over the same chat.
           - name: skins
-            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
           # 4. Settings end to end, and the theme picker inside it.
           - name: settings
             methods: "WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes WalkTest#fontsPickerShowsTheFacesAndAMixedLine"
@@ -190,6 +196,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          PAUSE_BETWEEN: ${{ matrix.pause || 0 }}
         with:
           api-level: ${{ matrix.api || 34 }}
           target: default

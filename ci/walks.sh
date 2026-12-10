@@ -66,7 +66,16 @@ if [ "$NAME" = "offline" ]; then
 fi
 
 set +e
+pausedOnce=0
 for m in $METHODS; do
+  # Two walks in one job read answers out of the same room, so they are serialised here rather than
+  # by the matrix: the reply job sets PAUSE_BETWEEN, and the room is given that long to go quiet
+  # between the two. Every other job leaves it at 0 and its methods run back to back.
+  if [ -n "$PAUSE_BETWEEN" ] && [ "$PAUSE_BETWEEN" != "0" ] && [ "$pausedOnce" = "1" ]; then
+    echo "pause ${PAUSE_BETWEEN}s before $m, so the room goes quiet"
+    sleep "$PAUSE_BETWEEN"
+  fi
+  pausedOnce=1
   echo "== $m"
   # Kept per method: a class#method that no longer exists runs nothing and still prints "OK (0
   # tests)", which reads exactly like a pass. Run 48340719266 proved it: the link probe named
