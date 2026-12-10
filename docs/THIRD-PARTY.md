@@ -1,3 +1,27 @@
+# Provenance
+
+Every project whose code, look or assets end up in I+ gets one line here: the project, where it
+came from, and its licence. This is a record, not a gate. Thomas's instruction, 10 December 2026:
+«مش مهم الرخص ده شخصي» — the licence does not block what the app uses, because the app is his own
+and is not distributed. The line exists so the list is useful on the day it is handed to someone
+else, which for Study Buddy already happened.
+
+Sources are not limited to GitHub: GitLab, Codeberg, SourceHut, F-Droid, Maven Central, npm,
+Hugging Face and project sites that publish their own source all count.
+
+| project | from | licence | what it is in I+ | taken |
+|---|---|---|---|---|
+| SceneView | github.com/SceneView/sceneview-android | Apache-2.0 | the Filament seam, now behind `MAQAR_FILAMENT` | 9-10 Dec |
+| sherpa-onnx | github.com/k2-fsa/sherpa-onnx | Apache-2.0 | on-device speech | earlier |
+| openai-kotlin | github.com/aallam/openai-kotlin | MIT | the model client shape | earlier |
+| markdown-renderer | github.com/jeziellago/compose-markdown | Apache-2.0 | markdown in replies | earlier |
+| compose-richtext | github.com/halilozercan/compose-richtext | Apache-2.0 | rich text in replies | earlier |
+| highlights | github.com/SnipMeDev/Highlights | Apache-2.0 | code highlighting | earlier |
+| sqldelight | github.com/sqldelight/sqldelight | Apache-2.0 | the phone's local store | earlier |
+
+Nothing off GitHub is in the build yet: the next skin is the first candidate, and its line goes
+here with the source and the licence in the same commit that takes it.
+
 # Vendored open source (third_party/)
 
 Audit copies on disk under `third_party/<project>/upstream/`, each with a `PROVENANCE.md`
