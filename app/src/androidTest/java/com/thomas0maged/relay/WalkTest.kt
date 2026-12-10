@@ -2207,11 +2207,32 @@ class WalkTest {
         // English label. Both are accepted, whichever language the build is in.
         val retryEn = device.wait(Until.hasObject(By.textContains("not sent")), 20000)
         val retry = retryEn || device.wait(Until.hasObject(By.textContains("الرد فشل")), 15000)
+        // The retry lives on the question row, so the row has to be on the screen for the retry to
+        // be judged. Run 48507613775 failed here while its own frame showed neither of the two rows
+        // this walk wrote, so say which of the two halves is missing instead of guessing: the row
+        // never reached the store, or it reached the store and never reached the chat.
+        val after = try {
+            com.thomas0maged.relay.data.MessageStore(ctx).all()
+        } catch (e: Throwable) {
+            emptyList<com.thomas0maged.relay.data.Msg>()
+        }
+        val inStore = after.any { it.id == qid }
+        val onScreen = device.hasObject(By.textContains("فحص المهلة"))
+        Log.i(
+            "I+",
+            "GAVEUP: question in store=" + inStore + " on screen=" + onScreen +
+                " store rows=" + after.size
+        )
         shot(if (!apology && retry) "63-gaveup-after" else "fail-gaveup")
         store.delete(aid)
         store.delete(qid)
         assertFalse("the worker's apology was drawn as if it were a reply", apology)
-        assertTrue("the question it gave up on offers no retry", retry)
+        assertTrue(
+            "the question it gave up on offers no retry (question in store=" + inStore +
+                ", on screen=" + onScreen + "): a row that is in the store and not on screen is a " +
+                "chat defect, a row that is not in the store is this walk's write",
+            retry
+        )
     }
 
     /**
