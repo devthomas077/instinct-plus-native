@@ -2433,12 +2433,20 @@ private fun Message(
                 )
             }
             if (!m.error.isNullOrBlank() && m.error.any { it.isLetter() }) {
+                // The worker now sends a real sentence in `error`, so this row shows the reason. A
+                // failed row is a button (it is clickable above), and a reason with no "tap to
+                // retry" next to it asks him to guess that. The blank-error case keeps its own
+                // wording below; this one says the reason and the way out in the same line.
+                val reason = m.error
+                val hint = if (lang == "ar") " — دوس تعيد" else " - tap to retry"
                 Text(
-                    text = m.error,
+                    text = if (m.failed) reason + hint else reason,
                     color = if (m.failed) Danger else TextDim,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
-                    modifier = Modifier.padding(top = 2.dp).fillMaxWidth()
+                    modifier = Modifier.padding(top = 2.dp).fillMaxWidth().let {
+                        if (m.failed) it.clickable { onRetry() } else it
+                    }
                 )
             }
         }
