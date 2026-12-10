@@ -1,0 +1,2997 @@
+[
+ {
+  "id": "7timer",
+  "name": "7Timer!",
+  "description": "Weather forecast for a coordinate, as forecast periods for that latitude and longitude.",
+  "method": "GET",
+  "url_template": "http://www.7timer.info/bin/api.pl",
+  "params": [
+   {
+    "name": "lon",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "23.09",
+    "description": "longitude"
+   },
+   {
+    "name": "lat",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "23.09",
+    "description": "latitude"
+   },
+   {
+    "name": "product",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "astro",
+    "description": "forecast product code; the call we proved used astro"
+   },
+   {
+    "name": "output",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "xml",
+    "description": "xml or json"
+   }
+  ],
+  "example_call": "http://www.7timer.info/bin/api.pl?lon=23.09&lat=23.09&product=astro&output=xml",
+  "example_response_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <!-- 7Timer ASTRO product XML output --> <!-- Refer to www.7timer.info for docume",
+  "returns": "xml",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked http://www.7timer.info/doc.php?lang=en)",
+  "rate_limit_source": "http://www.7timer.info/doc.php?lang=en",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "http://www.7timer.info/bin/api.pl?lon=113.17&lat=23.09&product=astro&output=xml"
+ },
+ {
+  "id": "noaa_co_ops",
+  "name": "NOAA CO-OPS",
+  "description": "Tides and water levels at a US coastal station for a date range.",
+  "method": "GET",
+  "url_template": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+  "params": [
+   {
+    "name": "begin_date",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "20221101",
+    "description": "start date YYYYMMDD"
+   },
+   {
+    "name": "end_date",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "20221130",
+    "description": "end date YYYYMMDD"
+   },
+   {
+    "name": "station",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "9414290",
+    "description": "NOAA station id"
+   },
+   {
+    "name": "product",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "water_level",
+    "description": "data product, e.g. water_level or predictions"
+   },
+   {
+    "name": "datum",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "MLLW",
+    "description": "vertical datum"
+   },
+   {
+    "name": "units",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "english",
+    "description": "english or metric"
+   },
+   {
+    "name": "time_zone",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "gmt",
+    "description": "time zone for timestamps"
+   },
+   {
+    "name": "format",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "json",
+    "description": "json, xml or csv"
+   },
+   {
+    "name": "application",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "instinct",
+    "description": "caller name required by NOAA"
+   }
+  ],
+  "example_call": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20221101&end_date=20221130&station=9414290&product=water_level&datum=MLLW&units=english&time_zone=gmt&format=json&application=instinct",
+  "example_response_head": "{\"metadata\":{\"id\":\"9414290\",\"name\":\"San Francisco\",\"lat\":\"37.8063\",\"lon\":\"-122.4659\"}, \"data\": [{\"t\":\"2022-11-01 00:00\",",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://api.tidesandcurrents.noaa.gov/api/prod/)",
+  "rate_limit_source": "https://api.tidesandcurrents.noaa.gov/api/prod/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20221101&amp;end_date=20221130&amp;station=PCT1291&amp;product=currents_predictions&amp;time_zone=lst&amp;interval=MAX_SLACK&amp;units=english&amp;application=DataAPI_Sample&amp;format=xml&amp;bin=1"
+ },
+ {
+  "id": "timezones",
+  "name": "Timezones",
+  "description": "Current local time, UTC offset and DST state for one or more IANA time zones.",
+  "method": "GET",
+  "url_template": "https://api.timezones.in/v1/now",
+  "params": [
+   {
+    "name": "zones",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "Africa/Cairo,Europe/London",
+    "description": "comma-separated IANA zone names"
+   }
+  ],
+  "example_call": "https://api.timezones.in/v1/now?zones=Africa%2FCairo%2CEurope%2FLondon",
+  "example_response_head": "{\"utc\":\"2026-12-10T03:08:55.640Z\",\"zones\":[{\"zone\":\"Africa/Cairo\",\"iso\":\"2026-12-10T05:08:55.640+02:00\",\"offsetMinutes\":",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Development",
+  "auth": "none",
+  "rate_limit_quote": "Rate limits: 60 requests per minute per IP without a key; 600 per minute per key.",
+  "rate_limit_source": "https://api.timezones.in",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.timezones.in/v1/now?zones=Asia/Kolkata,America/New_York&quot"
+ },
+ {
+  "id": "us_weather",
+  "name": "US Weather",
+  "description": "Active weather alerts issued by the US National Weather Service, optionally for one state.",
+  "method": "GET",
+  "url_template": "https://api.weather.gov/alerts/active",
+  "params": [
+   {
+    "name": "area",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "KS",
+    "description": "two-letter US state code"
+   }
+  ],
+  "example_call": "https://api.weather.gov/alerts/active?area=KS",
+  "example_response_head": "{ \"@context\": { \"@version\": \"1.1\" }, \"type\": \"FeatureCollection\", \"features\": [], \"title\": \"",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "As a public service of the United States Government, we do not charge any fees for the usage of this service, although there are reasonable rate limits in place to prevent abuse and help ensure that everyone has access",
+  "rate_limit_source": "https://www.weather.gov/documentation/services-web-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.weather.gov/alerts/active?area=KS"
+ },
+ {
+  "id": "veabird",
+  "name": "Veabird",
+  "description": "Multi-day weather forecast for a named place, plus beach and ski conditions for resorts.",
+  "method": "GET",
+  "url_template": "https://veabird.com/api/v1/weather/forecast",
+  "params": [
+   {
+    "name": "location",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "Tulum",
+    "description": "place name"
+   },
+   {
+    "name": "days",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "5",
+    "description": "number of forecast days"
+   },
+   {
+    "name": "units",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "metric",
+    "description": "metric or imperial"
+   }
+  ],
+  "example_call": "https://veabird.com/api/v1/weather/forecast?location=Tulum&days=5&units=metric",
+  "example_response_head": "{\"place\":\"Tulum, Quintana Roo, MX\",\"kind\":\"forecast\",\"location\":{\"lat\":20.2117,\"lon\":-87.4632,\"elevation\":6,\"timezone\":\"",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://veabird.com/api/v1)",
+  "rate_limit_source": "https://veabird.com/api/v1",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://veabird.com/api/v1"
+ },
+ {
+  "id": "world_time_weather",
+  "name": "World Time & Weather",
+  "description": "Local time, UTC offset, DST rules and current weather for one of 400 cities. Cairo is covered.",
+  "method": "GET",
+  "url_template": "https://worldtimeweather.com/api/v1/city/{slug}.json",
+  "params": [
+   {
+    "name": "slug",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "cairo",
+    "description": "city slug, lowercase, e.g. cairo"
+   }
+  ],
+  "example_call": "https://worldtimeweather.com/api/v1/city/cairo.json",
+  "example_response_head": "{\"slug\":\"cairo\",\"name\":\"Cairo\",\"country_code\":\"EG\",\"coordinates\":{\"latitude\":30.0444,\"longitude\":31.2358},\"time\":{\"timez",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "No signup, no key, no rate limit",
+  "rate_limit_source": "https://worldtimeweather.com/api.html",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://worldtimeweather.com/api/v1/city/cairo.json"
+ },
+ {
+  "id": "opensensemap",
+  "name": "openSenseMap",
+  "description": "Live readings from personal weather and air-quality sensor boxes in an area.",
+  "method": "GET",
+  "url_template": "https://api.opensensemap.org/boxes",
+  "params": [
+   {
+    "name": "bbox",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "7.4,51.4,7.5,51.5",
+    "description": "bounding box as west,south,east,north"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "2",
+    "description": "maximum boxes returned"
+   }
+  ],
+  "example_call": "https://api.opensensemap.org/boxes?bbox=7.4%2C51.4%2C7.5%2C51.5&limit=2",
+  "example_response_head": "[{\"id\":\"664ef59e96a68300082a8966\",\"name\":\"theWendsday\",\"model\":\"custom\",\"exposure\":\"indoor\",\"image\":null,\"description\":n",
+  "returns": "json",
+  "bucket": "weather and time",
+  "category": "Weather",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://api.opensensemap.org/)",
+  "rate_limit_source": "https://api.opensensemap.org/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.opensensemap.org/"
+ },
+ {
+  "id": "country",
+  "name": "Country",
+  "description": "Which country an IP address is in, with optional city, postal code, coordinates and ASN.",
+  "method": "GET",
+  "url_template": "https://api.country.is/{ip}",
+  "params": [
+   {
+    "name": "ip",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "77.1.2.3",
+    "description": "IPv4 or IPv6 address"
+   },
+   {
+    "name": "fields",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "city,continent,subdivision,postal,location,asn",
+    "description": "comma-separated optional fields"
+   }
+  ],
+  "example_call": "https://api.country.is/77.1.2.3?fields=city%2Ccontinent%2Csubdivision%2Cpostal%2Clocation%2Casn",
+  "example_response_head": "{\"ip\":\"77.1.2.3\",\"country\":\"DE\",\"city\":\"Hamburg\",\"continent\":\"EU\",\"subdivision\":\"HH\",\"postal\":\"22041\",\"location\":{\"latit",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "Are there rate limits? No quotas. Infrastructure rate-limits to 10 requests per second per IP to prevent abuse.",
+  "rate_limit_source": "https://country.is",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.country.is/77.1.2.3?fields=city,continent,subdivision,postal,location,asn"
+ },
+ {
+  "id": "freegeoip",
+  "name": "FreeGeoIP",
+  "description": "Geolocation for an IP address: country, region, city and timezone.",
+  "method": "GET",
+  "url_template": "https://api.ipbase.com/v2/info",
+  "params": [
+   {
+    "name": "ip",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "1.1.1.1",
+    "description": "IP address to locate"
+   }
+  ],
+  "example_call": "https://api.ipbase.com/v2/info?ip=1.1.1.1",
+  "example_response_head": "{\"data\":{\"ip\":\"1.1.1.1\",\"hostname\":null,\"type\":\"v4\",\"range_type\":{\"type\":\"PUBLIC\",\"description\":\"Public address\"},\"conne",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "POST /v2/batch looks up to 1,000 IP addresses per request with an API key (100 in a GET query string); each address counts as one request of your quota",
+  "rate_limit_source": "https://freegeoip.app/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.ipbase.com/v2/info?ip=1.1.1.1"
+ },
+ {
+  "id": "ip_address_details",
+  "name": "IP Address Details",
+  "description": "Where an IP address is and who runs it: city, region, country, organisation and coordinates.",
+  "method": "GET",
+  "url_template": "https://ipinfo.io/{ip}/json",
+  "params": [
+   {
+    "name": "ip",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "8.8.8.8",
+    "description": "IPv4 or IPv6 address"
+   }
+  ],
+  "example_call": "https://ipinfo.io/8.8.8.8/json",
+  "example_response_head": "{ \"ip\": \"8.8.8.8\", \"hostname\": \"dns.google\", \"city\": \"Mountain View\", \"region\": \"California\", \"country\": \"US\",",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "Get Started For Free Unlimited API Requests Build and test without worrying about quotas or hidden fees",
+  "rate_limit_source": "https://ipinfo.io/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://ipinfo.io/"
+ },
+ {
+  "id": "latlng",
+  "name": "LatLng",
+  "description": "Places near a coordinate: names, categories and positions within a radius.",
+  "method": "GET",
+  "url_template": "https://api.latlng.work/v1/places/nearby",
+  "params": [
+   {
+    "name": "lat",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "47.6062",
+    "description": "latitude"
+   },
+   {
+    "name": "lon",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "-122.3321",
+    "description": "longitude"
+   },
+   {
+    "name": "radius",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1000",
+    "description": "search radius in metres"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "5",
+    "description": "maximum places returned"
+   }
+  ],
+  "example_call": "https://api.latlng.work/v1/places/nearby?lat=47.6062&lon=-122.3321&radius=1000&limit=5",
+  "example_response_head": "{\"type\":\"nearby\",\"source\":\"latlng_places\",\"center\":{\"lat\":47.6062,\"lon\":-122.3321},\"radius_m\":1000,\"count\":3,\"places\":[{",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.latlng.work/docs)",
+  "rate_limit_source": "https://www.latlng.work/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.latlng.work/v1/places/nearby?lat=47.6062&lon=-122.3321&radius=1000&limit=5"
+ },
+ {
+  "id": "open_topo_data",
+  "name": "Open Topo Data",
+  "description": "Ground elevation in metres at one or more coordinates.",
+  "method": "GET",
+  "url_template": "https://api.opentopodata.org/v1/{dataset}",
+  "params": [
+   {
+    "name": "dataset",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "test-dataset",
+    "description": "elevation dataset name"
+   },
+   {
+    "name": "locations",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "56,123",
+    "description": "pipe-separated lat,lon pairs"
+   }
+  ],
+  "example_call": "https://api.opentopodata.org/v1/test-dataset?locations=56%2C123",
+  "example_response_head": "{ \"results\": [ { \"dataset\": \"test-dataset\", \"elevation\": 815.0, \"location\": { \"lat\": 56.",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.opentopodata.org)",
+  "rate_limit_source": "https://www.opentopodata.org",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.opentopodata.org/v1/test-dataset?locations=56,123",
+  "notes": "The public test-dataset path is rate-limited for demos; use a real dataset name for production lookups."
+ },
+ {
+  "id": "openplz_api",
+  "name": "OpenPLZ API",
+  "description": "German localities matching a postal code or a place name, with municipality and federal state.",
+  "method": "GET",
+  "url_template": "https://openplzapi.org/de/Localities",
+  "params": [
+   {
+    "name": "postalCode",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "13156",
+    "description": "German postal code"
+   },
+   {
+    "name": "name",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "Berlin",
+    "description": "place name, use instead of postalCode"
+   },
+   {
+    "name": "page",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "page number"
+   },
+   {
+    "name": "pageSize",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "20",
+    "description": "results per page"
+   }
+  ],
+  "example_call": "https://openplzapi.org/de/Localities?postalCode=13156&name=Berlin&page=1&pageSize=20",
+  "example_response_head": "[{\"postalCode\":\"13156\",\"name\":\"Berlin\",\"municipality\":{\"key\":\"11000000\",\"name\":\"Berlin, Stadt\",\"type\":\"Kreisfreie Stadt\"",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.openplzapi.org/)",
+  "rate_limit_source": "https://www.openplzapi.org/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://openplzapi.org/de/Localities?postalCode=13156&amp;page=2&amp;pageSize=20&#39"
+ },
+ {
+  "id": "postalcodecheck",
+  "name": "PostalCodeCheck",
+  "description": "City, region and coordinates for a postal code, 887,000 codes across 95 countries.",
+  "method": "GET",
+  "url_template": "https://postalcodecheck.com/api/postal/{country}/{postal_code}",
+  "params": [
+   {
+    "name": "country",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "US",
+    "description": "ISO country code"
+   },
+   {
+    "name": "postal_code",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "90210",
+    "description": "postal code"
+   }
+  ],
+  "example_call": "https://postalcodecheck.com/api/postal/US/90210",
+  "example_response_head": "{\"success\":true,\"country\":\"US\",\"country_name\":\"United States\",\"code\":\"90210\",\"places\":[{\"place\":\"Beverly Hills\",\"admin1\"",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "No API key, no registration, 100 requests per day per IP",
+  "rate_limit_source": "https://postalcodecheck.com/postal-code-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://postalcodecheck.com/api/postal/US/90210"
+ },
+ {
+  "id": "postali",
+  "name": "Postali",
+  "description": "Mexican postal code lookup: settlements, municipality and state.",
+  "method": "GET",
+  "url_template": "https://postali.app/api/v1/mx/cp/{cp}",
+  "params": [
+   {
+    "name": "cp",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "06700",
+    "description": "five-digit Mexican postal code"
+   }
+  ],
+  "example_call": "https://postali.app/api/v1/mx/cp/06700",
+  "example_response_head": "{\"cp\":\"06700\",\"estado\":\"Ciudad de México\",\"estado_slug\":\"ciudad-de-mexico\",\"municipio\":\"Cuauhtémoc\",\"municipio_slug\":\"cu",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://postali.app/api)",
+  "rate_limit_source": "https://postali.app/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://postali.app/api/v1/mx/cp/06700"
+ },
+ {
+  "id": "zippopotam_us",
+  "name": "Zippopotam.us",
+  "description": "Place names, states and coordinates for a postal code in about 60 countries.",
+  "method": "GET",
+  "url_template": "https://api.zippopotam.us/{country}/{postal_code}",
+  "params": [
+   {
+    "name": "country",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "us",
+    "description": "lowercase country code"
+   },
+   {
+    "name": "postal_code",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "90210",
+    "description": "postal code"
+   }
+  ],
+  "example_call": "https://api.zippopotam.us/us/90210",
+  "example_response_head": "{\"country\": \"United States\", \"country abbreviation\": \"US\", \"post code\": \"90210\", \"places\": [{\"place name\": \"Beverly Hill",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked http://www.zippopotam.us)",
+  "rate_limit_source": "http://www.zippopotam.us",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://www.zippopotam.us"
+ },
+ {
+  "id": "ipapi_co",
+  "name": "ipapi.co",
+  "description": "City for an IP address, as plain text; the same service also answers country and full JSON.",
+  "method": "GET",
+  "url_template": "https://ipapi.co/{ip}/city/",
+  "params": [
+   {
+    "name": "ip",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "8.8.8.8",
+    "description": "IP address"
+   }
+  ],
+  "example_call": "https://ipapi.co/8.8.8.8/city/",
+  "example_response_head": "Mountain View",
+  "returns": "json",
+  "bucket": "places and addresses",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://ipapi.co/api/#introduction)",
+  "rate_limit_source": "https://ipapi.co/api/#introduction",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://ipapi.co/8.8.8.8/city/"
+ },
+ {
+  "id": "bank_of_russia",
+  "name": "Bank of Russia",
+  "description": "Official daily currency rates from the Central Bank of Russia, as XML.",
+  "method": "GET",
+  "url_template": "http://www.cbr.ru/scripts/XML_daily.asp",
+  "params": [
+   {
+    "name": "date_req",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "02/03/2002",
+    "description": "date as DD/MM/YYYY"
+   }
+  ],
+  "example_call": "http://www.cbr.ru/scripts/XML_daily.asp?date_req=02%2F03%2F2002",
+  "example_response_head": "<?xml version=\"1.0\" encoding=\"windows-1251\"?><ValCurs Date=\"02.03.2002\" name=\"Foreign Currency Market\"><Valute ID=\"R0101",
+  "returns": "xml",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.cbr.ru/development/SXML/)",
+  "rate_limit_source": "https://www.cbr.ru/development/SXML/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "http://www.cbr.ru/scripts/XML_daily.asp?date_req=02/03/2002"
+ },
+ {
+  "id": "binlist",
+  "name": "Binlist",
+  "description": "Card network, scheme, type and issuing country for a card BIN. No full card number needed.",
+  "method": "GET",
+  "url_template": "https://lookup.binlist.net/{bin}",
+  "params": [
+   {
+    "name": "bin",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "45717360",
+    "description": "first 6-8 digits of a card number"
+   }
+  ],
+  "example_call": "https://lookup.binlist.net/45717360",
+  "example_response_head": "{\"number\":{},\"scheme\":\"visa\",\"type\":\"debit\",\"brand\":\"Visa Classic/Dankort\",\"country\":{\"numeric\":\"208\",\"alpha2\":\"DK\",\"nam",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Finance",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://binlist.net/)",
+  "rate_limit_source": "https://binlist.net/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://lookup.binlist.net/45717360"
+ },
+ {
+  "id": "cardbincheck",
+  "name": "CardBinCheck",
+  "description": "Card BIN lookup: network, funding type, issuer country and card type.",
+  "method": "GET",
+  "url_template": "https://cardbincheck.com/api/bin/{bin}",
+  "params": [
+   {
+    "name": "bin",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "424242",
+    "description": "6-8 digit card BIN"
+   }
+  ],
+  "example_call": "https://cardbincheck.com/api/bin/424242",
+  "example_response_head": "{\"success\":true,\"data\":{\"bin\":\"424242\",\"scheme\":\"Visa\",\"funding\":\"Credit\",\"segment\":\"Unknown\",\"issuer\":\"Unknown\",\"countr",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Finance",
+  "auth": "none",
+  "rate_limit_quote": "Rate limit 100 requests a day and 30 a minute, per IP (see X-RateLimit-Remaining header), plus a shared ceiling of 400 keyless lookups an hour across all callers; keyed requests bypass both CORS Access-Control-Allow-Origin: * - ca",
+  "rate_limit_source": "https://cardbincheck.com/bin-lookup-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://cardbincheck.com/api/bin/424242"
+ },
+ {
+  "id": "coinpaprika",
+  "name": "Coinpaprika",
+  "description": "Price, market cap, supply and rank for one cryptocurrency.",
+  "method": "GET",
+  "url_template": "https://api.coinpaprika.com/v1/tickers/{coin_id}",
+  "params": [
+   {
+    "name": "coin_id",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "btc-bitcoin",
+    "description": "coin id such as btc-bitcoin"
+   }
+  ],
+  "example_call": "https://api.coinpaprika.com/v1/tickers/btc-bitcoin",
+  "example_response_head": "{\"id\":\"btc-bitcoin\",\"name\":\"Bitcoin\",\"symbol\":\"BTC\",\"rank\":1,\"total_supply\":20123081,\"max_supply\":21000000,\"beta_value\":",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Cryptocurrency",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://api.coinpaprika.com)",
+  "rate_limit_source": "https://api.coinpaprika.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.coinpaprika.com"
+ },
+ {
+  "id": "czech_national_bank",
+  "name": "Czech National Bank",
+  "description": "Official Czech National Bank daily exchange rate list, as XML. No parameters.",
+  "method": "GET",
+  "url_template": "https://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy_devizoveho_trhu/denni_kurz.xml",
+  "params": [],
+  "example_call": "https://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy_devizoveho_trhu/denni_kurz.xml",
+  "example_response_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <kurzy banka=\"CNB\" datum=\"09.12.2026\" poradi=\"236\"> <tabulka typ=\"XML_TYP_CNB_KUR",
+  "returns": "xml",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy_devizoveho_trhu/denni_kurz.xml)",
+  "rate_limit_source": "https://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy_devizoveho_trhu/denni_kurz.xml",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy_devizoveho_trhu/denni_kurz.xml"
+ },
+ {
+  "id": "daleelak",
+  "name": "Daleelak",
+  "description": "Egyptian bank and dealer rates for a currency, plus gold and silver prices, as numbers and ids only.",
+  "method": "GET",
+  "url_template": "https://getdaleelak.com/api/v1/feed.json",
+  "params": [
+   {
+    "name": "asset",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "us-dollar",
+    "description": "asset id such as us-dollar or gold-21k"
+   }
+  ],
+  "example_call": "https://getdaleelak.com/api/v1/feed.json?asset=us-dollar",
+  "example_response_head": "{\"_about\":\"Public price feed for a multi-asset Egyptian Pound monitor. Numbers and ids only, no display text, so any cli",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "What are the rate limits? The free tier is meant for around 1,000 requests a day from one address, and allows short bursts of up to 240 requests per minute.",
+  "rate_limit_source": "https://getdaleelak.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://getdaleelak.com/api/v1/feed.json?asset=us-dollar&quot",
+  "notes": "Returns numbers and ids only, no display text, so any Arabic labels have to come from the caller."
+ },
+ {
+  "id": "exchangerate_dev",
+  "name": "Exchangerate.dev",
+  "description": "Latest exchange rates for a base currency, optionally limited to chosen symbols.",
+  "method": "GET",
+  "url_template": "https://api.exchangerate.dev/v1/latest/{base}",
+  "params": [
+   {
+    "name": "base",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "USD",
+    "description": "base currency code"
+   },
+   {
+    "name": "symbols",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "EUR,GBP",
+    "description": "comma-separated target currencies"
+   }
+  ],
+  "example_call": "https://api.exchangerate.dev/v1/latest/USD?symbols=EUR%2CGBP",
+  "example_response_head": "{\"result\":\"success\",\"base\":\"USD\",\"source\":\"live\",\"sources\":{\"EUR\":\"live\",\"GBP\":\"live\"},\"market_session\":\"open\",\"timestam",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "A free account includes 5,000 requests per month at 10 requests per minute, with no credit card.",
+  "rate_limit_source": "https://exchangerate.dev",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.exchangerate.dev/v1/latest/USD?symbols=EUR,GBP"
+ },
+ {
+  "id": "fxpeek",
+  "name": "FXpeek",
+  "description": "Historical reference rates for a pair as CSV, each row naming its source.",
+  "method": "GET",
+  "url_template": "https://fxpeek.com/api/stablecoin/csv",
+  "params": [
+   {
+    "name": "pair",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "USDT-CNY",
+    "description": "pair such as USDT-CNY"
+   }
+  ],
+  "example_call": "https://fxpeek.com/api/stablecoin/csv?pair=USDT-CNY",
+  "example_response_head": "\"pair\",\"base\",\"quote\",\"rate\",\"source\",\"updatedAt\",\"disclaimer\" \"USDT-CNY\",\"USDT\",\"CNY\",\"6.67\",\"CoinGecko simple price AP",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://fxpeek.com/en/api)",
+  "rate_limit_source": "https://fxpeek.com/en/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://fxpeek.com/api/stablecoin/csv?pair=USDT-CNY&quot"
+ },
+ {
+  "id": "frankfurter",
+  "name": "Frankfurter",
+  "description": "ECB reference exchange rates between currencies, from the Frankfurter API.",
+  "method": "GET",
+  "url_template": "https://api.frankfurter.dev/v2/rates",
+  "params": [
+   {
+    "name": "base",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "USD",
+    "description": "base currency code"
+   },
+   {
+    "name": "quotes",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "EUR,GBP",
+    "description": "comma-separated quote currencies"
+   }
+  ],
+  "example_call": "https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR%2CGBP",
+  "example_response_head": "[{\"date\":\"2026-12-10\",\"base\":\"USD\",\"quote\":\"EUR\",\"rate\":0.92031},{\"date\":\"2026-12-10\",\"base\":\"USD\",\"quote\":\"GBP\",\"rate\":",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "Does the API have any call limits? There are no quotas",
+  "rate_limit_source": "https://frankfurter.dev",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.frankfurter.dev/v2/rates?providers=ecb"
+ },
+ {
+  "id": "goldprice_dev",
+  "name": "Goldprice.dev",
+  "description": "Gold, silver or copper spot price in a chosen currency, with a staleness flag.",
+  "method": "GET",
+  "url_template": "https://api.goldprice.dev/v1/prices",
+  "params": [
+   {
+    "name": "symbol",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "XAU-USD-SPOT",
+    "description": "symbol such as XAU-USD-SPOT or XAG-USD-SPOT"
+   }
+  ],
+  "example_call": "https://api.goldprice.dev/v1/prices?symbol=XAU-USD-SPOT",
+  "example_response_head": "{\"symbols\":[{\"symbol\":\"XAU\",\"quote_currency\":\"USD\",\"unit\":\"troy_ounce\",\"contract_type\":\"spot\",\"price\":\"3776.25\",\"is_stal",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Finance",
+  "auth": "none",
+  "rate_limit_quote": "Keyless XAU spot is 15 minutes late, limited to 10 requests/minute and 100/hour per IP.",
+  "rate_limit_source": "https://api.goldprice.dev",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.goldprice.dev/v1/prices?symbol=XAU-USD-SPOT"
+ },
+ {
+  "id": "national_bank_of_poland",
+  "name": "National Bank of Poland",
+  "description": "Official Polish National Bank rate for a currency on a date.",
+  "method": "GET",
+  "url_template": "https://api.nbp.pl/api/exchangerates/rates/c/{currency}/{date}/",
+  "params": [
+   {
+    "name": "currency",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "usd",
+    "description": "three-letter currency code, lowercase"
+   },
+   {
+    "name": "date",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "2016-04-04",
+    "description": "date as YYYY-MM-DD"
+   },
+   {
+    "name": "format",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "json",
+    "description": "json or xml"
+   }
+  ],
+  "example_call": "https://api.nbp.pl/api/exchangerates/rates/c/usd/2016-04-04/?format=json",
+  "example_response_head": "{\"table\":\"C\",\"currency\":\"dolar amerykański\",\"code\":\"USD\",\"rates\":[{\"no\":\"064/C/NBP/2016\",\"effectiveDate\":\"2016-04-04\",\"b",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked http://api.nbp.pl/en.html)",
+  "rate_limit_source": "http://api.nbp.pl/en.html",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.nbp.pl/api/exchangerates/rates/c/usd/2016-04-04/?format=json"
+ },
+ {
+  "id": "quotelinks_exchange_rates",
+  "name": "Quotelinks Exchange Rates",
+  "description": "ECB euro reference rates for 30 currencies on a given date, back to 1999.",
+  "method": "GET",
+  "url_template": "https://api.quotelinks.com/v1/fx/{date}",
+  "params": [
+   {
+    "name": "date",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "2026-11-08",
+    "description": "date as YYYY-MM-DD"
+   },
+   {
+    "name": "symbols",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "USD",
+    "description": "comma-separated currencies"
+   }
+  ],
+  "example_call": "https://api.quotelinks.com/v1/fx/2026-11-08?symbols=USD",
+  "example_response_head": "{\"amount\":1.0,\"base\":\"EUR\",\"date\":\"2026-11-06\",\"rates\":{\"USD\":1.1165}} ",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Currency Exchange",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.quotelinks.com/api/exchange-rates/)",
+  "rate_limit_source": "https://www.quotelinks.com/api/exchange-rates/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.quotelinks.com/v1/fx/2026-11-08?symbols=USD"
+ },
+ {
+  "id": "tallytopia",
+  "name": "Tallytopia",
+  "description": "Mortgage or loan payment arithmetic: monthly payment, total interest and totals.",
+  "method": "GET",
+  "url_template": "https://tallytopia.com/api/v1/calculate/mortgage-payment",
+  "params": [
+   {
+    "name": "principal",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "300000",
+    "description": "loan principal"
+   },
+   {
+    "name": "rate",
+    "in": "query",
+    "type": "number",
+    "required": false,
+    "example": "6.5",
+    "description": "annual interest rate percent"
+   },
+   {
+    "name": "years",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "30",
+    "description": "loan term in years"
+   }
+  ],
+  "example_call": "https://tallytopia.com/api/v1/calculate/mortgage-payment?principal=300000&rate=6.5&years=30",
+  "example_response_head": "{\"calculator\":\"mortgage-payment\",\"title\":\"Mortgage Payment Calculator\",\"inputs\":{\"principal\":300000,\"annualRate\":6,\"year",
+  "returns": "json",
+  "bucket": "money and prices",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "Rate limit: 60 requests per minute per IP (HTTP 429 beyond that)",
+  "rate_limit_source": "https://tallytopia.com/api-docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://tallytopia.com/api/v1/calculate/mortgage-payment?principal=300000"
+ },
+ {
+  "id": "checkwaitingtimes",
+  "name": "CheckWaitingTimes",
+  "description": "Live NHS England A&E and planned-care waiting figures. No parameters.",
+  "method": "GET",
+  "url_template": "https://live.checkwaitingtimes.co.uk/ae.json",
+  "params": [],
+  "example_call": "https://live.checkwaitingtimes.co.uk/ae.json",
+  "example_response_head": "{\"generated_at\":\"2026-12-10T03:08:56.138Z\",\"run_at\":\"2026-12-10T03:00:51.907Z\",\"note\":\"Each trust's own published live f",
+  "returns": "json",
+  "bucket": "health and medicine",
+  "category": "Health",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://checkwaitingtimes.co.uk/developers)",
+  "rate_limit_source": "https://checkwaitingtimes.co.uk/developers",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://live.checkwaitingtimes.co.uk/ae.json"
+ },
+ {
+  "id": "dailymed",
+  "name": "DailyMed",
+  "description": "FDA drug labelling: find the label records for a drug name, then read its sections.",
+  "method": "GET",
+  "url_template": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json",
+  "params": [
+   {
+    "name": "drug_name",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "metformin",
+    "description": "drug name"
+   },
+   {
+    "name": "pagesize",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "results per page"
+   }
+  ],
+  "example_call": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?drug_name=metformin&pagesize=1",
+  "example_response_head": "{\"data\": [{\"spl_version\": 3, \"published_date\": \"Dec 08, 2026\", \"title\": \"METFORMIN ER 500 MG TABLET METFORMIN ER 750 MG ",
+  "returns": "json",
+  "bucket": "health and medicine",
+  "category": "Health",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://dailymed.nlm.nih.gov/dailymed/app-support-web-services.cfm)",
+  "rate_limit_source": "https://dailymed.nlm.nih.gov/dailymed/app-support-web-services.cfm",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.xml"
+ },
+ {
+  "id": "deepdna",
+  "name": "DeepDNA",
+  "description": "Gene, variant and drug-gene interaction records with citations.",
+  "method": "GET",
+  "url_template": "https://deepdna.ai/api/v1/genes/{gene}",
+  "params": [
+   {
+    "name": "gene",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "CYP2D6",
+    "description": "gene symbol"
+   }
+  ],
+  "example_call": "https://deepdna.ai/api/v1/genes/CYP2D6",
+  "example_response_head": "{\"gene\":{\"symbol\":\"CYP2D6\",\"name\":\"Cytochrome P450 Family 2 Subfamily D Member 6\",\"protein\":\"Cytochrome P450 2D6\",\"ncbi_",
+  "returns": "json",
+  "bucket": "health and medicine",
+  "category": "Health",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://deepdna.ai/docs/)",
+  "rate_limit_source": "https://deepdna.ai/docs/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://deepdna.ai/api/v1/genes/CYP2D6"
+ },
+ {
+  "id": "healthcare_gov",
+  "name": "Healthcare.gov",
+  "description": "US health insurance glossary: the definition of an insurance term. No parameters.",
+  "method": "GET",
+  "url_template": "https://www.healthcare.gov/api/glossary.json",
+  "params": [],
+  "example_call": "https://www.healthcare.gov/api/glossary.json",
+  "example_response_head": "{\"glossary\":[{\"date\":\"2022-04-22 00:00:00 +0000\",\"url\":\"/glossary/affordability-exemption\",\"content\":\"<p>An exemption th",
+  "returns": "json",
+  "bucket": "health and medicine",
+  "category": "Health",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.healthcare.gov/developers/)",
+  "rate_limit_source": "https://www.healthcare.gov/developers/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://www.healthcare.gov/api/glossary.json"
+ },
+ {
+  "id": "peptide_library",
+  "name": "Peptide Library",
+  "description": "Research record for a peptide: sequence, properties and references.",
+  "method": "GET",
+  "url_template": "https://api.peptidelibrary.app/v1/peptides/{slug}",
+  "params": [
+   {
+    "name": "slug",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "bpc-157",
+    "description": "peptide slug"
+   }
+  ],
+  "example_call": "https://api.peptidelibrary.app/v1/peptides/bpc-157",
+  "example_response_head": "{\"data\":{\"id\":\"bpc-157\",\"name\":\"BPC-157\",\"also_known_as\":[\"Body Protection Compound 157\",\"PL 14736\",\"Bepecin\"],\"url\":\"ht",
+  "returns": "json",
+  "bucket": "health and medicine",
+  "category": "Health",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://peptidelibrary.app/developers/docs)",
+  "rate_limit_source": "https://peptidelibrary.app/developers/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.peptidelibrary.app/v1/peptides/bpc-157"
+ },
+ {
+  "id": "airportmiles",
+  "name": "AirportMiles",
+  "description": "Airport details and the distance from that airport to others, as static JSON.",
+  "method": "GET",
+  "url_template": "https://airportmiles.com/api/v1/airports/{iata}.json",
+  "params": [
+   {
+    "name": "iata",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "lhr",
+    "description": "three-letter airport code, lowercase"
+   }
+  ],
+  "example_call": "https://airportmiles.com/api/v1/airports/lhr.json",
+  "example_response_head": "{\"api\":\"AirportMiles API v1\",\"generated\":\"2026-11-04\",\"docs\":\"https://airportmiles.com/api\",\"self\":\"https://airportmiles",
+  "returns": "json",
+  "bucket": "transport",
+  "category": "Transportation",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://airportmiles.com/api)",
+  "rate_limit_source": "https://airportmiles.com/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://airportmiles.com/api/v1/airports/lhr.json"
+ },
+ {
+  "id": "chargealong",
+  "name": "ChargeAlong",
+  "description": "EV charging sites near a place, with connector and power details.",
+  "method": "GET",
+  "url_template": "https://api.chargealong.io/v1/search",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "sunshine",
+    "description": "place or postcode text"
+   }
+  ],
+  "example_call": "https://api.chargealong.io/v1/search?q=sunshine",
+  "example_response_head": "{\"data\":{\"localities\":[{\"country_iso2\":\"AU\",\"country_name\":\"Australia\",\"region_code\":\"VIC\",\"region_name\":\"Victoria\",\"slu",
+  "returns": "json",
+  "bucket": "transport",
+  "category": "Transportation",
+  "auth": "none",
+  "rate_limit_quote": "There is no key, no quota and no sign up",
+  "rate_limit_source": "https://chargealong.io/docs/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.chargealong.io/v1/search?q=sunshine&quot"
+ },
+ {
+  "id": "metro_lisboa",
+  "name": "Metro Lisboa",
+  "description": "Current status of the Lisbon metro lines. No parameters.",
+  "method": "GET",
+  "url_template": "https://app.metrolisboa.pt/status/getLinhas.php",
+  "params": [],
+  "example_call": "https://app.metrolisboa.pt/status/getLinhas.php",
+  "example_response_head": "{\"resposta\":{\"amarela\":\" Ok\",\"azul\":\" Ok\",\"verde\":\" Ok\",\"vermelha\":\" Ok\",\"tipo_msg_am\":\"0\",\"tipo_msg_az\":\"0\",\"tipo_msg_v",
+  "returns": "json",
+  "bucket": "transport",
+  "category": "Transportation",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked http://app.metrolisboa.pt/status/getLinhas.php)",
+  "rate_limit_source": "http://app.metrolisboa.pt/status/getLinhas.php",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://app.metrolisboa.pt/status/getLinhas.php"
+ },
+ {
+  "id": "openvan",
+  "name": "OpenVan",
+  "description": "Ferry routes and fuel prices by country, as GeoJSON features.",
+  "method": "GET",
+  "url_template": "https://openvan.camp/api/ferries",
+  "params": [
+   {
+    "name": "bbox",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "4.9,58.8,6.2,59.4",
+    "description": "bounding box as west,south,east,north"
+   },
+   {
+    "name": "zoom",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "9",
+    "description": "map zoom level"
+   }
+  ],
+  "example_call": "https://openvan.camp/api/ferries?bbox=4.9%2C58.8%2C6.2%2C59.4&zoom=9",
+  "example_response_head": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"id\":\"r1389544\",\"properties\":{\"id\":\"r1389544\",\"kind\":\"route\",\"",
+  "returns": "json",
+  "bucket": "transport",
+  "category": "Transportation",
+  "auth": "none",
+  "rate_limit_quote": "## Rate Limits Public endpoints are limited to **120 requests/minute per IP** (some helper endpoints 30–60/min)",
+  "rate_limit_source": "https://openvan.camp/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://openvan.camp/api/ferries?bbox=4.9%2C58.8%2C6.2%2C59.4&amp;zoom=9"
+ },
+ {
+  "id": "tieredtravel",
+  "name": "TieredTravel",
+  "description": "Daily travel cost tiers for a city, as walking routes at budget, mid-range and luxury levels.",
+  "method": "GET",
+  "url_template": "https://tieredtravel.com/api/v1/walks",
+  "params": [],
+  "example_call": "https://tieredtravel.com/api/v1/walks",
+  "example_response_head": "[{\"dest_slug\":\"abu-dhabi\",\"walk_slug\":\"qasr-al-hosn-and-the-grand-mosque\",\"duration_hours\":3},{\"dest_slug\":\"amsterdam\",\"",
+  "returns": "json",
+  "bucket": "transport",
+  "category": "Transportation",
+  "auth": "none",
+  "rate_limit_quote": "What it gives you is an identity, and with it a rate limit of your own instead of one shared with everything behind your IP",
+  "rate_limit_source": "https://tieredtravel.com/api-docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://tieredtravel.com/api/v1/walks"
+ },
+ {
+  "id": "daily_food_recalls",
+  "name": "Daily Food Recalls",
+  "description": "Latest food recall records. No parameters.",
+  "method": "GET",
+  "url_template": "https://dailyfoodrecalls.com/api/recalls-latest.json",
+  "params": [],
+  "example_call": "https://dailyfoodrecalls.com/api/recalls-latest.json",
+  "example_response_head": "{ \"generated\": \"2026-12-10\", \"source\": \"FDA openFDA + USDA FSIS\", \"license\": \"CC BY 4.0\", \"licenseUrl\": \"https:/",
+  "returns": "json",
+  "bucket": "food",
+  "category": "Food & Drink",
+  "auth": "none",
+  "rate_limit_quote": "No key, no signup, no rate limit",
+  "rate_limit_source": "https://dailyfoodrecalls.com/api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://dailyfoodrecalls.com/api/recalls-latest.json"
+ },
+ {
+  "id": "exactcup",
+  "name": "ExactCup",
+  "description": "How much an ingredient weighs per cup, with density, for recipe conversion.",
+  "method": "GET",
+  "url_template": "https://exactcup.github.io/api/v1/ingredients/{ingredient}.json",
+  "params": [
+   {
+    "name": "ingredient",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "all-purpose-flour",
+    "description": "ingredient slug"
+   }
+  ],
+  "example_call": "https://exactcup.github.io/api/v1/ingredients/all-purpose-flour.json",
+  "example_response_head": "{ \"slug\": \"all-purpose-flour\", \"name\": \"All-Purpose Flour\", \"category\": \"flour\", \"category_name\": \"Flours & Star",
+  "returns": "json",
+  "bucket": "food",
+  "category": "Food & Drink",
+  "auth": "none",
+  "rate_limit_quote": "Is there a rate limit? There is no application rate limit — the files are static and cached by the CDN, so normal use costs nothing",
+  "rate_limit_source": "https://exactcup.github.io/api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://exactcup.github.io/api/v1/ingredients/all-purpose-flour.json"
+ },
+ {
+  "id": "indiarestros",
+  "name": "IndiaRestros",
+  "description": "Restaurants in an Indian city matching a text query.",
+  "method": "GET",
+  "url_template": "https://indiarestros.com/api/v1/places",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "bengaluru",
+    "description": "city or area text"
+   }
+  ],
+  "example_call": "https://indiarestros.com/api/v1/places?q=bengaluru",
+  "example_response_head": "{\"results\":[{\"id\":\"city:bengaluru\",\"type\":\"city\",\"name\":\"Bengaluru\",\"slug\":\"bengaluru\",\"state\":\"Karnataka\",\"state_slug\":",
+  "returns": "json",
+  "bucket": "food",
+  "category": "Food & Drink",
+  "auth": "none",
+  "rate_limit_quote": "Keyless reads (120 requests/minute/IP with X-RateLimit-Limit , X-RateLimit-Remaining and X-RateLimit-Reset )",
+  "rate_limit_source": "https://indiarestros.com/api/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://indiarestros.com/api/v1/places?q=bengaluru&quot"
+ },
+ {
+  "id": "racion",
+  "name": "Racion",
+  "description": "Recipes matching an ingredient or dish, with per-country and per-language results.",
+  "method": "GET",
+  "url_template": "https://racion.app/api/recipes",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "chicken",
+    "description": "ingredient or dish text"
+   },
+   {
+    "name": "country",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "DE",
+    "description": "two-letter country code"
+   },
+   {
+    "name": "lang",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "en",
+    "description": "language code"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "5",
+    "description": "maximum recipes"
+   }
+  ],
+  "example_call": "https://racion.app/api/recipes?q=chicken&country=DE&lang=en&limit=5",
+  "example_response_head": "{\"items\":[{\"ID\":\"chicken_cabbage_cutlets\",\"Title\":\"Chicken \\u0026 Cabbage Cutlets\",\"Slot\":\"dinner\",\"Slot_\":\"Dinner\",\"Tim",
+  "returns": "json",
+  "bucket": "food",
+  "category": "Food & Drink",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://racion.app/developers)",
+  "rate_limit_source": "https://racion.app/developers",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://racion.app/api/recipes?q=chicken&amp;country=DE&amp;lang=en&amp;limit=5"
+ },
+ {
+  "id": "amlichvietnam",
+  "name": "AmLichVietNam",
+  "description": "Converts between Vietnamese lunar and solar dates, with the can-chi cycle.",
+  "method": "GET",
+  "url_template": "https://amlichvietnam.vn/api/public/v1/lunar/convert",
+  "params": [
+   {
+    "name": "date",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "2026-02-17",
+    "description": "date as YYYY-MM-DD"
+   },
+   {
+    "name": "direction",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "solar_to_lunar",
+    "description": "solar_to_lunar or lunar_to_solar"
+   }
+  ],
+  "example_call": "https://amlichvietnam.vn/api/public/v1/lunar/convert?date=2026-02-17&direction=solar_to_lunar",
+  "example_response_head": "{\"data\":{\"solar\":{\"year\":2026,\"month\":2,\"day\":17,\"iso\":\"2026-02-17\"},\"lunar\":{\"day\":1,\"month\":1,\"year\":2026,\"leap\":false",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://amlichvietnam.vn/developers)",
+  "rate_limit_source": "https://amlichvietnam.vn/developers",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://amlichvietnam.vn/api/public/v1/lunar/convert?date=2026-02-17&amp;direction=solar_to_lunar&quot"
+ },
+ {
+  "id": "countdownshq",
+  "name": "CountdownsHQ",
+  "description": "Holiday dates and timezone-correct countdowns for 150+ holidays by country.",
+  "method": "GET",
+  "url_template": "https://countdownshq.com/api/v1/holidays",
+  "params": [
+   {
+    "name": "country",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "vietnam",
+    "description": "country slug"
+   }
+  ],
+  "example_call": "https://countdownshq.com/api/v1/holidays?country=vietnam",
+  "example_response_head": "{ \"data\": { \"count\": 12, \"total\": 12, \"holidays\": [ { \"slug\": \"christmas\", \"name\": \"",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "No hard rate limit is enforced today; please cache list and detail responses on your side and avoid polling /countdown more than about once a minute per visitor",
+  "rate_limit_source": "https://countdownshq.com/developers",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://countdownshq.com/api/v1/holidays?country=vietnam"
+ },
+ {
+  "id": "kalenderblick",
+  "name": "Kalenderblick",
+  "description": "Public and school holidays for a German, Austrian or Swiss region.",
+  "method": "GET",
+  "url_template": "https://kalenderblick.de/api/feiertage/de/{region}.json",
+  "params": [
+   {
+    "name": "region",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "bayern",
+    "description": "German region slug such as bayern"
+   }
+  ],
+  "example_call": "https://kalenderblick.de/api/feiertage/de/bayern.json",
+  "example_response_head": "{ \"land\": \"de\", \"gebiet\": { \"id\": \"bayern\", \"code\": \"BY\", \"name\": \"Bayern\" }, \"jahre\": [ 2025, ",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://kalenderblick.de/api/)",
+  "rate_limit_source": "https://kalenderblick.de/api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://kalenderblick.de/api/feiertage/de/bayern.json"
+ },
+ {
+  "id": "openholidays_api",
+  "name": "OpenHolidays API",
+  "description": "Public holidays of a country in a date range, in a chosen language.",
+  "method": "GET",
+  "url_template": "https://openholidaysapi.org/PublicHolidays",
+  "params": [
+   {
+    "name": "countryIsoCode",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "DE",
+    "description": "ISO country code"
+   },
+   {
+    "name": "validFrom",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "2026-01-01",
+    "description": "start date"
+   },
+   {
+    "name": "validTo",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "2026-12-31",
+    "description": "end date"
+   },
+   {
+    "name": "languageIsoCode",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "EN",
+    "description": "language for holiday names"
+   }
+  ],
+  "example_call": "https://openholidaysapi.org/PublicHolidays?countryIsoCode=DE&validFrom=2026-01-01&validTo=2026-12-31&languageIsoCode=EN",
+  "example_response_head": "[{\"id\":\"9ac6fd8b-aec4-41f0-916b-f03af58ecdab\",\"startDate\":\"2026-01-01\",\"endDate\":\"2026-01-01\",\"type\":\"Public\",\"name\":[{\"",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.openholidaysapi.org/)",
+  "rate_limit_source": "https://www.openholidaysapi.org/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://openholidaysapi.org/Subdivisions?countryIsoCode=DE&#39"
+ },
+ {
+  "id": "salahtable",
+  "name": "SalahTable",
+  "description": "Islamic prayer times for a city, today plus seven days. City list covers 13 countries and does not include Egypt.",
+  "method": "GET",
+  "url_template": "https://salahtable.com/api/times/{country}/{city}",
+  "params": [
+   {
+    "name": "country",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "pakistan",
+    "description": "country slug, e.g. pakistan"
+   },
+   {
+    "name": "city",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "karachi",
+    "description": "city slug, e.g. karachi"
+   },
+   {
+    "name": "method",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "karachi",
+    "description": "calculation method, e.g. egyptian or ummalqura"
+   },
+   {
+    "name": "school",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "hanafi",
+    "description": "hanafi or shafi"
+   }
+  ],
+  "example_call": "https://salahtable.com/api/times/pakistan/karachi?method=karachi&school=hanafi",
+  "example_response_head": "{\"method\":\"karachi\",\"school\":\"hanafi\",\"methodName\":\"University of Islamic Sciences, Karachi\",\"angles\":\"Fajr 18°, Isha 18",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://salahtable.com/prayer-times-api)",
+  "rate_limit_source": "https://salahtable.com/prayer-times-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://salahtable.com/api/times/pakistan/karachi?method=karachi&amp;school=hanafi",
+  "notes": "No Egypt coverage: 69 city pages across 13 countries, none in Egypt. Egypt method exists for other cities."
+ },
+ {
+  "id": "uk_bank_holidays",
+  "name": "UK Bank Holidays",
+  "description": "UK bank holidays for England and Wales, Scotland and Northern Ireland. No parameters.",
+  "method": "GET",
+  "url_template": "https://www.gov.uk/bank-holidays.json",
+  "params": [],
+  "example_call": "https://www.gov.uk/bank-holidays.json",
+  "example_response_head": "{\"england-and-wales\":{\"division\":\"england-and-wales\",\"events\":[{\"title\":\"New Year’s Day\",\"date\":\"2021-01-01\",\"notes\":\"\",",
+  "returns": "json",
+  "bucket": "dates and holidays",
+  "category": "Calendar",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.gov.uk/bank-holidays.json)",
+  "rate_limit_source": "https://www.gov.uk/bank-holidays.json",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://www.gov.uk/bank-holidays.json"
+ },
+ {
+  "id": "bayan",
+  "name": "Bayan",
+  "description": "Arabic Islamic encyclopedia: Quran verses with tafsir, hadith with grades, and articles. Accepts Arabic queries.",
+  "method": "GET",
+  "url_template": "https://bayan.alwa7i.com/api/search",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "الصلاة",
+    "description": "search text in Arabic"
+   }
+  ],
+  "example_call": "https://bayan.alwa7i.com/api/search?q=%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9",
+  "example_response_head": "{ \"query\": \"الصلاة\", \"verses\": [ { \"reference\": \"2:3\", \"text\": \"الَّذِينَ يُؤْمِنُونَ بِالْغَيْبِ وَ",
+  "returns": "json",
+  "bucket": "reference and books",
+  "category": "Books",
+  "auth": "none",
+  "rate_limit_quote": "limits: 120 طلبًا في الدقيقة و5000 في اليوم لكل عنوان IP (120 requests per minute and 5,000 per day per IP address).",
+  "rate_limit_source": "https://bayan.alwa7i.com/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://bayan.alwa7i.com/api",
+  "notes": "Arabic source. A query in Arabic returns Arabic verses and hadith; limits stated in Arabic on its page."
+ },
+ {
+  "id": "crossref_metadata_search",
+  "name": "Crossref Metadata Search",
+  "description": "Scholarly work metadata by publisher member, with filters and DOI records.",
+  "method": "GET",
+  "url_template": "https://api.crossref.org/members/{member}/works",
+  "params": [
+   {
+    "name": "member",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "311",
+    "description": "Crossref member id"
+   },
+   {
+    "name": "filter",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "type:journal-article",
+    "description": "Crossref filter expression"
+   }
+  ],
+  "example_call": "https://api.crossref.org/members/311/works?filter=type%3Ajournal-article",
+  "example_response_head": "{\"status\":\"ok\",\"message-type\":\"work-list\",\"message-version\":\"1.0.0\",\"message\":{\"facets\":{},\"total-results\":10399754,\"ite",
+  "returns": "json",
+  "bucket": "reference and books",
+  "category": "Books",
+  "auth": "none",
+  "rate_limit_quote": "X-Rate-Limit-Limit: 50 X-Rate-Limit-Interval: 1s (i.e. 50 requests a second).",
+  "rate_limit_source": "https://api.crossref.org",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.crossref.org/members/311/works?filter=type:journal-article"
+ },
+ {
+  "id": "open_library",
+  "name": "Open Library",
+  "description": "Books by title, author or subject, with work ids and cover ids.",
+  "method": "GET",
+  "url_template": "https://openlibrary.org/search.json",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "the hobbit",
+    "description": "title, author or subject text"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "results per page"
+   }
+  ],
+  "example_call": "https://openlibrary.org/search.json?q=the+hobbit&limit=1",
+  "example_response_head": "{\"numFound\":469,\"start\":0,\"numFoundExact\":true,\"num_found\":469,\"documentation_url\":\"https://openlibrary.org/dev/docs/api",
+  "returns": "json",
+  "bucket": "reference and books",
+  "category": "Books",
+  "auth": "none",
+  "rate_limit_quote": "Default (non-identified requests): 1 request per second. Identified requests (with User-Agent and email): 3 requests per second.",
+  "rate_limit_source": "https://openlibrary.org/developers/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://openlibrary.org/developers/api"
+ },
+ {
+  "id": "sovereign_logos",
+  "name": "Sovereign Logos",
+  "description": "Scripture passages matching a phrase, with citations.",
+  "method": "GET",
+  "url_template": "https://sovereignlogos.com/api/v1/scripture/search",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "only begotten",
+    "description": "phrase to search"
+   }
+  ],
+  "example_call": "https://sovereignlogos.com/api/v1/scripture/search?q=only+begotten",
+  "example_response_head": "{\"query\":\"only begotten\",\"translation\":\"lxx2012\",\"results\":[{\"book\":\"Tobit\",\"chapter\":8,\"verse\":17,\"text\":\"You are to be",
+  "returns": "json",
+  "bucket": "reference and books",
+  "category": "Books",
+  "auth": "none",
+  "rate_limit_quote": "Anonymous access is limited per IP to 60 requests a minute and 1,000 an hour.",
+  "rate_limit_source": "https://sovereignlogos.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://sovereignlogos.com/api/v1/scripture/search?q=only+begotten"
+ },
+ {
+  "id": "codecogs",
+  "name": "CodeCogs",
+  "description": "Renders a LaTeX expression to SVG for display in a message or document.",
+  "method": "GET",
+  "url_template": "https://fxtex.codecogs.com/svg.json?{latex}",
+  "params": [
+   {
+    "name": "latex",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "x^2+y^2",
+    "description": "URL-encoded LaTeX expression"
+   }
+  ],
+  "example_call": "https://fxtex.codecogs.com/svg.json?x%5E2%2By%5E2",
+  "example_response_head": "{ \"latex\": {\"type\":\"svg\",\"equation\":\"x^2+y^2\",\"valid\":true,\"svg\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" xmlns:xlink=",
+  "returns": "json",
+  "bucket": "text and utility",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://editor.codecogs.com/docs/4-LaTeX_rendering.php)",
+  "rate_limit_source": "https://editor.codecogs.com/docs/4-LaTeX_rendering.php",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://fxtex.codecogs.com/svg.json?1+",
+  "notes": "The template has one unnamed query parameter: the URL-encoded LaTeX goes directly after the question mark, as in the example call."
+ },
+ {
+  "id": "datamuse",
+  "name": "Datamuse",
+  "description": "Word finding: words that mean, sound like or are spelled like another word, ranked. A key becomes mandatory on 2027-02-01.",
+  "method": "GET",
+  "url_template": "https://api.datamuse.com/words",
+  "params": [
+   {
+    "name": "ml",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "ringing in the ears",
+    "description": "means-like phrase"
+   },
+   {
+    "name": "sp",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "ring*",
+    "description": "spelled-like pattern"
+   },
+   {
+    "name": "max",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "4",
+    "description": "maximum words returned"
+   }
+  ],
+  "example_call": "https://api.datamuse.com/words?ml=ringing+in+the+ears&sp=ring%2A&max=4",
+  "example_response_head": "[{\"word\":\"ring\",\"score\":28372,\"tags\":[\"results_type:backfill_gloss\",\"n\",\"v\",\"results_type:primary_external\"]},{\"word\":\"r",
+  "returns": "json",
+  "bucket": "text and utility",
+  "category": "Open Source Projects",
+  "auth": "none",
+  "rate_limit_quote": "Starting February 1, 2027, an API key will be required in all requests, and access will be limited to 100,000 requests per ...",
+  "rate_limit_source": "https://www.datamuse.com/api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.datamuse.com/words?ml=ringing+in+the+ears&max=4",
+  "notes": "Free today; a key becomes mandatory on 2027-02-01, so treat it as time-limited."
+ },
+ {
+  "id": "microlink_io",
+  "name": "Microlink.io",
+  "description": "Title, description, image and optional screenshot for any web page, for link previews.",
+  "method": "GET",
+  "url_template": "https://api.microlink.io/",
+  "params": [
+   {
+    "name": "url",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "https://www.apple.com",
+    "description": "page to inspect"
+   },
+   {
+    "name": "screenshot",
+    "in": "query",
+    "type": "boolean",
+    "required": false,
+    "example": "true",
+    "description": "also return a screenshot"
+   }
+  ],
+  "example_call": "https://api.microlink.io/?url=https%3A%2F%2Fwww.apple.com&screenshot=true",
+  "example_response_head": "{\"status\":\"success\",\"data\":{\"title\":\"Apple\",\"lang\":\"en\",\"description\":\"Discover the innovative world of Apple and shop e",
+  "returns": "json",
+  "bucket": "text and utility",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://microlink.io)",
+  "rate_limit_source": "https://microlink.io",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.microlink.io/?url=https%3A%2F%2Fwww.apple.com&amp;screenshot=true"
+ },
+ {
+  "id": "purgomalum",
+  "name": "PurgoMalum",
+  "description": "Profanity filter: returns the text with obscenities removed or replaced.",
+  "method": "GET",
+  "url_template": "https://www.purgomalum.com/service/xml",
+  "params": [
+   {
+    "name": "text",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "this",
+    "description": "text to filter"
+   }
+  ],
+  "example_call": "https://www.purgomalum.com/service/xml?text=this",
+  "example_response_head": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><PurgoMalum xmlns=\"http://www.purgomalum.com\"><result>this</resul",
+  "returns": "xml",
+  "bucket": "text and utility",
+  "category": "Data Validation",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked http://www.purgomalum.com)",
+  "rate_limit_source": "http://www.purgomalum.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://www.purgomalum.com/service/xml?text=this"
+ },
+ {
+  "id": "launch_library_2",
+  "name": "Launch Library 2",
+  "description": "Space launch records: dates, rockets, pads and status, upcoming and past.",
+  "method": "GET",
+  "url_template": "https://ll.thespacedevs.com/2.3.0/launches/",
+  "params": [
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "results per page"
+   },
+   {
+    "name": "offset",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "0",
+    "description": "pagination offset"
+   }
+  ],
+  "example_call": "https://ll.thespacedevs.com/2.3.0/launches/?limit=1&offset=0",
+  "example_response_head": "{\"count\":8171,\"next\":\"https://ll.thespacedevs.com/2.3.0/launches/?limit=1&offset=1\",\"previous\":null,\"results\":[{\"id\":\"e3",
+  "returns": "json",
+  "bucket": "science",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://thespacedevs.com/llapi)",
+  "rate_limit_source": "https://thespacedevs.com/llapi",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://ll.thespacedevs.com/2.3.0/launches/"
+ },
+ {
+  "id": "macrostrat",
+  "name": "Macrostrat",
+  "description": "Geologic rock units at a coordinate, with ages and stratigraphic names.",
+  "method": "GET",
+  "url_template": "https://macrostrat.org/api/v2/units",
+  "params": [
+   {
+    "name": "lat",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "43.0",
+    "description": "latitude"
+   },
+   {
+    "name": "lng",
+    "in": "query",
+    "type": "number",
+    "required": true,
+    "example": "-89.4",
+    "description": "longitude"
+   }
+  ],
+  "example_call": "https://macrostrat.org/api/v2/units?lat=43.0&lng=-89.4",
+  "example_response_head": "{ \"success\": { \"v\": 2, \"license\": \"CC-BY 4.0\", \"data\": [ { \"unit_id\": 6122, \"section",
+  "returns": "json",
+  "bucket": "science",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://macrostrat.org/api)",
+  "rate_limit_source": "https://macrostrat.org/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://macrostrat.org/api"
+ },
+ {
+  "id": "mygene_info",
+  "name": "MyGene.info",
+  "description": "Gene annotations by symbol or identifier: names, aliases and cross-references.",
+  "method": "GET",
+  "url_template": "http://mygene.info/v3/query",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "IL*",
+    "description": "gene symbol, id or wildcard query"
+   }
+  ],
+  "example_call": "http://mygene.info/v3/query?q=IL%2A",
+  "example_response_head": "{\"took\":18,\"total\":186100,\"max_score\":1.55,\"hits\":[{\"_id\":\"2064\",\"_score\":1.55,\"entrezgene\":\"2064\",\"name\":\"erb-b2 recept",
+  "returns": "json",
+  "bucket": "science",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://docs.mygene.info/)",
+  "rate_limit_source": "https://docs.mygene.info/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "http://mygene.info/v3/query?q=IL*"
+ },
+ {
+  "id": "usgs_earthquake_hazards_program",
+  "name": "USGS Earthquake Hazards Program",
+  "description": "How many earthquakes matched a time and magnitude filter; the same service returns the events themselves.",
+  "method": "GET",
+  "url_template": "https://earthquake.usgs.gov/fdsnws/event/1/count",
+  "params": [
+   {
+    "name": "format",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "geojson",
+    "description": "geojson or text"
+   },
+   {
+    "name": "starttime",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "2026-12-01",
+    "description": "ISO start date"
+   },
+   {
+    "name": "endtime",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "2026-12-10",
+    "description": "ISO end date"
+   },
+   {
+    "name": "minmagnitude",
+    "in": "query",
+    "type": "number",
+    "required": false,
+    "example": "5",
+    "description": "minimum magnitude"
+   }
+  ],
+  "example_call": "https://earthquake.usgs.gov/fdsnws/event/1/count?format=geojson&starttime=2026-12-01&endtime=2026-12-10&minmagnitude=5",
+  "example_response_head": "{\"count\":41,\"maxAllowed\":20000}",
+  "returns": "json",
+  "bucket": "science",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://earthquake.usgs.gov/fdsnws/event/1/)",
+  "rate_limit_source": "https://earthquake.usgs.gov/fdsnws/event/1/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://earthquake.usgs.gov/fdsnws/event/1/count?format=geojson"
+ },
+ {
+  "id": "epss",
+  "name": "EPSS",
+  "description": "Exploit prediction score for a CVE: probability of exploitation in the next 30 days and its percentile.",
+  "method": "GET",
+  "url_template": "https://api.first.org/data/v1/epss",
+  "params": [
+   {
+    "name": "cve",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "CVE-2021-40438",
+    "description": "comma-separated CVE ids"
+   },
+   {
+    "name": "date",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "2022-02-28",
+    "description": "score date"
+   },
+   {
+    "name": "pretty",
+    "in": "query",
+    "type": "boolean",
+    "required": false,
+    "example": "true",
+    "description": "pretty-print JSON"
+   }
+  ],
+  "example_call": "https://api.first.org/data/v1/epss?cve=CVE-2021-40438&date=2022-02-28&pretty=true",
+  "example_response_head": "{ \"status\": \"OK\", \"status-code\": 200, \"version\": \"1.0\", \"access\": \"public\", \"total\": 1, \"offset\"",
+  "returns": "json",
+  "bucket": "security and trust",
+  "category": "Security",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://api.first.org/epss/)",
+  "rate_limit_source": "https://api.first.org/epss/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.first.org/data/v1/epss?cve=CVE-2021-40438,CVE-2019-16759&amp;date=2022-02-28&amp;pretty=true"
+ },
+ {
+  "id": "phishstats",
+  "name": "PhishStats",
+  "description": "Known phishing hosts and URLs, filterable by URL or domain.",
+  "method": "GET",
+  "url_template": "https://api.phishstats.info/api/phishing",
+  "params": [
+   {
+    "name": "_size",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "rows returned"
+   },
+   {
+    "name": "_where",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "(score,gt,0.9)",
+    "description": "filter expression, e.g. (url,eq,example.com)"
+   }
+  ],
+  "example_call": "https://api.phishstats.info/api/phishing?_size=1&_where=%28score%2Cgt%2C0.9%29",
+  "example_response_head": "[{\"id\":11604820,\"url\":\"https://checkin-arrivals.com/9GG3VC9JH\",\"redirect_url\":null,\"ip\":\"172.67.209.39\",\"countrycode\":nu",
+  "returns": "json",
+  "bucket": "security and trust",
+  "category": "Security",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://phishstats.info/)",
+  "rate_limit_source": "https://phishstats.info/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.phishstats.info/api/phishing?_where="
+ },
+ {
+  "id": "presend",
+  "name": "Presend",
+  "description": "Reputation verdict for a URL, for checking a link before the user opens it.",
+  "method": "GET",
+  "url_template": "https://presend.pages.dev/api/url-reputation",
+  "params": [
+   {
+    "name": "url",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "https://example.com",
+    "description": "URL to score"
+   }
+  ],
+  "example_call": "https://presend.pages.dev/api/url-reputation?url=https%3A%2F%2Fexample.com",
+  "example_response_head": "{\"url\":\"https://example.com\",\"malicious\":false,\"status\":\"not_found\",\"note\":\"Not found in URLhaus. This does not guarante",
+  "returns": "json",
+  "bucket": "security and trust",
+  "category": "Security",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://presend.pages.dev/api)",
+  "rate_limit_source": "https://presend.pages.dev/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://presend.pages.dev/api/url-reputation?url=https://example.com"
+ },
+ {
+  "id": "ssl_labs",
+  "name": "SSL Labs",
+  "description": "Root certificate chain data from SSL Labs' trust store.",
+  "method": "GET",
+  "url_template": "https://api.ssllabs.com/api/v3/getRootCertsRaw",
+  "params": [
+   {
+    "name": "trustStore",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "trust store id"
+   }
+  ],
+  "example_call": "https://api.ssllabs.com/api/v3/getRootCertsRaw?trustStore=1",
+  "example_response_head": "# Trust Store: Mozilla(Mozilla) # AAA Certificate Services # Subject: CN=AAA Certificate Services, O=Comodo CA Limite",
+  "returns": "json",
+  "bucket": "security and trust",
+  "category": "Security",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://github.com/ssllabs/ssllabs-scan/blob/master/ssllabs-api-docs-v3.md)",
+  "rate_limit_source": "https://github.com/ssllabs/ssllabs-scan/blob/master/ssllabs-api-docs-v3.md",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.ssllabs.com/api/v3/getRootCertsRaw?trustStore=1"
+ },
+ {
+  "id": "guerrilla_mail",
+  "name": "Guerrilla Mail",
+  "description": "Disposable email address and its inbox, for throwaway signups.",
+  "method": "GET",
+  "url_template": "http://api.guerrillamail.com/ajax.php",
+  "params": [
+   {
+    "name": "f",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "get_email_address",
+    "description": "action, e.g. get_email_address or fetch_email"
+   },
+   {
+    "name": "ip",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "127.0.0.1",
+    "description": "client IP"
+   },
+   {
+    "name": "agent",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "Mozilla_foo_bar",
+    "description": "client agent string"
+   }
+  ],
+  "example_call": "http://api.guerrillamail.com/ajax.php?f=get_email_address&ip=127.0.0.1&agent=Mozilla_foo_bar",
+  "example_response_head": "{\"email_addr\":\"alincqju@guerrillamailblock.com\",\"email_timestamp\":1796872138,\"alias\":\"11nk2ch+ejl69f04lvdmg\",\"sid_token\"",
+  "returns": "json",
+  "bucket": "email",
+  "category": "Email",
+  "auth": "none",
+  "rate_limit_quote": "Note: The API may be rate limited, but we do not publish our rate limits",
+  "rate_limit_source": "https://www.guerrillamail.com/GuerrillaMailAPI.html",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "http://api.guerrillamail.com/ajax.php?f=get_email_address&amp;ip=127.0.0.1&amp;agent=Mozilla_foo_bar"
+ },
+ {
+  "id": "mailcheck_ai",
+  "name": "MailCheck.ai",
+  "description": "Whether an email address is disposable or risky, with a deliverability verdict.",
+  "method": "GET",
+  "url_template": "https://api.usercheck.com/email/{email}",
+  "params": [
+   {
+    "name": "email",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "octocat@github.com",
+    "description": "email address to check"
+   }
+  ],
+  "example_call": "https://api.usercheck.com/email/octocat%40github.com",
+  "example_response_head": "{\"status\":200,\"email\":\"octocat@github.com\",\"normalized_email\":\"octocat@github.com\",\"domain\":\"github.com\",\"domain_age_in_",
+  "returns": "json",
+  "bucket": "email",
+  "category": "Email",
+  "auth": "none",
+  "rate_limit_quote": "$0 /month Use for free 1,000 credits per month 1 request per second Limited request log Unlimited user seats Multiple API keys UserCheck Gates Pro Ideal for growing startups and established businesses",
+  "rate_limit_source": "https://www.mailcheck.ai/#documentation",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.usercheck.com/email/octocat@github.com"
+ },
+ {
+  "id": "agent_data_hub",
+  "name": "Agent Data Hub",
+  "description": "Answers a factual data question by matching it to a public dataset, and names the dataset it used.",
+  "method": "GET",
+  "url_template": "https://api.agentdatahub.de/api/v1/ask",
+  "params": [
+   {
+    "name": "q",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "germany inflation",
+    "description": "natural-language data question"
+   }
+  ],
+  "example_call": "https://api.agentdatahub.de/api/v1/ask?q=germany+inflation",
+  "example_response_head": "{\"status\":\"ok\",\"outcome\":\"answer\",\"form\":\"value\",\"query\":\"germany inflation\",\"matched_api_id\":\"eu-inflation-by-country-a",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "Limits Free: 1,000 data calls per day per IP address, shared across tools; resets at 00:00 UTC",
+  "rate_limit_source": "https://api.agentdatahub.de/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.agentdatahub.de/api/v1/ask?q=germany+inflation"
+ },
+ {
+  "id": "areacodecheck",
+  "name": "AreaCodeCheck",
+  "description": "Country, dialling code, area code and time zone for a phone number.",
+  "method": "GET",
+  "url_template": "https://areacodecheck.com/api/phone/{number}",
+  "params": [
+   {
+    "name": "number",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "+14155552671",
+    "description": "phone number in international format, URL-encoded"
+   }
+  ],
+  "example_call": "https://areacodecheck.com/api/phone/%2B14155552671",
+  "example_response_head": "{\"success\":true,\"data\":{\"input\":\"+14155552671\",\"e164\":\"+14155552671\",\"country_code\":\"1\",\"country\":\"United States, Canada",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Phone",
+  "auth": "none",
+  "rate_limit_quote": "Rate limit 100 requests a day and 30 a minute, per IP (see X-RateLimit-Remaining ) CORS Access-Control-Allow-Origin: * Privacy Numbers are never stored or logged; responses are no-store Plans One key",
+  "rate_limit_source": "https://areacodecheck.com/phone-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://areacodecheck.com/api/phone/%2B14155552671"
+ },
+ {
+  "id": "checkvat",
+  "name": "CheckVAT",
+  "description": "Formats and validates an EU or UK VAT number against VIES, returning validity and registered name.",
+  "method": "GET",
+  "url_template": "https://checkvatnumber.co.uk/api/v1/format/{vat}",
+  "params": [
+   {
+    "name": "vat",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "GB123456789",
+    "description": "VAT number with country prefix"
+   }
+  ],
+  "example_call": "https://checkvatnumber.co.uk/api/v1/format/GB123456789",
+  "example_response_head": "{\"input\":\"GB123456789\",\"formatValid\":false,\"country\":\"GB\",\"vatNumber\":null,\"checkDigits\":null,\"message\":\"The check digit",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Data Validation",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://checkvatnumber.co.uk/vat-api)",
+  "rate_limit_source": "https://checkvatnumber.co.uk/vat-api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://checkvatnumber.co.uk/api/v1/format/GB123456789"
+ },
+ {
+  "id": "consumersun_recalls",
+  "name": "ConsumerSun Recalls",
+  "description": "US product, food, drug and vehicle recalls from CPSC, FDA and NHTSA. No parameters.",
+  "method": "GET",
+  "url_template": "https://consumersun.com/data/recalls.json",
+  "params": [],
+  "example_call": "https://consumersun.com/data/recalls.json",
+  "example_response_head": "{ \"publisher\": \"ConsumerSun\", \"data_as_of\": \"2026-12-10T02:49:42.166Z\", \"note\": \"Copied from official U.S. agency fee",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://consumersun.com/data/recalls.json)",
+  "rate_limit_source": "https://consumersun.com/data/recalls.json",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://consumersun.com/data/recalls.json"
+ },
+ {
+  "id": "india_gi_tags",
+  "name": "India GI Tags",
+  "description": "Indian geographical indication products by state or goods class, with filing status.",
+  "method": "GET",
+  "url_template": "https://india-gi-tags-api.vercel.app/v1/gi",
+  "params": [
+   {
+    "name": "state",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "Maharashtra",
+    "description": "Indian state name"
+   },
+   {
+    "name": "goods",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "Handicraft",
+    "description": "goods class"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "20",
+    "description": "maximum records"
+   }
+  ],
+  "example_call": "https://india-gi-tags-api.vercel.app/v1/gi?state=Maharashtra&goods=Handicraft&limit=20",
+  "example_response_head": "{\"success\":true,\"data\":[{\"sl_no\":164,\"app_no\":\"169\",\"app_numbers\":[\"169\"],\"name\":\"Kolhapuri Chappal\",\"status\":\"Registere",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Government",
+  "auth": "none",
+  "rate_limit_quote": "json(); Response Envelope &amp; Rate Limit Rate limiting is enforced at 100 requests per 15 minutes per IP address on each server instance (returning HTTP 429 with code RATE_LIMITED )",
+  "rate_limit_source": "https://india-gi-tags-api.vercel.app/docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://india-gi-tags-api.vercel.app/v1/gi?state=Maharashtra&amp;goods=Handicraft&amp;limit=20&quot"
+ },
+ {
+  "id": "modelpartfinder_error_codes",
+  "name": "ModelPartFinder Error Codes",
+  "description": "What an appliance error code means and which part usually fixes it.",
+  "method": "GET",
+  "url_template": "https://modelpartfinder.com/api/v1/error-code/{brand}/{code}",
+  "params": [
+   {
+    "name": "brand",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "Whirlpool",
+    "description": "appliance brand"
+   },
+   {
+    "name": "code",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "F01",
+    "description": "error code shown by the appliance"
+   }
+  ],
+  "example_call": "https://modelpartfinder.com/api/v1/error-code/Whirlpool/F01",
+  "example_response_head": "{\"ok\":true,\"brand\":\"Whirlpool\",\"code\":\"F01\",\"description\":\"Main electronic control board failure. Replace the central co",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "The exposed endpoints are rate limited, best-effort, and built for lookup widgets, diagnostics, and internal tools that can tolerate catalog changes",
+  "rate_limit_source": "https://modelpartfinder.com/docs/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://modelpartfinder.com/api/v1/error-code/Whirlpool/F01"
+ },
+ {
+  "id": "nobel_prize",
+  "name": "Nobel Prize",
+  "description": "Nobel laureates with their prizes, years and citations.",
+  "method": "GET",
+  "url_template": "https://api.nobelprize.org/2.1/laureates",
+  "params": [
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "1",
+    "description": "results per page"
+   },
+   {
+    "name": "name",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "curie",
+    "description": "laureate name filter"
+   }
+  ],
+  "example_call": "https://api.nobelprize.org/2.1/laureates?limit=1&name=curie",
+  "example_response_head": "{\"laureates\":[{\"id\":\"194\",\"knownName\":{\"en\":\"Irène Joliot-Curie\",\"se\":\"Irène Joliot-Curie\"},\"givenName\":{\"en\":\"Irène\",\"s",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://www.nobelprize.org/about/developer-zone-2/)",
+  "rate_limit_source": "https://www.nobelprize.org/about/developer-zone-2/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.nobelprize.org/2.1/laureates"
+ },
+ {
+  "id": "open_government_ireland",
+  "name": "Open Government, Ireland",
+  "description": "Irish open datasets grouped under a tag, as CKAN records.",
+  "method": "GET",
+  "url_template": "http://data.gov.ie/api/3/action/tag_show",
+  "params": [
+   {
+    "name": "id",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "marine",
+    "description": "tag name"
+   }
+  ],
+  "example_call": "http://data.gov.ie/api/3/action/tag_show?id=marine",
+  "example_response_head": "{\"help\": \"https://data.gov.ie/api/3/action/help_show?name=tag_show\", \"success\": true, \"result\": {\"id\": \"38764999-3af1-48",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Government",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://data.gov.ie/pages/developers)",
+  "rate_limit_source": "https://data.gov.ie/pages/developers",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "http://data.gov.ie/api/3/action/tag_show?id=marine"
+ },
+ {
+  "id": "open_government_switzerland",
+  "name": "Open Government, Switzerland",
+  "description": "Swiss open datasets by tag or full text, as CKAN records.",
+  "method": "GET",
+  "url_template": "https://opendata.swiss/api/3/action/package_search",
+  "params": [
+   {
+    "name": "fq",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "tags:economy",
+    "description": "CKAN filter query"
+   },
+   {
+    "name": "rows",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "10",
+    "description": "results per page"
+   }
+  ],
+  "example_call": "https://opendata.swiss/api/3/action/package_search?fq=tags%3Aeconomy&rows=10",
+  "example_response_head": "{\"help\": \"https://ckan.opendata.swiss/api/3/action/help_show?name=package_search\", \"success\": true, \"result\": {\"count\": ",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Government",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://handbook.opendata.swiss/de/content/nutzen/api-nutzen.html)",
+  "rate_limit_source": "https://handbook.opendata.swiss/de/content/nutzen/api-nutzen.html",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://opendata.swiss/api/3/action/package_search?fq=tags:economy&#39"
+ },
+ {
+  "id": "productguru",
+  "name": "ProductGuru",
+  "description": "Product name, category and recalls for a barcode.",
+  "method": "GET",
+  "url_template": "https://myproduct.guru/lookup/{barcode}.json",
+  "params": [
+   {
+    "name": "barcode",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "4006381333931",
+    "description": "EAN or UPC barcode"
+   }
+  ],
+  "example_call": "https://myproduct.guru/lookup/4006381333931.json",
+  "example_response_head": "{\"ean\":\"4006381333931\",\"name\":\"STABILO Blue\",\"name_original\":\"STABILO Blauw\",\"category_name\":\"Gels\",\"recalls\":[],\"recall",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "Fair use Up to 60 requests per minute per IP",
+  "rate_limit_source": "https://myproduct.guru/lookup/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://myproduct.guru/lookup/4006381333931.json"
+ },
+ {
+  "id": "right_to_disconnect",
+  "name": "Right to Disconnect",
+  "description": "Right-to-disconnect employment law status by EU country, with statutes. No parameters.",
+  "method": "GET",
+  "url_template": "https://righttodisconnect.jdries.nl/api/countries.json",
+  "params": [],
+  "example_call": "https://righttodisconnect.jdries.nl/api/countries.json",
+  "example_response_head": "{ \"source\": \"https://righttodisconnect.jdries.nl\", \"updated\": \"2026-09-11\", \"disclaimer\": \"Not legal advice. Refle",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Government",
+  "auth": "none",
+  "rate_limit_quote": "No key, no signup, no rate limit today",
+  "rate_limit_source": "https://righttodisconnect.jdries.nl/api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://righttodisconnect.jdries.nl/api/countries.json"
+ },
+ {
+  "id": "searchpincode",
+  "name": "SearchPinCode",
+  "description": "Indian PIN code lookup: post office, district and state.",
+  "method": "GET",
+  "url_template": "https://searchpincode.in/api/pincode/{pin}",
+  "params": [
+   {
+    "name": "pin",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "500001",
+    "description": "six-digit Indian PIN code"
+   }
+  ],
+  "example_call": "https://searchpincode.in/api/pincode/500001",
+  "example_response_head": "[ { \"Message\": \"Number of Post office(s) found: 3\", \"Status\": \"Success\", \"PostOffice\": [ ",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Geocoding",
+  "auth": "none",
+  "rate_limit_quote": "onsignment Tracking Free REST API Home › API Free Postal PIN Code API High-speed, key-less JSON API for Indian PIN codes and post offices — no registration, no rate limits, HTTPS secured, and CORS-enabled for web &amp; mobile apps",
+  "rate_limit_source": "https://searchpincode.in/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://searchpincode.in/api/pincode/500001"
+ },
+ {
+  "id": "statistics_of_the_world",
+  "name": "Statistics of the World",
+  "description": "Release calendar for a statistics office or central bank: what is published and when.",
+  "method": "GET",
+  "url_template": "https://statisticsoftheworld.com/api/v1/calendar",
+  "params": [
+   {
+    "name": "institution",
+    "in": "query",
+    "type": "string",
+    "required": true,
+    "example": "BOC",
+    "description": "institution code, e.g. BOC"
+   },
+   {
+    "name": "format",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "json",
+    "description": "json or csv"
+   }
+  ],
+  "example_call": "https://statisticsoftheworld.com/api/v1/calendar?institution=BOC&format=json",
+  "example_response_head": "{\"from\":\"2026-12-10\",\"to\":\"2027-06-08\",\"count\":11,\"events\":[{\"releaseKey\":\"BOC.PUBLICATION_SUMMARY_OF_DELIBERATIONS.2026",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "Rate Limits &amp; Pricing Tier Rate Limit Price Auth Anonymous 1,000 req/day Free None (IP-based) Developer 1,000 req/day Free X-API-Key Data Pro 10,000 req/day $ 29 /mo X-API-Key API Pro 50,000 req/da",
+  "rate_limit_source": "https://statisticsoftheworld.com/api-docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://statisticsoftheworld.com/api/v1/calendar?institution=BOC&amp;format=json&quot"
+ },
+ {
+  "id": "turkpidya",
+  "name": "Turkpidya",
+  "description": "Türkiye datasets: gold prices, lira rates, earthquakes, prayer times and fuel prices.",
+  "method": "GET",
+  "url_template": "https://turkpidya.com/wp-json/turkpidya-data/v1/tools/datasets/fuel-history",
+  "params": [],
+  "example_call": "https://turkpidya.com/wp-json/turkpidya-data/v1/tools/datasets/fuel-history",
+  "example_response_head": "{\"attribution\":{\"text\":\"Data: Turkpidya\",\"url\":\"https:\\/\\/turkpidya.com\\/en\\/tools?utm_source=api&utm_medium=credit&utm_",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "60 / min Give the API room to breathe Up to 60 requests per minute per IP (300 with a free key)",
+  "rate_limit_source": "https://turkpidya.com/developers/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://turkpidya.com/wp-json/turkpidya-data/v1/tools/datasets/fuel-history"
+ },
+ {
+  "id": "us_per_diem",
+  "name": "US Per Diem",
+  "description": "US GSA per diem lodging and meal rates for a ZIP or city, by fiscal year.",
+  "method": "GET",
+  "url_template": "https://us-per-diem-api.narwhalapis.workers.dev/v1/rates",
+  "params": [
+   {
+    "name": "zip",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "20001",
+    "description": "US ZIP code"
+   },
+   {
+    "name": "city",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "Washington",
+    "description": "city name, use instead of zip"
+   }
+  ],
+  "example_call": "https://us-per-diem-api.narwhalapis.workers.dev/v1/rates?zip=20001&city=Washington",
+  "example_response_head": "{ \"fiscal_year\": 2027, \"match\": \"zip\", \"results\": [ { \"id\": \"2027-DC-75\", \"fiscal_year\": 2027, ",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Government",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://us-per-diem-api.narwhalapis.workers.dev)",
+  "rate_limit_source": "https://us-per-diem-api.narwhalapis.workers.dev",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://us-per-diem-api.narwhalapis.workers.dev"
+ },
+ {
+  "id": "wisepim",
+  "name": "WISEPIM",
+  "description": "Customs HS code nomenclature entries, for classifying goods for shipping.",
+  "method": "GET",
+  "url_template": "https://wisepim.com/api/open/v1/hs-codes/{code}",
+  "params": [
+   {
+    "name": "code",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "8471",
+    "description": "HS code"
+   },
+   {
+    "name": "market",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "eu",
+    "description": "market nomenclature, e.g. eu"
+   },
+   {
+    "name": "lang",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "en",
+    "description": "language code"
+   }
+  ],
+  "example_call": "https://wisepim.com/api/open/v1/hs-codes/8471?market=eu&lang=en",
+  "example_response_head": "{ \"market\": \"eu\", \"language\": \"en\", \"nomenclature\": { \"source\": \"eu_cn\", \"version\": \"CN2026\", \"attribu",
+  "returns": "json",
+  "bucket": "public data and rules",
+  "category": "Data Validation",
+  "auth": "none",
+  "rate_limit_quote": "Limits and caching: 120 requests a minute per IP address.",
+  "rate_limit_source": "https://wisepim.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://wisepim.com/api/open/v1/hs-codes/8471?market=eu&amp;lang=en&quot"
+ },
+ {
+  "id": "jobicy",
+  "name": "Jobicy",
+  "description": "Current remote job listings as an RSS feed. No parameters.",
+  "method": "GET",
+  "url_template": "https://jobicy.com/jobs/feed",
+  "params": [],
+  "example_call": "https://jobicy.com/jobs/feed",
+  "example_response_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:",
+  "returns": "xml",
+  "bucket": "work and jobs",
+  "category": "Jobs",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://jobicy.com/jobs-rss-feed)",
+  "rate_limit_source": "https://jobicy.com/jobs-rss-feed",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://jobicy.com/jobs/feed"
+ },
+ {
+  "id": "24_pull_requests",
+  "name": "24 Pull Requests",
+  "description": "Open-source contributors taking part in the December 24 Pull Requests event.",
+  "method": "GET",
+  "url_template": "https://24pullrequests.com/users.json",
+  "params": [
+   {
+    "name": "page",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "2",
+    "description": "page number"
+   }
+  ],
+  "example_call": "https://24pullrequests.com/users.json?page=2",
+  "example_response_head": "[{\"id\":4347,\"nickname\":\"zackkitzmiller\",\"gravatar_id\":\"\",\"github_profile\":\"https://github.com/zackkitzmiller\",\"contribut",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Development",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://24pullrequests.com/api)",
+  "rate_limit_source": "https://24pullrequests.com/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://24pullrequests.com/users.json?page=2"
+ },
+ {
+  "id": "big_data_explained",
+  "name": "Big Data Explained",
+  "description": "Snapshot of cloud data service pricing. No parameters.",
+  "method": "GET",
+  "url_template": "https://bigdataexplained.com/api/pricing.json",
+  "params": [],
+  "example_call": "https://bigdataexplained.com/api/pricing.json",
+  "example_response_head": "{ \"notice\": \"For informational purposes only. Rates are published by each vendor and are subject to that vendor's term",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Open Data",
+  "auth": "none",
+  "rate_limit_quote": "No key, no signup, no rate limit",
+  "rate_limit_source": "https://bigdataexplained.com/data",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://bigdataexplained.com/api/pricing.json"
+ },
+ {
+  "id": "cdnjs",
+  "name": "CDNJS",
+  "description": "Latest version, CDN URL and metadata for a JavaScript library.",
+  "method": "GET",
+  "url_template": "https://api.cdnjs.com/libraries/{name}",
+  "params": [
+   {
+    "name": "name",
+    "in": "path",
+    "type": "string",
+    "required": true,
+    "example": "jquery",
+    "description": "library name"
+   }
+  ],
+  "example_call": "https://api.cdnjs.com/libraries/jquery",
+  "example_response_head": "{\"name\":\"jquery\",\"latest\":\"https://cdnjs.cloudflare.com/ajax/libs/jquery/4.1.0/jquery.min.js\",\"sri\":\"sha512-LAwtVcZXPhBW",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Development",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://api.cdnjs.com/libraries/jquery)",
+  "rate_limit_source": "https://api.cdnjs.com/libraries/jquery",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.cdnjs.com/libraries/jquery"
+ },
+ {
+  "id": "compute_comparison",
+  "name": "Compute Comparison",
+  "description": "GPU hourly prices across cloud providers, filterable by model.",
+  "method": "GET",
+  "url_template": "https://computecomparison.com/api/v1/prices",
+  "params": [
+   {
+    "name": "gpu",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "H100",
+    "description": "GPU model filter"
+   },
+   {
+    "name": "sort",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "price",
+    "description": "sort field"
+   },
+   {
+    "name": "order",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "asc",
+    "description": "asc or desc"
+   },
+   {
+    "name": "per_page",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "10",
+    "description": "results per page"
+   }
+  ],
+  "example_call": "https://computecomparison.com/api/v1/prices?gpu=H100&sort=price&order=asc&per_page=10",
+  "example_response_head": "{\"data\":[{\"provider\":\"Salad\",\"gpu_model\":\"H100 80GB\",\"price_per_hour\":1.75,\"spot_price_per_hour\":null,\"availability\":\"me",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Development",
+  "auth": "none",
+  "rate_limit_quote": "The demo key is rate-limited to 500 req / 15 min and should not be used in production",
+  "rate_limit_source": "https://computecomparison.com/api-docs",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://computecomparison.com/api/v1/prices?gpu=H100&amp;sort=price&amp;order=asc&amp;per_page=10&quot"
+ },
+ {
+  "id": "digitalocean_status",
+  "name": "DigitalOcean Status",
+  "description": "Current DigitalOcean platform status and incident indicator. No parameters.",
+  "method": "GET",
+  "url_template": "https://status.digitalocean.com/api/v2/status.json",
+  "params": [],
+  "example_call": "https://status.digitalocean.com/api/v2/status.json",
+  "example_response_head": "{\"page\":{\"id\":\"w4cz49tckxhp\",\"name\":\"DigitalOcean\",\"url\":\"http://status.digitalocean.com\",\"time_zone\":\"Etc/UTC\",\"updated",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Development",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://status.digitalocean.com/api)",
+  "rate_limit_source": "https://status.digitalocean.com/api",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://status.digitalocean.com/api/v2/status.json"
+ },
+ {
+  "id": "vps_scouter",
+  "name": "VPS Scouter",
+  "description": "VPS provider price rows: vCPU, RAM, disk, transfer and monthly price.",
+  "method": "GET",
+  "url_template": "https://vpsscouter.com/api/v1/providers",
+  "params": [],
+  "example_call": "https://vpsscouter.com/api/v1/providers",
+  "example_response_head": "{ \"prices_checked_at\": \"2026-12-09T12:42:01.351Z\", \"providers\": [ { \"slug\": \"hostinger\", \"name\": \"Ho",
+  "returns": "json",
+  "bucket": "web and dev",
+  "category": "Science & Math",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://vpsscouter.com/data)",
+  "rate_limit_source": "https://vpsscouter.com/data",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://vpsscouter.com/api/v1"
+ },
+ {
+  "id": "dogs",
+  "name": "Dogs",
+  "description": "Dog breeds with temperament and size attributes; the /api/v2/groups path lists breed groups.",
+  "method": "GET",
+  "url_template": "https://dogapi.dog/api/v2/breeds",
+  "params": [],
+  "example_call": "https://dogapi.dog/api/v2/breeds",
+  "example_response_head": "{\"data\":[{\"id\":\"036feed0-da8a-42c9-ab9a-57449b530b13\",\"type\":\"breed\",\"attributes\":{\"name\":\"Affenpinscher\",\"description\":",
+  "returns": "json",
+  "bucket": "media",
+  "category": "Animals",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://dog.ceo/dog-api/)",
+  "rate_limit_source": "https://dog.ceo/dog-api/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://dogapi.dog/api/v2/groups?page"
+ },
+ {
+  "id": "lorem_picsum",
+  "name": "Lorem Picsum",
+  "description": "Placeholder photo list with ids, authors and sizes, for image URLs in a draft.",
+  "method": "GET",
+  "url_template": "https://picsum.photos/v2/list",
+  "params": [
+   {
+    "name": "page",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "2",
+    "description": "page number"
+   },
+   {
+    "name": "limit",
+    "in": "query",
+    "type": "integer",
+    "required": false,
+    "example": "100",
+    "description": "photos per page"
+   }
+  ],
+  "example_call": "https://picsum.photos/v2/list?page=2&limit=100",
+  "example_response_head": "[{\"id\":\"102\",\"author\":\"Ben Moore\",\"width\":4320,\"height\":3240,\"url\":\"https://unsplash.com/photos/pJILiyPdrXI\",\"download_u",
+  "returns": "json",
+  "bucket": "media",
+  "category": "Photography",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://picsum.photos/)",
+  "rate_limit_source": "https://picsum.photos/",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://picsum.photos/v2/list?page=2&limit=100"
+ },
+ {
+  "id": "randomdog",
+  "name": "RandomDog",
+  "description": "A random dog image URL. No parameters.",
+  "method": "GET",
+  "url_template": "https://random.dog/woof.json",
+  "params": [],
+  "example_call": "https://random.dog/woof.json",
+  "example_response_head": "{\"fileSizeBytes\":3141909,\"url\":\"https://random.dog/486cc9cd-f850-4639-983d-fe7531879573.gif\"}",
+  "returns": "json",
+  "bucket": "media",
+  "category": "Animals",
+  "auth": "none",
+  "rate_limit_quote": "no rate limit published on its page (checked https://random.dog/woof.json)",
+  "rate_limit_source": "https://random.dog/woof.json",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://random.dog/woof.json"
+ },
+ {
+  "id": "tvmaze",
+  "name": "TVMaze",
+  "description": "TV show, episode and people data, including what changed recently.",
+  "method": "GET",
+  "url_template": "https://api.tvmaze.com/updates/people",
+  "params": [
+   {
+    "name": "since",
+    "in": "query",
+    "type": "string",
+    "required": false,
+    "example": "month",
+    "description": "day, week or month"
+   }
+  ],
+  "example_call": "https://api.tvmaze.com/updates/people?since=month",
+  "example_response_head": "{\"10\":1796814657,\"12\":1795197749,\"14\":1796561442,\"17\":1795565224,\"26\":1795484134,\"28\":1796426270,\"35\":1795336070,\"54\":17",
+  "returns": "json",
+  "bucket": "media",
+  "category": "Video",
+  "auth": "none",
+  "rate_limit_quote": "Rate limiting: API calls are rate limited to allow at least 20 calls every 10 seconds per IP address.",
+  "rate_limit_source": "https://api.tvmaze.com",
+  "verified_at": "2026-12-10T03:09:09Z",
+  "source_directory_row": "https://api.tvmaze.com/updates/people?since=month"
+ }
+]
