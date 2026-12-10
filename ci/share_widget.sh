@@ -61,8 +61,10 @@ adb exec-out screencap -p > frames/share-widget/09-home-after-reboot.png || true
 adb shell dumpsys appwidget > frames/share-widget/appwidget.txt 2>/dev/null || true
 
 adb logcat -d > logcat.txt || true
+if grep -q 'FAILURES!!!' instrumentation.txt 2>/dev/null; then
+  echo "the tests failed; the frames above show what the phone did"
+  INSTR_STATUS=1
+fi
 echo "instrumentation exit: $INSTR_STATUS"
 ls -la frames/share-widget | head -40
 exit $INSTR_STATUS
-
-# proof run marker 2026-12-10T02:28:11Z
