@@ -109,33 +109,46 @@ jobs:
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
             methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
-          # 2b. The two walks that judge a reply out of one shared room, one after the other.
-          #     They used to sit in two parallel jobs and kept reading each other's outgoing rows:
-          #     `identity` skipped every run with "another writer put a row in this room", and
-          #     `threeDifferentPrompts` failed with two identical answers. Serialising this pair is
-          #     cheaper than serialising twelve, and everything else stays parallel. The pause lets
-          #     the room go quiet so the next question is not judged against the previous answer.
-          - name: reply
-            pause: 90
-            methods: "WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#identitySaysInstinct"
-          # 3. Switching looks: the three skins over the same chat.
+          # 2b. Every walk that writes a message into the one room the walk token owns, in ONE job,
+          #     one method after another. They used to run in five parallel jobs and read each
+          #     other's outgoing rows: `identity` skipped on every run with "another writer put a row
+          #     in this room", `threeDifferentPrompts` failed with two identical answers, and run
+          #     48485566829 showed a skins prompt sitting in the identity window.
+          #
+          #     This is a single job rather than a `concurrency` group on purpose: GitHub runs one
+          #     job per group and keeps only one pending, so a group holding five matrix jobs
+          #     cancels three of them instead of queueing them. One job with the methods in order is
+          #     the only shape that is actually serial. Everything that never writes to the room
+          #     stays parallel.
+          #
+          #     15 s between methods, not 60: the guard compares row timestamps against the question
+          #     this walk just sent, so a row older than that question is ignored whatever the gap.
+          #     The pause only has to cover the moment between one walk's last send and the next
+          #     walk's question, and threeDifferentPrompts already waits 8 s for its own replies.
+          - name: room
+            pause: 15
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#identitySaysInstinct"
+          # 3. The one skins assertion that reads the screen and never writes to the room.
           - name: skins
-            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
+            methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
           # 4. Settings end to end, and the theme picker inside it.
           - name: settings
             methods: "WalkTest#voicePickerTreeDump WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes WalkTest#fontsPickerShowsTheFacesAndAMixedLine"
-          # 5. The network cut mid-send, then back.
+          # 5. The network cut mid-send. The half that sends for real is in the room job: a queued
+          #    message that goes out when the network returns writes to the same room as everything
+          #    else, and an offline walk cannot, because nothing leaves the phone.
           - name: network
-            methods: "WalkTest#offlineQueuesWhileTheNetworkIsOff WalkTest#queuedMessagesGoOutWhenTheNetworkReturns"
-          # 6. Rotation and reopen, which is where the crash lived.
+            methods: "WalkTest#offlineQueuesWhileTheNetworkIsOff"
+          # 6. Rotation and reopen, which is where the crash lived. The markdown reply walk writes
+          #    to the room, so it lives there.
           - name: rotation
-            methods: "WalkTest#rotationAndReopenKeepTheChatUsable WalkTest#englishMarkdownReplyShowsItsShape"
+            methods: "WalkTest#rotationAndReopenKeepTheChatUsable"
           # 7. Cold start with the network off, and the way back through the older rows.
           - name: offline
             methods: "WalkTest#offlineStillShowsTheConversation"
           # 8. The composer: a long draft, the slash list, the emoji search.
           - name: composer
-            methods: "WalkTest#tokenCounterShowsOnALongDraft WalkTest#slashListsTheTwoCommands WalkTest#emojiPickerOpensAndSearches"
+            methods: "WalkTest#tokenCounterShowsOnALongDraft WalkTest#emojiPickerOpensAndSearches"
           # 9. The surfaces around the chat: sidebar and task composer, message menu, voice, the
           #    notification explainer, the widget.
           - name: surfaces
