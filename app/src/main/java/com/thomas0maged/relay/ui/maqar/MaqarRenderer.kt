@@ -43,6 +43,18 @@ import kotlin.math.sin
  * surface's own pixels could not even be copied out of it. A TextureView is composited inside the
  * app's own layer, so what it shows is what the app drew.
  */
+/**
+ * Which renderer draws the room.
+ *
+ * Filament is kept, not deleted: on this device it swapped frames it had not drawn, which is a
+ * driver fault and not a reason to throw away the proof of where the seam is. If a Filament or
+ * driver update changes that, this flag is the whole way back. Plain GLES draws it today because a
+ * magenta clear on the same surface, read from the same view, came back magenta.
+ *
+ * The APK gets smaller without SceneView, but that is a side effect, not the reason.
+ */
+internal const val MAQAR_FILAMENT = false
+
 @Composable
 fun MaqarRenderer(
     scene: MaqarScene,
@@ -317,7 +329,18 @@ private class MaqarGl(
     }
 
     private fun buildScene() {
-        nodes = build(spec, engine, materials)
+        nodes = boxSpecs(spec).map {
+            CubeNode(
+                engine = engine,
+                size = it.size,
+                center = it.centre,
+                materialInstance = materials.createColorInstance(
+                    Color(it.colour),
+                    metallic = 0f,
+                    roughness = it.roughness
+                )
+            )
+        }
         nodes.forEach { scene.addEntity(it.entity) }
         light = SceneView.createMainLightNode(engine).also { scene.addEntity(it.entity) }
         val environment = SceneView.createEnvironment(engine, isOpaque = true)
@@ -413,7 +436,7 @@ private class MaqarGl(
 }
 
 /** Section 9: the camera stands on the orbit at the spec's elevation and yaw, looking at the target. */
-private fun eyeFor(camera: MaqarCamera, target: Position): Position {
+internal fun eyeFor(camera: MaqarCamera, target: Position): Position {
     val elevation = Math.toRadians(camera.elevationDeg.toDouble())
     val yaw = Math.toRadians(camera.yawDeg.toDouble())
     val radius = camera.distance * cos(elevation)
@@ -424,16 +447,26 @@ private fun eyeFor(camera: MaqarCamera, target: Position): Position {
     )
 }
 
-private fun build(scene: MaqarScene, engine: Engine, materials: MaterialLoader): List<Node> {
-    val out = mutableListOf<Node>()
+/** One box of the room: what to draw, where, in what colour. The engine only decides how. */
+internal data class BoxSpec(
+    val size: Size,
+    val centre: Position,
+    val colour: Int,
+    val roughness: Float = 0.9f
+)
+
+/**
+ * The room as boxes, with no engine in sight.
+ *
+ * Both renderers read this list: the Filament path turns each one into a CubeNode, and the GLES
+ * path turns each one into thirty-six vertices. One description of the room means the two cannot
+ * drift, and a change to the room is a change in one place.
+ */
+internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
+    val out = mutableListOf<BoxSpec>()
 
     fun block(size: Size, centre: Position, colour: Int, roughness: Float = 0.9f) {
-        out += CubeNode(
-            engine = engine,
-            size = size,
-            center = centre,
-            materialInstance = materials.createColorInstance(Color(colour), metallic = 0f, roughness = roughness)
-        )
+        out += BoxSpec(size, centre, colour, roughness)
     }
 
     val w = scene.floorWidth

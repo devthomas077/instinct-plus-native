@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.thomas0maged.relay.ui.maqar.MAQAR_FILAMENT
+import com.thomas0maged.relay.ui.maqar.MaqarGles
 import com.thomas0maged.relay.ui.maqar.MaqarRenderer
 import com.thomas0maged.relay.ui.maqar.MaqarSpec
 
@@ -64,7 +66,7 @@ fun MaqarRoom(lang: String, onExit: () -> Unit, onBrowser: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Bg)) {
         if (glesVersion == 0 || glesVersion >= 0x30000) {
             key(attempt) {
-                MaqarRenderer(
+                if (MAQAR_FILAMENT) MaqarRenderer(
                     scene = scene,
                     modifier = Modifier.fillMaxSize(),
                     onDrawn = {
@@ -73,6 +75,14 @@ fun MaqarRoom(lang: String, onExit: () -> Unit, onBrowser: () -> Unit) {
                     },
                     // The engine's own pixels were read back and were one flat colour. That is a
                     // frame that reached the surface and had nothing in it, and it has to be said.
+                    onBlank = { cannotDraw = true }
+                ) else MaqarGles(
+                    scene = scene,
+                    modifier = Modifier.fillMaxSize(),
+                    onDrawn = {
+                        drawn = true
+                        cannotDraw = false
+                    },
                     onBlank = { cannotDraw = true }
                 )
             }
