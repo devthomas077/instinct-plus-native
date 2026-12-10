@@ -10,29 +10,29 @@ INSTRUMENTATION_STATUS: class=com.thomas0maged.relay.DialogLooksTest
 INSTRUMENTATION_STATUS: current=1
 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
 INSTRUMENTATION_STATUS: numtests=1
-INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the keyboard never came up, so this run proves nothing about the card
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the keyboard was still up after back, so the two frames are the same state
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:98)
+	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:136)
 
 INSTRUMENTATION_STATUS: stream=
 Error in w01_theCardWithTheKeyboardUpAndDown(com.thomas0maged.relay.DialogLooksTest):
-java.lang.AssertionError: the keyboard never came up, so this run proves nothing about the card
+java.lang.AssertionError: the keyboard was still up after back, so the two frames are the same state
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:98)
+	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:136)
 
 INSTRUMENTATION_STATUS: test=w01_theCardWithTheKeyboardUpAndDown
 INSTRUMENTATION_STATUS_CODE: -2
 INSTRUMENTATION_RESULT: stream=
 
-Time: 9.869
+Time: 8.765
 There was 1 failure:
 1) w01_theCardWithTheKeyboardUpAndDown(com.thomas0maged.relay.DialogLooksTest)
-java.lang.AssertionError: the keyboard never came up, so this run proves nothing about the card
+java.lang.AssertionError: the keyboard was still up after back, so the two frames are the same state
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.assertTrue(Assert.java:42)
-	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:98)
+	at com.thomas0maged.relay.DialogLooksTest.w01_theCardWithTheKeyboardUpAndDown(2-DialogLooksTest.kt:136)
 
 FAILURES!!!
 Tests run: 1,  Failures: 1
