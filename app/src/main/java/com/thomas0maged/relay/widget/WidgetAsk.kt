@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +79,9 @@ class WidgetAsk : ComponentActivity() {
         val seed = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
         val repo = Graph.repo(this)
         val lang = Prefs.lang(this)
+        // The scrim has to reach the very top and bottom of the screen, so the window is laid out
+        // behind the system bars and the card, not the window, moves for the keyboard.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             RelayTheme {
                 AskCard(
@@ -244,6 +248,7 @@ private fun AskCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .clip(RoundedCornerShape(20.dp))
                 .background(SurfaceCol)
                 .padding(16.dp)
