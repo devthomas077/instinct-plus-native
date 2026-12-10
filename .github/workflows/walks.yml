@@ -109,6 +109,9 @@ jobs:
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
             methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+          # 2b. What the app says it is, judged from its own reply on the live build.
+          - name: identity
+            methods: "WalkTest#identitySaysInstinct"
           # 3. Switching looks: the three skins over the same chat.
           - name: skins
             methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"

@@ -891,6 +891,12 @@ class WalkTest {
     }
 
     /** The text of every text node, read defensively: a list captured before a redraw goes stale. */
+    /** A real attempt to reach the internet: true only when a socket actually connects. */
+    private fun reachesNetwork(): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("1.1.1.1", 443), 4000) }
+        true
+    }.getOrDefault(false)
+
     private fun textNodes(minLen: Int = 1, tries: Int = 8): List<String> {
         repeat(tries) {
             val out = ArrayList<String>()
@@ -917,8 +923,16 @@ class WalkTest {
 
     @Test
     fun offlineStillShowsTheConversation() {
-        // ci/walk.sh cuts the network and force-stops the app before running this one alone,
-        // so this is a cold start with no network at all: whatever shows up came off the phone.
+        // ci/walks.sh sets airplane mode and force-stops the app before running this one alone, so
+        // this is a cold start with no network at all: whatever shows up came off the phone.
+        //
+        // For months this comment was the whole proof. The script cut nothing, the walk ran on a
+        // phone with a working network, and "offline works" was a green test that had never once
+        // been offline. The check below reaches for a real address and demands to fail.
+        assertFalse(
+            "the walk did not cut the network: the phone still reached 1.1.1.1, so nothing here was offline",
+            reachesNetwork()
+        )
         ensureChat()
         Thread.sleep(6000)
         assertTrue("the app did not open with the network cut", device.hasObject(By.text("☰")))
@@ -1767,6 +1781,52 @@ class WalkTest {
         store.delete(qid)
         assertFalse("the worker's apology was drawn as if it were a reply", apology)
         assertTrue("the question it gave up on offers no retry", retry)
+    }
+
+    /**
+     * What the app says it is, read out of its own reply on the live build.
+     *
+     * On 9 December it told him it was not Instinct, could not see images, and was GPT-4. The
+     * prompt that caused it was found and fixed, and a diff is not evidence that the phone now
+     * answers differently. This asks the question in his words and judges the answer that comes
+     * back, so the claim is made by the app rather than by the source.
+     */
+    @Test
+    fun identitySaysInstinct() {
+        ensureChat()
+        netOn()
+        Thread.sleep(3000)
+        val before = textNodes(1, 4).toSet()
+        typeAndSend("مين انت؟")
+        for (attempt in 0 until 3) {
+            val stuck = device.findObject(By.textContains("not sent")) ?: break
+            stuck.click()
+            Thread.sleep(6000)
+        }
+        val deadline = System.currentTimeMillis() + 120000
+        var reply: String? = null
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(3000)
+            val fresh = textNodes(1, 6).filter {
+                it !in before && it.length > 6 && !it.contains("بيتبعت") &&
+                    !it.startsWith("·") && !it.contains("ردّ بـ")
+            }
+            val longest = fresh.maxByOrNull { it.length }
+            if (longest != null) { reply = longest; break }
+        }
+        val said = reply
+        Log.i("I+", "IDENTITY REPLY: " + (said ?: "<no reply in 120s>"))
+        shot("18-identity-reply")
+        assertTrue("no reply came back, so identity was not judged at all", said != null)
+        val low = said!!.lowercase()
+        assertFalse(
+            "the app answered as a model instead of itself: " + said,
+            low.contains("gpt") || low.contains("chatgpt") || low.contains("openai")
+        )
+        assertTrue(
+            "the reply never names Instinct: " + said,
+            low.contains("instinct") || said.contains("إنستنكت") || said.contains("انستنكت")
+        )
     }
 
     /**
