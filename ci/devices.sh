@@ -118,6 +118,21 @@ adb shell settings put system user_rotation 0 || true
 sleep 2
 
 adb logcat -d > logcat.txt || true
+
+# What the renderer said about itself, kept beside the frames. The job log cannot be read from
+# where the walk is reviewed, so a surface that never presents has to explain itself in a file
+# that travels with the pictures: the device's own GLES strings first, then every MaqarProbe,
+# Filament, SceneView, EGL or GLES line from the walk, then the same filtered to warnings and
+# errors. MaqarProbe is the app's own renderer: "gles fps=" and "gles attached WxH boxes=N".
+{ echo "ro.opengles.version: $(adb shell getprop ro.opengles.version | tr -d '\r')"
+  adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -iE 'GLES|renderer' | head -5
+} > screenshots/gl.txt 2>&1 || true
+grep -iE 'maqarprobe|filament|sceneview|swapchain|egl|glgeterror|gles|gralloc|surfaceview' logcat.txt \
+  | head -200 > screenshots/gl-logcat.txt || true
+grep -E ' (E|W) ' logcat.txt \
+  | grep -iE 'egl|gl|surface|filament|sceneview|gralloc|alloc|buffer' | head -120 \
+  > screenshots/gl-errors.txt || true
+echo "::notice::GLES $(grep -i 'GLES:' screenshots/gl.txt | head -1 || true)"
 adb shell dumpsys activity activities > activities.txt || true
 
 # adb cannot read /sdcard/Android/data as the shell user from Android 11 on, which is why the API 30
