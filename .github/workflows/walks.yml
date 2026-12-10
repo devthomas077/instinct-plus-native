@@ -127,7 +127,7 @@ jobs:
           #     walk's question, and threeDifferentPrompts already waits 8 s for its own replies.
           - name: room
             pause: 15
-            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#identitySaysInstinct"
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#identitySaysInstinct"
           # 3. The one skins assertion that reads the screen and never writes to the room.
           - name: skins
             methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"

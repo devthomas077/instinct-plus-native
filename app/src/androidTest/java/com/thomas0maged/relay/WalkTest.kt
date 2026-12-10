@@ -17,6 +17,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.After
+import org.junit.Assume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -2052,6 +2053,77 @@ class WalkTest {
             3,
             replies.toSet().size
         )
+    }
+
+    /**
+     * The answer to a question has to bind to THAT question even when five older questions in the
+     * room are still waiting for theirs.
+     *
+     * Run 48494272231 drew an answer on screen while the row it belonged to had no link at all: the
+     * app asks the worker about five waiting questions and it asked the five OLDEST, so the question
+     * just typed was never one of them. The five older questions are written into the phone's own
+     * database here, never sent anywhere, and deleted again at the end: they make the backlog this
+     * walk needs exist on any room, and five more real questions per run would make the room itself
+     * the reason it fails.
+     */
+    @Test
+    fun theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait() {
+        ensureChat()
+        netOn()
+        Thread.sleep(3000)
+        val store = com.thomas0maged.relay.data.MessageStore(ctx)
+        val stamp = System.currentTimeMillis()
+        val seeded = (1..5).map { "local-waiting-" + it + "-" + stamp }
+        val seedTime = com.thomas0maged.relay.data.Repo.nowIso()
+        try {
+            for ((i, id) in seeded.withIndex()) {
+                store.upsert(
+                    com.thomas0maged.relay.data.Msg(
+                        id = id, direction = "out", body = "سؤال قديم من غير رد " + i,
+                        createdAt = seedTime, state = "sent"
+                    )
+                )
+            }
+            Thread.sleep(2000)
+            val question = "النهارده يوم إيه؟"
+            typeAndSend(question)
+            val deadline = System.currentTimeMillis() + 150000
+            var bound: String? = null
+            var answeredAnything = false
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(4000)
+                val rows = try {
+                    com.thomas0maged.relay.data.MessageStore(ctx).all()
+                } catch (e: Throwable) {
+                    continue
+                }
+                val asked = rows.filter { it.isOut && it.body.trim() == question }.map { it.id }.toSet()
+                if (asked.isEmpty()) continue
+                val since = rows.filter { it.isOut && asked.contains(it.id) }
+                    .mapNotNull { it.createdAt }.minOrNull()
+                answeredAnything = since != null && rows.any { !it.isOut && (it.createdAt ?: "") > since }
+                bound = rows.lastOrNull { !it.isOut && it.quoteId != null && asked.contains(it.quoteId) }?.body
+                if (bound != null) break
+            }
+            shot("63-newest-question-reply")
+            Log.i(
+                "I+",
+                "NEWEST QUESTION REPLY: " + (bound ?: "<no bound reply in 150s>") +
+                    " | five waiting: " + seeded.size
+            )
+            Assume.assumeTrue(
+                "the room answered nothing in 150 s, so there was no reply to bind and this walk " +
+                    "cannot judge the binding",
+                answeredAnything
+            )
+            assertTrue(
+                "the answer to the newest question never bound to it while five older questions " +
+                    "were still waiting, so that answer can only ever be an orphan: " + (bound ?: ""),
+                bound != null
+            )
+        } finally {
+            for (id in seeded) store.delete(id)
+        }
     }
 
     /**
