@@ -9,6 +9,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.thomas0maged.relay.widget.WidgetAsk
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -25,11 +26,12 @@ import java.io.FileOutputStream
  * by a build whose relay base is a URL that reaches nothing, so no question of his can leave the
  * emulator and no answer can come back. It is a window test, not a proof of the ask flow.
  *
- * The keyboard is detected from the window tree, not from dumpsys: on this emulator image
- * `dumpsys input_method | grep mInputShown=true` reports nothing even while the keyboard is on
- * screen, which made an earlier run refuse a pair that was, in fact, keyboard-up. What the tree
- * shows is the keyboard's own window and its keys, and that is what is trusted here. The dumpsys
- * line is still written into the state file next to the frames, so the two can be compared.
+ * READ THIS BEFORE WRITING ANOTHER WINDOW TEST ON THIS REPO: on this emulator image
+ * `dumpsys input_method` lists the input method and never says whether it is showing, so it
+ * cannot tell a keyboard-up state from a keyboard-down one in either direction. The window tree
+ * can, because the keyboard's own window and its keys appear in it only while it is on screen.
+ * Every frame in this class is therefore labelled from the tree, and the dumpsys line is written
+ * beside the frames only as a record of the disagreement.
  */
 @RunWith(AndroidJUnit4::class)
 class DialogLooksTest {
@@ -62,16 +64,7 @@ class DialogLooksTest {
         return tree.contains("com.android.inputmethod") || tree.contains("com.google.android.inputmethod")
     }
 
-    /** The dumpsys answer, kept only as evidence next to the frames. */
-    private fun imeDumpsys(): String {
-        val out = try {
-            device.executeShellCommand("dumpsys input_method | grep -i 'mInputShown'")
-        } catch (e: Exception) {
-            ""
-        }
-        return out.trim().replace("\n", " | ").ifEmpty { "(dumpsys said nothing about mInputShown)" }
-    }
-
+    /** Waits for the keyboard to be on screen (want = true) or gone (want = false). */
     private fun waitForIme(want: Boolean, ms: Long): Boolean {
         val deadline = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < deadline) {
@@ -79,6 +72,16 @@ class DialogLooksTest {
             Thread.sleep(500)
         }
         return imeShown() == want
+    }
+
+    /** The dumpsys answer, kept only as evidence next to the frames. It never says. */
+    private fun imeDumpsys(): String {
+        val out = try {
+            device.executeShellCommand("dumpsys input_method | grep -i 'mInputShown'")
+        } catch (e: Exception) {
+            ""
+        }
+        return out.trim().replace("\n", " | ").ifEmpty { "(dumpsys said nothing about mInputShown)" }
     }
 
     /** A frame of the real screen, kept where the CI script can pull it. */
@@ -111,31 +114,37 @@ class DialogLooksTest {
         val f2 = field!!
         val fb = f2.visibleBounds
         device.click(fb.centerX(), fb.centerY())
-        val imeUp = waitForIme(true, 10000)
-        val dumpsysUp = imeDumpsys()
+        waitForIme(true, 10000)
+
+        // What the tree says at the moment of each frame, which is what the state file records.
+        val keyboardAtFirstFrame = imeShown()
+        val dumpsysAtFirstFrame = imeDumpsys()
         shot("w-05-ask-typed-ime")
 
         device.executeShellCommand("input keyevent 4")
-        val imeDown = waitForIme(false, 10000)
-        val dumpsysDown = imeDumpsys()
+        waitForIme(false, 10000)
+        val keyboardAtSecondFrame = imeShown()
+        val dumpsysAtSecondFrame = imeDumpsys()
         shot("w-05b-ask-typed-no-ime")
 
         val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         File(dir, "w-ime-state.txt").writeText(
-            "keyboard in the window tree at the first frame: $imeUp\n" +
-                "keyboard in the window tree at the second frame: $imeDown\n" +
-                "dumpsys input_method at the first frame: $dumpsysUp\n" +
-                "dumpsys input_method at the second frame: $dumpsysDown\n" +
+            "keyboard in the window tree at the first frame: $keyboardAtFirstFrame\n" +
+                "keyboard in the window tree at the second frame: $keyboardAtSecondFrame\n" +
+                "dumpsys input_method at the first frame: $dumpsysAtFirstFrame\n" +
+                "dumpsys input_method at the second frame: $dumpsysAtSecondFrame\n" +
+                "dumpsys lists the input method and never says whether it is showing, on this " +
+                "image, so the tree above is what labels these frames.\n" +
                 "no question was sent: this run never reaches the worker, by construction.\n"
         )
 
         assertTrue(
-            "the keyboard never appeared in the window tree, so this run proves nothing about the card",
-            imeUp
+            "the keyboard is not in the window tree at the first frame, so there is no keyboard-up frame",
+            keyboardAtFirstFrame
         )
-        assertTrue(
-            "the keyboard was still up after back, so the two frames are the same state",
-            imeDown.not()
+        assertFalse(
+            "the keyboard is still in the window tree at the second frame, so the two frames are the same state",
+            keyboardAtSecondFrame
         )
     }
 }
