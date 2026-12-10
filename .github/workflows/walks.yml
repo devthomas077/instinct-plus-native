@@ -40,6 +40,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+          # ci/walks is not the default branch, so this action defaults to read-only and never
+          # saves what it downloaded. Every run then re-fetched sceneview and the rest from Maven
+          # Central, which is what earned the 429s. Writing the cache back is what turns the retry
+          # below into a last resort instead of the only thing holding the build up.
+          cache-read-only: false
 
       - name: Make room
         run: |
@@ -65,22 +70,31 @@ jobs:
         env:
           BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
-          # A rate-limited resolve is worth waiting out; a compile error is not.
+          # A rate-limited resolve is worth waiting out; a compile error is not. Three tries 45s and
+          # 90s apart all came back 429 inside the same minute, because Maven Central throttles per
+          # minute: the wait has to cross minutes, so it is 60s, then 180s, then 600s, four tries.
           set +e
-          for try in 1 2 3; do
+          try=0
+          for wait in 0 60 180 600; do
+            if [ "$wait" != "0" ]; then
+              echo "Maven Central rate-limited the resolve; waiting ${wait}s before the next try"
+              sleep "$wait"
+            fi
+            try=$((try + 1))
+            echo "build attempt $try"
             gradle -PrelayStoreFile="$RUNNER_TEMP/ci.jks" -PrelayStorePassword=cipass -PciTestBuild=release \
               -PbridgeToken="$BRIDGE_TOKEN" \
               assembleRelease assembleReleaseAndroidTest --console=plain > build.log 2>&1
             code=$?
             tail -40 build.log
             if [ $code -eq 0 ]; then exit 0; fi
-            if [ $try -lt 3 ] && grep -q "Too Many Requests\|status code 429" build.log; then
-              echo "Maven Central rate-limited the resolve; waiting $((try * 45))s and asking again"
-              sleep $((try * 45))
-              continue
+            if ! grep -q "Too Many Requests\|status code 429" build.log; then
+              exit $code
             fi
-            exit $code
           done
+          # Still throttled after four tries across 14 minutes of waiting. Say which kind of failure
+          # this is, so nobody reads it as a red walk or a broken build.
+          echo "::error title=Infrastructure, not code::Maven Central answered 429 on all four attempts (waits 60s, 180s, 600s). No test ran and nothing in the repo changed, so this run says nothing about the app. Re-run it."
           exit 1
 
       # Downloaded into app/build/outputs/apk by every walk, so the paths are the ones the walk
