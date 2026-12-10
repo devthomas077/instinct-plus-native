@@ -135,11 +135,46 @@ private class MaqarGl(
         // Without this the camera matrix is identity, every vertex is clipped away, and the frame
         // is empty no matter how right the scene is.
         project(w, h)
+        redClear()
         android.util.Log.i("MaqarProbe", "texture attached " + w + "x" + h)
         if (!running) {
             running = true
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
+    }
+
+    /**
+     * An opaque red clear, so an empty frame and a lost frame stop looking the same.
+     *
+     * The colour is set through reflection because this file must build against whatever Filament
+     * the library ships: the object form is tried first, the older array form second, and the log
+     * line says which one the engine took. Red in the readback means the renderer presents and the
+     * scene is what is empty; no red at all means the frame never lands.
+     */
+    private fun redClear() {
+        val how = runCatching {
+            val cls = Class.forName("com.google.android.filament.Renderer\$ClearOptions")
+            val opt = cls.getDeclaredConstructor().newInstance()
+            cls.getField("clear").setBoolean(opt, true)
+            val f = cls.getField("clearColor")
+            when (f.type) {
+                FloatArray::class.java -> f.set(opt, floatArrayOf(1f, 0f, 0f, 1f))
+                DoubleArray::class.java -> f.set(opt, doubleArrayOf(1.0, 0.0, 0.0, 1.0))
+                else -> f.set(opt, null)
+            }
+            renderer.javaClass.getMethod("setClearOptions", cls).invoke(renderer, opt)
+            "object"
+        }.getOrElse { first ->
+            runCatching {
+                renderer.javaClass.getMethod(
+                    "setClearOptions",
+                    DoubleArray::class.java,
+                    java.lang.Double.TYPE
+                ).invoke(renderer, doubleArrayOf(1.0, 0.0, 0.0), 1.0)
+                "array"
+            }.getOrElse { second -> "none: " + first + " / " + second }
+        }
+        android.util.Log.i("MaqarProbe", "red clear via " + how)
     }
 
     fun updated() { updates++ }
