@@ -40,7 +40,14 @@ import com.thomas0maged.relay.ui.applyTheme
 class MainActivity : ComponentActivity() {
     private var deviceUnlocked by mutableStateOf(false)
     private var lockNote by mutableStateOf("")
-    private var pendingText by mutableStateOf<String?>(null)
+    /**
+     * What another app shared, while the share sheet is open. Null is the normal state: the app
+     * shows the chat. Set by [readIntent] and cleared when the sheet sends or is closed.
+     */
+    private var shareOpen by mutableStateOf<com.thomas0maged.relay.share.ShareIn?>(null)
+    /** The last payload handed in, so a share delivered twice does not open two sheets. */
+    private var lastShareKey = ""
+    private var lastShareAt = 0L
 
     private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == RESULT_OK) {
@@ -67,12 +74,24 @@ class MainActivity : ComponentActivity() {
     /** The row a tapped notification is about; the chat scrolls to it once and clears it. */
     private var pendingMessage by mutableStateOf<String?>(null)
 
-    /** Text shared from another app goes straight into the box; the voice shortcut starts recording. */
+    /**
+     * Anything shared from another app opens the share sheet, with what was shared already in it
+     * and nothing sent. The voice shortcut starts recording, and a tapped notification opens the
+     * message it was about.
+     */
     private fun readIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            val t = intent.getStringExtra(Intent.EXTRA_TEXT)
-            if (!t.isNullOrBlank()) pendingText = t
+        val shared = com.thomas0maged.relay.share.ShareInReader.read(this, intent)
+        if (shared != null) {
+            val key = shared.text + "|" + shared.items.joinToString(",") { it.toString() }
+            val now = System.currentTimeMillis()
+            // The app is already open when a share arrives, so the same payload can be delivered
+            // twice. One sheet, not two.
+            if (key != lastShareKey || now - lastShareAt > 5000) {
+                lastShareKey = key
+                lastShareAt = now
+                shareOpen = shared
+            }
         }
         if (intent.action == "com.thomas0maged.relay.VOICE") wantVoice = true
         // Tapping the push opens the chat on the message it was about.
@@ -132,6 +151,15 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (!linkSet) {
                     com.thomas0maged.relay.ui.LinkScreen(onReady = { linkSet = true })
+                } else if (shareOpen != null) {
+                    // A share is a detour, not a send: the sheet holds it until he taps send.
+                    com.thomas0maged.relay.ui.ShareScreen(
+                        repo = repo,
+                        share = shareOpen!!,
+                        lang = Prefs.lang(this),
+                        onClose = { shareOpen = null },
+                        onSent = { shareOpen = null }
+                    )
                 } else if (shellMode) {
                     WebShell(url = BuildConfig.RELAY_BASE, onExit = { shellMode = false })
                 } else {
@@ -169,12 +197,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         return@RelayTheme
-                    }
-                    LaunchedEffect(Unit) {
-                        pendingText?.let {
-                            vm.onDraft(it)
-                            pendingText = null
-                        }
                     }
                     ChatScreen(
                         vm = vm,

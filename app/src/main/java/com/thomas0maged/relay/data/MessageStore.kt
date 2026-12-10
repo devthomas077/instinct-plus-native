@@ -78,6 +78,18 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
 
     fun all(): List<Msg> = read("SELECT * FROM messages ORDER BY created_at ASC, rowid ASC", null)
 
+    /** Every branch that has a row, newest activity first. Used by the share sheet's chat list. */
+    fun branchIds(): List<String> {
+        val out = ArrayList<String>()
+        readableDatabase.rawQuery(
+            "SELECT branch, MAX(created_at) AS last FROM messages GROUP BY branch ORDER BY last DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) out.add(c.getString(0) ?: "main")
+        }
+        return out
+    }
+
     /** One branch, oldest first. A fork lives beside the chat it came from, never inside it. */
     fun branch(id: String): List<Msg> =
         read("SELECT * FROM messages WHERE branch = ? ORDER BY created_at ASC, rowid ASC", arrayOf(id))

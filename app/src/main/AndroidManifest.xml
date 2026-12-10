@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The widget repaints once when the phone finishes booting, and never on a timer. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -25,10 +27,22 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The share target: words, one picture, or a file from any app. Until now only
+                 plain text was accepted, so a screenshot shared into Instinct+ vanished. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <!-- Several at once: a strip of screenshots out of the gallery. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"
@@ -39,7 +53,8 @@
             android:exported="false" />
         <receiver
             android:name=".widget.InstinctWidget"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -47,6 +62,26 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_instinct_info" />
         </receiver>
+        <!-- The answer has to still be on the home screen after the phone restarts. -->
+        <receiver
+            android:name=".widget.WidgetBoot"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- The widget's question, asked in a card over the home screen instead of the app. -->
+        <activity
+            android:name=".widget.WidgetAsk"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Relay.Ask"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
         <service
             android:name=".push.FcmService"
             android:exported="false">

@@ -72,6 +72,19 @@ class Repo(context: Context) {
     /** Which branch the chat is showing: "main" or a fork id. */
     fun activeBranch(): String = Prefs.get(appCtx, "branch", "main")
 
+    /**
+     * The conversations this phone can actually send into: the main chat, then the newest forks.
+     *
+     * A fork lives only on this phone, so this is the whole list. The worker's conversations are
+     * read-only history and are not offered as a destination: a share that lands in a chat the
+     * app cannot write to is a message he thinks he sent.
+     */
+    fun branches(limit: Int = 2): List<String> = try {
+        listOf("main") + store.branchIds().filter { it != "main" }.sortedDescending().take(limit)
+    } catch (e: Exception) {
+        listOf("main")
+    }
+
     suspend fun switchBranch(id: String) = withContext(Dispatchers.IO) {
         Prefs.put(appCtx, "branch", if (id.isBlank()) "main" else id)
         publish()

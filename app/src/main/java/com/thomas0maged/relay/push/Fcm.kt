@@ -214,5 +214,10 @@ class FcmService : FirebaseMessagingService() {
         val body = d["body"] ?: m.notification?.body ?: ""
         val id = d["message_id"] ?: d["id"] ?: System.currentTimeMillis().toString()
         Fcm.show(this, title, body, id)
+        // The home-screen widget shows the last answer, and with the app closed this is the only
+        // place that sees it arrive.
+        if (body.isNotBlank()) {
+            com.thomas0maged.relay.widget.InstinctWidget.remember(this, body, System.currentTimeMillis(), id)
+        }
     }
 }

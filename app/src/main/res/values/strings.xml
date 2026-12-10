@@ -5,4 +5,5 @@
     <string name="sc_ask_long">افتح واكتب سؤال</string>
     <string name="sc_voice">سؤال صوتي</string>
     <string name="sc_voice_long">افتح وسجّل سؤالك بالصوت</string>
+    <string name="widget_desc">آخر رد من Instinct+، واسأل من غير ما تفتح التطبيق</string>
 </resources>
