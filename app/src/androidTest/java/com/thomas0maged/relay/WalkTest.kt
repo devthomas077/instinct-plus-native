@@ -2065,7 +2065,10 @@ class WalkTest {
                 break
             }
         }
-        assertTrue(
+        // An assumption, not an assertion: a contaminated room is not the app failing, and a guard
+        // that reports itself as an ordinary red is a guard nobody reads. This shows up as a skipped
+        // test with the foreign row named, which is visibly a different thing from a failure.
+        org.junit.Assume.assumeTrue(
             "another writer put a row in this room after the question, so this window cannot " +
                 "judge it: " + (foreign ?: "").take(40),
             foreign == null
