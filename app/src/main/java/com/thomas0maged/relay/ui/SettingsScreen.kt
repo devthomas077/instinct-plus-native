@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +77,9 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             .fillMaxSize()
             .background(Bg)
             .verticalScroll(rememberScrollState())
+            // The last row of settings sat under the system bar: the frame showed the bottom of
+            // the screen clipped, and a phone with gesture navigation clips it the same way.
+            .navigationBarsPadding()
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -483,8 +487,8 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         )
         for (face in ArabicFaces) {
             Text(
-                mixed("شغّلتُ GPT-4 على 3 أجهزة، والنتيجة 12 من 20 — Instinct 1.67", face.latin),
-                fontFamily = face.family, color = TextMain, fontSize = 15.sp,
+                mixed("شغّلتُ GPT-4 على 3 أجهزة، 12 من 20", face.latin),
+                fontFamily = face.family, color = TextMain, fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
             )
         }

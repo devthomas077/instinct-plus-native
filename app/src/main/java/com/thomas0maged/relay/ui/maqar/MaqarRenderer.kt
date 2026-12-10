@@ -526,7 +526,7 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // desk is standing on the floor rather than hovering over it.
     val shadow = 0x8C3A322C.toInt()
 
-    fun desk(x: Float, z: Float, colour: Int = 0xFFE8E2DA.toInt()) {
+    fun desk(x: Float, z: Float, colour: Int = 0xFFD8BE96.toInt()) {
         block(Size(1.42f, 0.008f, 0.92f), Position(x, 0.006f, z + 0.18f), shadow)   // shadow
         block(Size(1.20f, 0.06f, 0.62f), Position(x, 0.72f, z), colour)              // top
         for (dx in listOf(-0.52f, 0.52f)) for (dz in listOf(-0.24f, 0.24f)) {
@@ -534,8 +534,8 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
         }
         block(Size(0.52f, 0.33f, 0.03f), Position(x, 0.94f, z - 0.06f), 0xFF1F2428.toInt()) // screen
         block(Size(0.08f, 0.10f, 0.06f), Position(x, 0.78f, z - 0.06f), 0xFF1F2428.toInt()) // stand
-        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z + 0.58f), 0xFF4D3533.toInt()) // chair
-        block(Size(0.44f, 0.40f, 0.05f), Position(x, 0.64f, z + 0.78f), 0xFF4D3533.toInt()) // back
+        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z + 0.58f), 0xFF3E4248.toInt()) // chair
+        block(Size(0.44f, 0.40f, 0.05f), Position(x, 0.64f, z + 0.78f), 0xFF3E4248.toInt()) // back
     }
 
     // Two rows of three desks in the open middle of the floor, which is where the camera looks.
@@ -544,15 +544,15 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
     // The reception counter, inside its own plate, with a stool behind it.
     block(Size(2.44f, 0.008f, 1.28f), Position(1.85f, 0.006f, 6.90f), shadow)
     block(Size(2.20f, 1.05f, 0.62f), Position(1.85f, 0.525f, 6.70f), 0xFFF3EEEA.toInt())
-    block(Size(2.30f, 0.06f, 0.72f), Position(1.85f, 1.08f, 6.70f), 0xFF4D3533.toInt())
-    block(Size(0.44f, 0.44f, 0.44f), Position(1.85f, 0.24f, 7.45f), 0xFF4D3533.toInt())
+    block(Size(2.30f, 0.06f, 0.72f), Position(1.85f, 1.08f, 6.70f), 0xFF4A3327.toInt())
+    block(Size(0.44f, 0.44f, 0.44f), Position(1.85f, 0.24f, 7.45f), 0xFF3E4248.toInt())
 
     // The meeting table and its six chairs.
     block(Size(3.40f, 0.008f, 2.10f), Position(8.47f, 0.006f, 7.05f), shadow)
-    block(Size(3.00f, 0.06f, 1.20f), Position(8.47f, 0.74f, 7.05f), 0xFFE8E2DA.toInt())
+    block(Size(3.00f, 0.06f, 1.20f), Position(8.47f, 0.74f, 7.05f), 0xFFC9AE87.toInt())
     for (dx in listOf(-1.30f, 1.30f)) block(Size(0.10f, 0.72f, 0.90f), Position(8.47f + dx, 0.36f, 7.05f), 0xFF6E6A66.toInt())
     for (x in listOf(7.6f, 8.47f, 9.3f)) for (z in listOf(6.35f, 7.75f)) {
-        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z), 0xFF4D3533.toInt())
+        block(Size(0.44f, 0.44f, 0.44f), Position(x, 0.24f, z), 0xFF3E4248.toInt())
     }
 
     // The task board standing on the far wall, over its plate.
@@ -570,6 +570,29 @@ internal fun boxSpecs(scene: MaqarScene): List<BoxSpec> {
         block(Size(0.05f, 0.70f, 0.95f), Position(11.30f, 1.85f, z), 0xFF4D3533.toInt())
         block(Size(0.03f, 0.56f, 0.81f), Position(11.27f, 1.85f, z), 0xFFD9D2C8.toInt())
     }
+
+    // Section 3b: the things that make it a workplace and not a furniture catalogue. Placed off
+    // the grid on purpose: a room where every object sits on a line reads as generated, and the
+    // eye finds that faster than it finds any missing detail.
+    block(Size(4.20f, 0.004f, 2.80f), Position(8.47f, 0.003f, 7.05f), 0xFF55605C.toInt())   // rug
+    block(Size(0.30f, 0.004f, 0.22f), Position(4.05f, 0.753f, 2.05f), 0xFFF7F4EE.toInt())   // papers
+    block(Size(0.26f, 0.004f, 0.19f), Position(4.10f, 0.757f, 2.11f), 0xFFEDE8DF.toInt())
+    block(Size(0.30f, 0.004f, 0.22f), Position(2.25f, 0.753f, 4.10f), 0xFFF7F4EE.toInt())
+    block(Size(0.09f, 0.10f, 0.09f), Position(5.75f, 0.80f, 4.35f), 0xFFB4553F.toInt())     // mug
+    block(Size(0.30f, 0.46f, 0.30f), Position(3.30f, 0.23f, 6.55f), 0xFF4A4E52.toInt())     // bin
+    block(Size(0.06f, 1.70f, 0.06f), Position(2.55f, 0.85f, 0.50f), 0xFF3A3E42.toInt())     // stand
+    block(Size(0.34f, 0.05f, 0.05f), Position(2.55f, 1.66f, 0.50f), 0xFF3A3E42.toInt())
+    // A clock and a whiteboard on the far wall. That wall's inner face is z = 0.150.
+    block(Size(0.52f, 0.52f, 0.05f), Position(6.30f, 2.15f, 0.12f), 0xFF2A2E32.toInt())
+    block(Size(0.44f, 0.44f, 0.03f), Position(6.30f, 2.15f, 0.145f), 0xFFF2EFE9.toInt())
+    block(Size(1.98f, 1.18f, 0.03f), Position(2.90f, 1.65f, 0.13f), 0xFF5A5F63.toInt())
+    block(Size(1.90f, 1.10f, 0.04f), Position(2.90f, 1.65f, 0.15f), 0xFFE4E1DB.toInt())
+
+    // A ceiling edge where the two far walls meet the top of the frame. A full ceiling would hide
+    // the room from a camera that looks down into it, and an open top is what made the frame read
+    // as a model with the lid off: a soffit band gives the walls somewhere to end.
+    block(Size(w, 0.10f, 0.80f), Position(cx, h - 0.05f, 0.40f), 0xFFEFEDE9.toInt())
+    block(Size(0.80f, 0.10f, d), Position(w - 0.40f, h - 0.05f, cz), 0xFFEFEDE9.toInt())
 
     // Section 2: the room plates, 0.020 m thick so they sit on the slab without z-fighting.
     for (plate in scene.plates) {

@@ -17,10 +17,13 @@ data class Vec3(val x: Float, val y: Float, val z: Float)
  * orbit needs; the orthographic original cannot orbit.
  */
 data class MaqarCamera(
-    val target: Vec3 = Vec3(5.7f, 0.6f, 4.2f),
-    val distance: Float = 13f,
-    val elevationDeg: Float = 32f,
-    val yawDeg: Float = -42f
+    // Pulled back and turned a little further east than the spec's section 9 view: at 13 m the
+    // meeting table and its six chairs sat outside the frame, so the room read as a grid of desks
+    // instead of one space with two areas.
+    val target: Vec3 = Vec3(6.4f, 0.5f, 4.6f),
+    val distance: Float = 15f,
+    val elevationDeg: Float = 34f,
+    val yawDeg: Float = -36f
 )
 
 /**
@@ -47,17 +50,19 @@ data class MaqarPlate(
 data class MaqarScene(
     val floorWidth: Float = 11.4f,
     val floorDepth: Float = 8.4f,
-    val floorColour: Int = 0xFFFBF8F5.toInt(),
+    // The floor is a warm laminate and the walls are a cool light grey: the same matte white on both
+    // is what made the room read as one cast object.
+    val floorColour: Int = 0xFFE7DCCB.toInt(),
     val gridPitch: Float = 0.6f,
     // The web draws the grid at 5% alpha on a 1000 x 520 px stage. At phone size the same alpha is
     // invisible, so the native frame carries it at 24%: the line is the same colour, only legible.
     val gridColour: Int = 0x3D251F21,
     val wallHeight: Float = 2.8f,
     val wallThickness: Float = 0.15f,
-    val wallColour: Int = 0xFFF3EEEA.toInt(),
+    val wallColour: Int = 0xFFE9E7E3.toInt(),
     val doorColour: Int = 0xFFFBF8F5.toInt(),
     val doorFrameColour: Int = 0xFF4D3533.toInt(),
-    val glassColour: Int = 0x4DBFD3D8,
+    val glassColour: Int = 0x66CFE3EE,
     val plates: List<MaqarPlate> = emptyList(),
     val camera: MaqarCamera = MaqarCamera(),
     /**

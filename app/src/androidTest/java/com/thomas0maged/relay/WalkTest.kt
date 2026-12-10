@@ -1374,8 +1374,20 @@ class WalkTest {
         tap("Tajawal")
         Thread.sleep(1200)
         shot("fonts-05-tajawal")
+
+        // The picker proves the faces load. Only the chat proves the choice reaches what he reads
+        // all day, so the walk goes back and photographs the same conversation in the new face.
+        tap("رجوع")
+        Thread.sleep(2000)
+        shot("fonts-06-chat-tajawal")
+        openHeaderSheet()
+        tap("الإعدادات")
+        Thread.sleep(1800)
+        repeat(10) { swipeDown() }
+        assertTrue("the fonts section did not come back", scrollToText("الخطوط"))
         tap("IBM Plex")
         Thread.sleep(800)
+        shot("fonts-07-back-to-plex")
     }
 
     @Test
