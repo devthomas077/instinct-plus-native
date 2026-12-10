@@ -247,18 +247,30 @@ class ShareWidgetTest {
             }
         }
         Thread.sleep(3500)
-        // The launcher asks first. Its button says Add, or إضافة on an Arabic launcher.
-        val add = device.wait(Until.findObject(By.textContains("Add")), 12000)
-            ?: device.findObject(By.textContains("إضافة"))
+        // The system asks first, and its button is ADD on this build, Add on others, إضافة on an
+        // Arabic launcher. The button's id is the one thing that does not change with language.
+        var add = device.wait(Until.findObject(By.res("android", "button1")), 15000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("ADD")), 4000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("Add")), 4000)
+        if (add == null) add = device.wait(Until.findObject(By.textContains("إضافة")), 4000)
         if (add != null) add.click()
-        Thread.sleep(4000)
+        Thread.sleep(7000)
         scenario.close()
         device.pressHome()
-        Thread.sleep(4000)
+        Thread.sleep(6000)
         shot("07-widget-home")
+        // The widget keeps the answer a05 got, so the home screen has to show that answer. The
+        // app name alone would also match the launcher's own app label, so it is the answer that
+        // proves the widget itself is there.
+        val kept = InstinctWidget.lastAnswer(ctx)
+        // The widget's own ask pill says اكتب سؤالك…, and its last-answer row carries the reply.
+        val onHome = (kept.isNotBlank() && device.hasObject(By.textContains(kept.take(24)))) ||
+            device.hasObject(By.textContains("اكتب سؤالك")) ||
+            device.hasObject(By.textContains("بصوتك"))
         assertTrue(
-            "the widget is not on the home screen (pin request accepted: $asked)",
-            device.hasObject(By.textContains("Instinct+"))
+            "the widget is not on the home screen (pin request accepted: $asked, answer kept: " +
+                "'${kept.take(30)}')",
+            onHome
         )
     }
 }
