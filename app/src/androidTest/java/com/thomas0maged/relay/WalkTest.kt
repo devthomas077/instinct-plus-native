@@ -556,8 +556,18 @@ class WalkTest {
         } catch (e: Throwable) {
             return null
         }
-        val asked = rows.lastOrNull { it.isOut && it.body.trim() == question.trim() } ?: return null
-        return rows.lastOrNull { !it.isOut && it.quoteId == asked.id }?.body
+        // A send whose answer was lost goes again, and the room then holds two out rows with the
+        // same words while the reply is bound to the first. Judging only the newest row said "no
+        // reply" while the answer was drawn on the screen (run 48494272231, tree-62). Every row
+        // carrying those words is the question, so a reply bound to any of them answers it.
+        val askedIds = rows.filter { it.isOut && it.body.trim() == question.trim() }.map { it.id }.toSet()
+        if (askedIds.isEmpty()) return null
+        val answer = rows.lastOrNull { !it.isOut && it.quoteId != null && askedIds.contains(it.quoteId) }
+        if (answer != null) {
+            Log.i("I+", "BOUND: " + answer.quoteId + " <- " + question.take(20) +
+                " (asked ids: " + askedIds.size + ")")
+        }
+        return answer?.body
     }
 
     /**
@@ -1337,11 +1347,16 @@ class WalkTest {
      * keyboard is already down.
      */
     private fun hideKeyboard() {
+        // ESC (keyevent 111) does not dismiss the IME on this image: run 48545350553 took the three
+        // skin frames with the keyboard still up. Back closes the keyboard when it is showing and
+        // closes the chat when it is not, so ask the system first and press it only when it is up.
         try {
-            device.executeShellCommand("input keyevent 111")
+            val shown = device.executeShellCommand("dumpsys input_method | grep mInputShown")
+                .contains("mInputShown=true")
+            if (shown) device.pressBack()
         } catch (e: Throwable) {
         }
-        Thread.sleep(1200)
+        Thread.sleep(1500)
     }
 
     private fun typeAndSend(text: String) {
