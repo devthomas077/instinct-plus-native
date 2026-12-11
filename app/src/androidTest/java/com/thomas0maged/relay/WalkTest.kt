@@ -628,10 +628,11 @@ class WalkTest {
         val deadline = System.currentTimeMillis() + deadlineMs
         var forward = true
         while (System.currentTimeMillis() < deadline) {
-            // 30 steps of 27% of the screen reach eight screens. Settings grew past that (models,
-            // sandboxes, the font picker), so «الخطوط» sat further down than the walk could travel
-            // before it turned round, and two runs failed on a section that was there all along.
-            for (i in 0 until 70) {
+            // 20 steps of 27% of the screen reach five screens, which is past the deepest row in
+            // Settings. It used to be 70, and 70 steps of waitForIdle cost more than the 20 s some
+            // callers pass: the walk spent its whole budget going one way and never turned round,
+            // which is how run 48768259044 reported Tajawal missing while the tree held it.
+            for (i in 0 until 20) {
                 if (forward) smallSwipeUp() else smallSwipeDown()
                 if (fullyVisible(text)) return true
                 if (System.currentTimeMillis() > deadline) return false
@@ -1623,12 +1624,20 @@ class WalkTest {
 
         // The mixed line, one per pairing. A number sits inside the Arabic sentence on purpose: the
         // Latin side of the split owns the digits, so a mismatched pair shows up here first.
+        // Both directions, like every other search here: the preview sits just under the size
+        // control, so a walk that has scrolled past it can only find it by coming back. Searching
+        // one way for the whole budget is what run 48768259044 failed on while the line was there.
         var mixed = false
         val by = System.currentTimeMillis() + 20000
-        while (System.currentTimeMillis() < by) {
-            if ((device.findObjects(By.textStartsWith("شغّلت"))?.size ?: 0) > 0) { mixed = true; break }
-            smallSwipeUp()
-            Thread.sleep(300)
+        var down = true
+        while (System.currentTimeMillis() < by && !mixed) {
+            for (i in 0 until 8) {
+                if ((device.findObjects(By.textStartsWith("شغّلت"))?.size ?: 0) > 0) { mixed = true; break }
+                if (down) smallSwipeUp() else smallSwipeDown()
+                Thread.sleep(250)
+                if (System.currentTimeMillis() > by) break
+            }
+            down = !down
         }
         shot("fonts-04-preview")
         assertTrue("no mixed Arabic/English preview line was drawn", mixed)
