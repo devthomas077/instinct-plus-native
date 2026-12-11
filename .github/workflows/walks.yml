@@ -371,7 +371,7 @@ jobs:
             # takes 02-after-path after the methods run, and 63 if this method were here. 01-start
             # is NOT it - that snap fires before the app is drawn and came out as the launcher in
             # run 48768259044 at all three sizes.
-            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#miniChatSkinDrawsTheSameChat"
+            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#voicePickerTreeDump WalkTest#miniChatSkinDrawsTheSameChat"
 
       - name: Keep what the ${{ matrix.label }} screen saw
         if: always()

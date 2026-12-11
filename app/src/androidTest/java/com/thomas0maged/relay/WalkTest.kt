@@ -1568,7 +1568,20 @@ class WalkTest {
         Thread.sleep(800)
         shot("voice-02-bottom")
         dumpTextTree("voice-tree-bottom.txt")
-        // Nothing is asserted here on purpose: a dump that fails is a dump nobody can read.
+
+        // The picker itself, on the screen. Two dumps said it was in the tree and never once put it
+        // in a picture: the group title sat at the fold and the row under it was below it. Main has
+        // asked for this frame since 8 December, so the walk now walks to the row it is named
+        // after and photographs it. The shot is taken before the assertion, so a red here still
+        // leaves the picture that says why.
+        val picker = scrollToText("الصوت اللي بيقرا", 40000)
+        shot("voice-03-picker")
+        dumpTextTree("voice-tree-picker.txt")
+        assertTrue(
+            "the voice picker was never drawn on the screen: no «الصوت اللي بيقرا» came into " +
+                "view after scrolling the whole settings list",
+            picker
+        )
     }
 
     /**
