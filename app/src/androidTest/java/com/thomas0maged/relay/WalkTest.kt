@@ -628,11 +628,13 @@ class WalkTest {
         val deadline = System.currentTimeMillis() + deadlineMs
         var forward = true
         while (System.currentTimeMillis() < deadline) {
-            // 20 steps of 27% of the screen reach five screens, which is past the deepest row in
-            // Settings. It used to be 70, and 70 steps of waitForIdle cost more than the 20 s some
-            // callers pass: the walk spent its whole budget going one way and never turned round,
-            // which is how run 48768259044 reported Tajawal missing while the tree held it.
-            for (i in 0 until 20) {
+            // 40 steps of 27% of the screen reach ten screens. 20 was not enough: a search that
+            // flips after five screens can only ever look at the first five, so a row further down
+            // than that is never reached however long the deadline is (run 48791260743 could not
+            // find the voice picker at 360dp and 411dp for exactly this reason). 70 was too many:
+            // 70 steps of waitForIdle cost more than the 20 s some callers pass, so the walk spent
+            // its whole budget going one way and never turned round.
+            for (i in 0 until 40) {
                 if (forward) smallSwipeUp() else smallSwipeDown()
                 if (fullyVisible(text)) return true
                 if (System.currentTimeMillis() > deadline) return false
@@ -1578,7 +1580,10 @@ class WalkTest {
         // end, and a search that starts there only ever sees the stretch between the end and one
         // budget up. At 360dp the list wraps onto more lines and the picker sits above that stretch
         // (run 48787166908, where the 360dp job failed this line).
-        scrollToTop("رجوع")
+        // «رجوع» lives in the fixed header, so scrollToTop("رجوع") returned at once and the list
+        // never moved: the search then started wherever the dumps had left it, past the picker.
+        // «التطبيق» is the first row of the list, so it can only be visible at the top.
+        scrollToTop("التطبيق")
         val picker = scrollToText("الصوت اللي بيقرا", 40000)
         // Found at the top edge is still found, and the fixed header covers it: the frame would
         // show the row above the title instead of the picker. Two small swipes bring it down into
