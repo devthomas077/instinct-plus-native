@@ -143,7 +143,7 @@ jobs:
           #     it costs 45 s and the guards still hold.
           - name: room
             pause: 5
-            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#identitySaysInstinct"
+            methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#identitySaysInstinct WalkTest#offlineQueuesWhileTheNetworkIsOff"
           # 3. The one skins assertion that reads the screen and never writes to the room.
           - name: skins
             methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
@@ -159,8 +159,10 @@ jobs:
           # 5. The network cut mid-send. The half that sends for real is in the room job: a queued
           #    message that goes out when the network returns writes to the same room as everything
           #    else, and an offline walk cannot, because nothing leaves the phone.
-          - name: network
-            methods: "WalkTest#offlineQueuesWhileTheNetworkIsOff"
+          # 5. (retired) The offline queue test used to run here, in parallel with the room job, and
+          #    it writes to the same room: run 48825067707 failed threeDifferentPrompts with
+          #    "another writer put a row in this room after the prompt" naming its «فحص أوفلاين ١».
+          #    A test that sends belongs in the one job that serialises senders, so it moved there.
           # 6. Rotation and reopen, which is where the crash lived. The markdown reply walk writes
           #    to the room, so it lives there.
           - name: rotation
