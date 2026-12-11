@@ -373,6 +373,21 @@ jobs:
             # run 48768259044 at all three sizes.
             bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#voicePickerTreeDump WalkTest#miniChatSkinDrawsTheSameChat"
 
+      # The two steps the walk job has and this one did not: with continue-on-error on the step
+      # above, a script that exits 1 still leaves the step's conclusion at success. Run 48787166908
+      # proved it - the 360dp job printed "walk screen-360dp failed" and GitHub called the job green.
+      - name: The emulator did not start, so nothing in this job is a product result
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
+        run: |
+          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device. Read the emulator step's own log, not a walk result."
+          exit 1
+
+      - name: The walk ran on a device and failed
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') != ''
+        run: |
+          echo "::error title=The walk failed on a device::The emulator started and the tests ran; this is a product or test result. Read instrumentation.txt."
+          exit 1
+
       - name: Keep what the ${{ matrix.label }} screen saw
         if: always()
         uses: actions/upload-artifact@v4

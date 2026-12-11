@@ -1574,7 +1574,23 @@ class WalkTest {
         // asked for this frame since 8 December, so the walk now walks to the row it is named
         // after and photographs it. The shot is taken before the assertion, so a red here still
         // leaves the picture that says why.
+        // From the top, so the sweep is the whole list: the two dumps above leave the view near the
+        // end, and a search that starts there only ever sees the stretch between the end and one
+        // budget up. At 360dp the list wraps onto more lines and the picker sits above that stretch
+        // (run 48787166908, where the 360dp job failed this line).
+        scrollToTop("رجوع")
         val picker = scrollToText("الصوت اللي بيقرا", 40000)
+        // Found at the top edge is still found, and the fixed header covers it: the frame would
+        // show the row above the title instead of the picker. Two small swipes bring it down into
+        // the middle of the screen, and one back if that was too far.
+        if (picker) {
+            repeat(2) { smallSwipeDown() }
+            Thread.sleep(400)
+            if (!fullyVisible("الصوت اللي بيقرا")) {
+                smallSwipeUp()
+                Thread.sleep(300)
+            }
+        }
         shot("voice-03-picker")
         dumpTextTree("voice-tree-picker.txt")
         assertTrue(
