@@ -150,6 +150,13 @@ if [ -n "$SAMPLER" ]; then
   echo "gfxinfo samples: $(wc -l < gfxinfo-samples.txt 2>/dev/null || echo 0)"
   awk 'NR==1 { pf=$2; pt=$1; next }
        { if ($2 > pf && $1 > pt) { d=$2-pf; t=$1-pt; if (t > 0) printf "::notice::FPS room %d frames over %ds = %d/100 fps, %dms per frame\n", d, t, int(d*100/t), int(t*1000/d) } pf=$2; pt=$1 }' gfxinfo-samples.txt | tail -8 || true
+  # The whole walk, not two-second windows: the number the old baseline was taken with, so the two
+  # can be compared at all. The rises are summed rather than last-minus-first because a method that
+  # relaunches the app (every skin test does) resets the counter, and a negative or a reset would
+  # read as a slow frame instead of a new process.
+  awk 'NR==1 { f=$2; t=$1; next }
+       { d=$2-f; if (d>0) { tot+=d; sec+=$1-t } f=$2; t=$1 }
+       END { if (sec>0 && tot>0) printf "::notice::FPS walk total %d frames over %ds = %d/100 fps, %dms per frame\n", tot, sec, int(tot*100/sec), int(sec*1000/tot) }' gfxinfo-samples.txt || true
 fi
 
 adb shell am force-stop "$PKG" || true
