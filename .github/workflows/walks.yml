@@ -135,12 +135,14 @@ jobs:
           #     the only shape that is actually serial. Everything that never writes to the room
           #     stays parallel.
           #
-          #     15 s between methods, not 60: the guard compares row timestamps against the question
-          #     this walk just sent, so a row older than that question is ignored whatever the gap.
-          #     The pause only has to cover the moment between one walk's last send and the next
-          #     walk's question, and threeDifferentPrompts already waits 8 s for its own replies.
+          #     5 s between methods, not 60 and not 15: the guard compares row timestamps against
+          #     the question this walk just sent, so a row older than that question is ignored
+          #     whatever the gap. The pause only has to cover the moment between one walk's last
+          #     send and the next walk's question, and threeDifferentPrompts already waits 8 s for
+          #     its own replies. Nine of these at 15 s cost the room job 2m15 of its 12m28; at 5 s
+          #     it costs 45 s and the guards still hold.
           - name: room
-            pause: 15
+            pause: 5
             methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#identitySaysInstinct"
           # 3. The one skins assertion that reads the screen and never writes to the room.
           - name: skins
