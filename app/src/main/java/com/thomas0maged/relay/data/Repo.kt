@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -47,6 +48,15 @@ open class Repo(context: Context) {
 
     init {
         store.requeueStuck()
+        // The screen follows the store instead of being told when to look. Before this, _messages
+        // changed only when Repo called publish() after one of its own writes, so a row written by
+        // anyone else sat in the table unseen until the next Repo action: the gaveUp walk printed
+        // "question in store=true, on screen=false" (run 48806018275), which a person reads as
+        // "I asked and nothing happened". conflate() is not a delay: it drops the values a slow
+        // publish has already overtaken, so a burst of writes draws once.
+        scope.launch {
+            MessageStore.changes.conflate().collect { publish() }
+        }
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {

@@ -4,8 +4,28 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 7) {
+
+    companion object {
+        /**
+         * Bumped on every write, so anything that draws from the store can follow it instead of
+         * asking. The chat used to redraw only when Repo called publish() after one of its own
+         * writes, so a row written by anyone else sat in the table and never reached the screen:
+         * run 48806018275's gaveUp walk printed "question in store=true, on screen=false", which
+         * reads to a person as "I asked and nothing happened".
+         *
+         * Process-wide on purpose: the same file is opened by more than one helper (the walk opens
+         * its own), and the screen has to hear about all of them.
+         */
+        private val _changes = MutableStateFlow(0L)
+        val changes: StateFlow<Long> = _changes
+        internal fun noteChange() {
+            _changes.value = _changes.value + 1
+        }
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -129,6 +149,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         v.put("error", reason)
         writableDatabase.update("messages", v, "id = ?", arrayOf(id))
         writableDatabase.execSQL("UPDATE messages SET attempts = attempts + 1 WHERE id = ?", arrayOf(id))
+        noteChange()
     }
 
     fun claimed(id: String) {
@@ -183,6 +204,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
 
     fun upsert(m: Msg) {
         writableDatabase.insertWithOnConflict("messages", null, values(m), SQLiteDatabase.CONFLICT_REPLACE)
+        noteChange()
     }
 
     /** A tap on a failed message is a fresh start: the attempt budget resets so it can go out again. */
@@ -193,10 +215,12 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         v.putNull("error")
         writableDatabase.update("messages", v, "id = ?", arrayOf(id))
         writableDatabase.execSQL("UPDATE messages SET attempts = 0 WHERE id = ?", arrayOf(id))
+        noteChange()
     }
 
     fun delete(id: String) {
         writableDatabase.delete("messages", "id = ?", arrayOf(id))
+        noteChange()
     }
 
     fun markFailed(id: String, reason: String? = null) {
@@ -207,6 +231,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         v.put("error", reason)
         writableDatabase.update("messages", v, "id = ?", arrayOf(id))
         writableDatabase.execSQL("UPDATE messages SET attempts = attempts + 1 WHERE id = ?", arrayOf(id))
+        noteChange()
     }
 
     /** A row that was claimed and never finished (the app died mid-send) goes back to the queue once. */
@@ -215,6 +240,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         val v = ContentValues()
         v.put("state", "queued")
         writableDatabase.update("messages", v, "pending = 1 AND state = 'sending'", null)
+        noteChange()
     }
 
     private fun values(m: Msg) = ContentValues().apply {
