@@ -79,6 +79,19 @@ if [ "$NAME" = "offline" ]; then
   adb shell am force-stop "$PKG" || true
 fi
 
+# The room's frame rate and the maqar's ink are the two numbers that say whether a round of render
+# work made the room cheaper or only prettier. Neither was being recorded: the ink file was written
+# by the app's own test and left inside the artifact, and nothing measured frames at all. Both are
+# read here and printed, so the numbers arrive in the log and in the annotations instead of behind a
+# download nobody outside can make.
+FPS_T0=""
+FPS_BEFORE=""
+if [ "$NAME" = "room" ]; then
+  FPS_BEFORE=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9')
+  FPS_T0=$(date +%s)
+  echo "frames before the room: ${FPS_BEFORE:-unknown}"
+fi
+
 set +e
 pausedOnce=0
 for m in $METHODS; do
@@ -106,6 +119,21 @@ for m in $METHODS; do
 done
 set -e
 
+if [ "$NAME" = "room" ]; then
+  FPS_T1=$(date +%s)
+  FPS_T0=${FPS_T0:-$FPS_T1}
+  adb shell dumpsys gfxinfo "$PKG" 2>/dev/null > gfxinfo-room.txt || true
+  grep -E 'Total frames rendered|Janky frames|percentile' gfxinfo-room.txt | head -8 || true
+  FPS_AFTER=$(grep -m1 'Total frames rendered' gfxinfo-room.txt | tr -dc '0-9')
+  ELAPSED=$((FPS_T1 - FPS_T0))
+  if [ -n "$FPS_BEFORE" ] && [ -n "$FPS_AFTER" ] && [ "$ELAPSED" -gt 0 ]; then
+    DELTA=$((FPS_AFTER - FPS_BEFORE))
+    echo "::notice::FPS room $DELTA frames over ${ELAPSED}s = $(( DELTA * 100 / ELAPSED ))/100 fps, $(( DELTA > 0 ? ELAPSED * 1000 / DELTA : 0 ))ms per frame"
+  else
+    echo "::notice::FPS room not measured: before=${FPS_BEFORE:-none} after=${FPS_AFTER:-none} elapsed=${ELAPSED}s"
+  fi
+fi
+
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1 || true
@@ -124,6 +152,9 @@ adb shell dumpsys activity activities > activities.txt || true
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true
+if [ -f screenshots/66-maqar-ink.txt ]; then
+  echo "::notice::INK $NAME $(cat screenshots/66-maqar-ink.txt)"
+fi
 
 # A test that failed or errored is a red walk, whatever the OK counts say.
 # An assumption violation (-4) is the identity walk refusing to judge a room another writer is in.
