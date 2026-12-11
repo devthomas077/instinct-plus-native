@@ -263,18 +263,40 @@ jobs:
           if-no-files-found: warn
           retention-days: 2
 
-  # The screen he actually holds. A Galaxy A23 is 1080 x 2408 at about 400 dpi, which is 432 dp
-  # across; every walk above runs on pixel_5 at 1080 x 2340 / 440 dpi, which is 392.7 dp. That is a
-  # different layout, so a frame from a walk is not the frame he will see. This job renders the two
-  # chats he will look at, on his geometry, and nothing else.
+  # The screens he might actually hold, instead of the one emulator every walk above runs on.
   #
-  # It runs after every walk because the two methods below write to the one room the walk token
-  # owns, and two writers at once is exactly what the room job's comment above is about.
-  a23:
+  # pixel_5 at 1080 x 2340 / 440 dpi is 392.7 dp across. A Galaxy A23 is 432 dp, the common
+  # Android default is 411 dp, and a small phone is 360 dp. Three layouts, three pictures of the
+  # same two chats, so he can see the app at the sizes other phones give it.
+  #
+  # dp is px / dpi * 160, and that is the whole arithmetic behind the three rows below:
+  #   900 x 1800 at 400 dpi  = 360.0 x 720.0 dp
+  #   1080 x 2400 at 420 dpi = 411.4 x 914.3 dp
+  #   1080 x 2408 at 400 dpi = 432.0 x 963.2 dp
+  #
+  # These run after every walk because the two methods below write to the one room the walk token
+  # owns, and two writers at once is what the room job's comment above is about. They run beside
+  # each other: each job sends its own row from its own device and asserts only that the row went
+  # out, so a sibling's rows in the same room cannot make one of them fail. No model is called by
+  # this job - it is the same APK, the same two tests, and nothing but a different screen.
+  screens:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: [build, walk]
     if: always() && needs.build.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: 360dp
+            size: "900x1800"
+            dpi: 400
+          - label: 411dp
+            size: "1080x2400"
+            dpi: 420
+          - label: 432dp
+            size: "1080x2408"
+            dpi: 400
     steps:
       - uses: actions/checkout@v4
 
@@ -304,7 +326,7 @@ jobs:
             exit 1
           fi
 
-      - name: Walk the A23 screen
+      - name: Walk the ${{ matrix.label }} screen
         id: walk
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -321,19 +343,20 @@ jobs:
           ram-size: 4096
           cores: 2
           script: |
-            # His geometry, not the emulator's: 1080 x 2408 at 400 dpi is the 432 dp a Galaxy A23
-            # gives him, so the layout in the frame is the layout he gets.
-            adb shell wm size 1080x2408
-            adb shell wm density 400
+            # His geometry, not the emulator's: the layout in the frame is the layout that screen
+            # gives the app. Both lines print back what the device took, so a frame that came out
+            # at the wrong size says so in the log next to it.
+            adb shell wm size ${{ matrix.size }}
+            adb shell wm density ${{ matrix.dpi }}
             adb shell wm size
             adb shell wm density
-            bash ci/walks.sh a23 "WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#miniChatSkinDrawsTheSameChat"
+            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#miniChatSkinDrawsTheSameChat"
 
-      - name: Keep what the A23 walk saw
+      - name: Keep what the ${{ matrix.label }} screen saw
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: walks-a23
+          name: walks-screen-${{ matrix.label }}
           path: |
             screenshots/
             instrumentation.txt
