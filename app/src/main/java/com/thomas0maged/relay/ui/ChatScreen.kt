@@ -3557,17 +3557,9 @@ private fun DateSeparator(label: String) {
     }
 }
 
-private fun timeLabel(iso: String?): String {
-    if (iso == null || iso.length < 19) return ""
-    return try {
-        val inFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-        inFmt.timeZone = TimeZone.getTimeZone("UTC")
-        val d: Date? = inFmt.parse(iso.substring(0, 19))
-        if (d == null) "" else SimpleDateFormat("HH:mm", Locale.US).format(d)
-    } catch (e: Exception) {
-        ""
-    }
-}
+// One implementation for every surface. It was correct here and wrong in three other files that
+// cut the digits out of the string instead; see Clock.kt.
+private fun timeLabel(iso: String?): String = localClock(iso)
 
 /** The worker answers an unreadable image with a canned English line; say it in our words. */
 private fun shownBody(body: String, lang: String): String {

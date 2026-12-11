@@ -378,7 +378,4 @@ private fun firstCodeLine(body: String): String {
 }
 
 /** HH:mm from whatever the server sent, without failing on an odd string. */
-private fun timeOf(stamp: String?): String {
-    if (stamp.isNullOrBlank()) return ""
-    return if (stamp.length >= 16) stamp.substring(11, 16) else stamp
-}
+private fun timeOf(stamp: String?): String = localClock(stamp)

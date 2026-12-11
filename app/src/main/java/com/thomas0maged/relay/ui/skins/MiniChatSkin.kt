@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.thomas0maged.relay.ui.localClock
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,11 +60,7 @@ private object MiniChat {
 }
 
 /** "14:32" from a stored timestamp, or "" when there is nothing worth showing. */
-private fun miniTime(iso: String?): String {
-    if (iso.isNullOrBlank() || iso.length < 16) return ""
-    val t = iso.substring(11, 16)
-    return if (t.length == 5 && t[2] == ':') t else ""
-}
+private fun miniTime(iso: String?): String = localClock(iso)
 
 @Composable
 fun MiniChatSkinScreen(

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.thomas0maged.relay.ui.ModelNames
+import com.thomas0maged.relay.ui.localClock
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -215,11 +216,7 @@ private fun MuseBubble(m: Msg, dark: Boolean, brand: Color, aiBubble: Color, ink
 }
 
 /** "14:32" from a stored ISO timestamp, or "" when there is none worth showing. */
-private fun clock(iso: String): String {
-    val t = iso.substringAfter('T', "")
-    if (t.length < 5) return ""
-    return t.substring(0, 5)
-}
+private fun clock(iso: String): String = localClock(iso)
 
 /** A tap target that looks like text: the skin has no ripple and no button chrome. */
 private fun Modifier.clickableText(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
