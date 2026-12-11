@@ -607,12 +607,20 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             try {
                 ai.onnxruntime.OrtEnvironment.getEnvironment().version
             } catch (t: Throwable) {
-                "not loaded: " + (t.message ?: t.javaClass.simpleName)
+                // The native message ("dlopen failed: library libonnxruntime4j_jni.so not found")
+                // was drawn on this screen, wrapped character by character beside the label: a
+                // frame of the settings list carried it for anyone to read. The log keeps the
+                // sentence; the screen says the state.
+                android.util.Log.w("I+", "ONNX Runtime did not load: " + (t.message ?: t.javaClass.simpleName))
+                null
             }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
             Text("ONNX Runtime", color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(ortVersion, color = TextDim, fontSize = 12.sp)
+            Text(
+                ortVersion ?: (if (lang == "ar") "مش متحمّل" else "not loaded"),
+                color = TextDim, fontSize = 12.sp
+            )
         }
         // The voice that actually speaks: its size, its download, and a way to free the space back.
         val voiceScope = rememberCoroutineScope()
