@@ -80,16 +80,17 @@ if [ "$NAME" = "offline" ]; then
 fi
 
 # The room's frame rate and the maqar's ink are the two numbers that say whether a round of render
-# work made the room cheaper or only prettier. Neither was being recorded: the ink file was written
-# by the app's own test and left inside the artifact, and nothing measured frames at all. Both are
-# read here and printed, so the numbers arrive in the log and in the annotations instead of behind a
-# download nobody outside can make.
-FPS_T0=""
-FPS_BEFORE=""
+# work made the room cheaper or only prettier. Neither was recorded: the ink file was written by the
+# app's own test and left inside the artifact, and nothing measured frames at all. Frames are sampled
+# after every room method here, not once at the end, because a walk may close the app and a dump of a
+# dead process says nothing. Both numbers go out as ::notice:: lines so they arrive in the log and in
+# the annotations instead of behind a download nobody outside can make.
+FPS_LAST=""
+FPS_TLAST=""
 if [ "$NAME" = "room" ]; then
-  FPS_BEFORE=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9')
-  FPS_T0=$(date +%s)
-  echo "frames before the room: ${FPS_BEFORE:-unknown}"
+  FPS_LAST=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9' || true)
+  FPS_TLAST=$(date +%s)
+  echo "frames before the room: ${FPS_LAST:-unknown}"
 fi
 
 set +e
@@ -116,23 +117,20 @@ for m in $METHODS; do
     echo "::error::NO TEST RAN: «$m» matched no test in this build - the walk looked at nothing"
     exit 1
   fi
+  if [ "$NAME" = "room" ]; then
+    fps_t=$(date +%s)
+    fps_n=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9' || true)
+    if [ -n "$FPS_LAST" ] && [ -n "$fps_n" ]; then
+      fps_dt=$((fps_t - FPS_TLAST))
+      fps_df=$((fps_n - FPS_LAST))
+      if [ "$fps_dt" -gt 0 ]; then
+        echo "::notice::FPS room ${m#WalkTest#} $fps_df frames over ${fps_dt}s = $(( fps_df * 100 / fps_dt ))/100 fps, $(( fps_df > 0 ? fps_dt * 1000 / fps_df : 0 ))ms per frame"
+      fi
+    fi
+    if [ -n "$fps_n" ]; then FPS_LAST=$fps_n; FPS_TLAST=$fps_t; fi
+  fi
 done
 set -e
-
-if [ "$NAME" = "room" ]; then
-  FPS_T1=$(date +%s)
-  FPS_T0=${FPS_T0:-$FPS_T1}
-  adb shell dumpsys gfxinfo "$PKG" 2>/dev/null > gfxinfo-room.txt || true
-  grep -E 'Total frames rendered|Janky frames|percentile' gfxinfo-room.txt | head -8 || true
-  FPS_AFTER=$(grep -m1 'Total frames rendered' gfxinfo-room.txt | tr -dc '0-9')
-  ELAPSED=$((FPS_T1 - FPS_T0))
-  if [ -n "$FPS_BEFORE" ] && [ -n "$FPS_AFTER" ] && [ "$ELAPSED" -gt 0 ]; then
-    DELTA=$((FPS_AFTER - FPS_BEFORE))
-    echo "::notice::FPS room $DELTA frames over ${ELAPSED}s = $(( DELTA * 100 / ELAPSED ))/100 fps, $(( DELTA > 0 ? ELAPSED * 1000 / DELTA : 0 ))ms per frame"
-  else
-    echo "::notice::FPS room not measured: before=${FPS_BEFORE:-none} after=${FPS_AFTER:-none} elapsed=${ELAPSED}s"
-  fi
-fi
 
 adb shell am force-stop "$PKG" || true
 sleep 2
