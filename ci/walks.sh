@@ -95,8 +95,11 @@ if [ "$NAME" = "offline" ]; then
   adb shell am force-stop "$PKG" || true
 fi
 
-# The room's frame rate and the maqar's ink are the two numbers that say whether a round of render
-# work made the room cheaper or only prettier. Neither was recorded: the ink file was written by the
+# The CHAT's frame rate and the maqar's ink are the two numbers this job can see. The frame counter
+# here is gfxinfo for the whole app while the room walk drives it, and that walk never opens the
+# maqar - its logcat holds no "gles fps=" line at all. Calling this "the room's frame rate" made it
+# look like a 4.5x regression against a baseline taken with the maqar's own counter. The maqar's
+# number is MaqarProbe's, and it goes out as its own notice below. Neither was recorded: the ink file was written by the
 # app's own test and left inside the artifact, and nothing measured frames at all.
 #
 # A dump after the walk says nothing, because the app is not running by then - the first version of
@@ -149,14 +152,14 @@ if [ -n "$SAMPLER" ]; then
   sleep 1
   echo "gfxinfo samples: $(wc -l < gfxinfo-samples.txt 2>/dev/null || echo 0)"
   awk 'NR==1 { pf=$2; pt=$1; next }
-       { if ($2 > pf && $1 > pt) { d=$2-pf; t=$1-pt; if (t > 0) printf "::notice::FPS room %d frames over %ds = %d/100 fps, %dms per frame\n", d, t, int(d*100/t), int(t*1000/d) } pf=$2; pt=$1 }' gfxinfo-samples.txt | tail -8 || true
+       { if ($2 > pf && $1 > pt) { d=$2-pf; t=$1-pt; if (t > 0) printf "::notice::FPS chat %d frames over %ds = %d/100 fps, %dms per frame\n", d, t, int(d*100/t), int(t*1000/d) } pf=$2; pt=$1 }' gfxinfo-samples.txt | tail -8 || true
   # The whole walk, not two-second windows: the number the old baseline was taken with, so the two
   # can be compared at all. The rises are summed rather than last-minus-first because a method that
   # relaunches the app (every skin test does) resets the counter, and a negative or a reset would
   # read as a slow frame instead of a new process.
   awk 'NR==1 { f=$2; t=$1; next }
        { d=$2-f; if (d>0) { tot+=d; sec+=$1-t } f=$2; t=$1 }
-       END { if (sec>0 && tot>0) printf "::notice::FPS walk total %d frames over %ds = %d/100 fps, %dms per frame\n", tot, sec, int(tot*100/sec), int(sec*1000/tot) }' gfxinfo-samples.txt || true
+       END { if (sec>0 && tot>0) printf "::notice::FPS chat walk total %d frames over %ds = %d/100 fps, %dms per frame\n", tot, sec, int(tot*100/sec), int(sec*1000/tot) }' gfxinfo-samples.txt || true
 fi
 
 adb shell am force-stop "$PKG" || true
@@ -173,6 +176,13 @@ adb shell settings put system user_rotation 0 || true
 sleep 2
 
 adb logcat -d > logcat.txt || true
+# The maqar's own counter, the instrument the old baseline was taken with. MaqarProbe prints
+# "gles fps=<n> frames=<n> windowS=<n> lastWallMs=<n> lastCpuMs=<n>" every two seconds, so a walk
+# that opens the maqar carries the number in its log. As a notice it reaches the run page, and the
+# comparison with that baseline stops needing someone to download a logcat.
+grep -o "gles fps=[0-9.]* frames=[0-9]* windowS=[0-9.]* lastWallMs=[0-9.]* lastCpuMs=[0-9.]*" logcat.txt 2>/dev/null | head -6 | while read -r gles; do
+  echo "::notice::MAQAR $gles"
+done || true
 adb shell dumpsys activity activities > activities.txt || true
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
