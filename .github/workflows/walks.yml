@@ -350,7 +350,14 @@ jobs:
             adb shell wm density ${{ matrix.dpi }}
             adb shell wm size
             adb shell wm density
-            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#miniChatSkinDrawsTheSameChat"
+            # One method, not two. `theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait`
+            # identifies its question by TEXT, not by the id it just created: askedIds is every out
+            # row in this device's store carrying that text, and in a shared room that includes a
+            # sibling job's row once quote_id is written. It would then pass on another device's
+            # reply. It skips today only because quote_id is null on every row, and a test that
+            # cannot fail is not worth a job. The classic chat is already in 01-start, which the
+            # script takes before this method changes the skin.
+            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#miniChatSkinDrawsTheSameChat"
 
       - name: Keep what the ${{ matrix.label }} screen saw
         if: always()
