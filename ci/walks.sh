@@ -81,16 +81,24 @@ fi
 
 # The room's frame rate and the maqar's ink are the two numbers that say whether a round of render
 # work made the room cheaper or only prettier. Neither was recorded: the ink file was written by the
-# app's own test and left inside the artifact, and nothing measured frames at all. Frames are sampled
-# after every room method here, not once at the end, because a walk may close the app and a dump of a
-# dead process says nothing. Both numbers go out as ::notice:: lines so they arrive in the log and in
-# the annotations instead of behind a download nobody outside can make.
-FPS_LAST=""
-FPS_TLAST=""
+# app's own test and left inside the artifact, and nothing measured frames at all.
+#
+# A dump after the walk says nothing, because the app is not running by then - the first version of
+# this did exactly that and found no line at all. So a sampler runs beside the walk and asks gfxinfo
+# for the frame count every two seconds while the tests drive the app, and the frame rate is the rise
+# between two samples over the time between them. Both numbers go out as ::notice:: lines, so they
+# arrive in the log and in the annotations instead of behind a download nobody outside can make.
+SAMPLER=""
 if [ "$NAME" = "room" ]; then
-  FPS_LAST=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9' || true)
-  FPS_TLAST=$(date +%s)
-  echo "frames before the room: ${FPS_LAST:-unknown}"
+  : > gfxinfo-samples.txt
+  (
+    while :; do
+      fps_f=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9')
+      printf '%s %s\n' "$(date +%s)" "${fps_f:-0}" >> gfxinfo-samples.txt
+      sleep 2
+    done
+  ) &
+  SAMPLER=$!
 fi
 
 set +e
@@ -117,20 +125,16 @@ for m in $METHODS; do
     echo "::error::NO TEST RAN: «$m» matched no test in this build - the walk looked at nothing"
     exit 1
   fi
-  if [ "$NAME" = "room" ]; then
-    fps_t=$(date +%s)
-    fps_n=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9' || true)
-    if [ -n "$FPS_LAST" ] && [ -n "$fps_n" ]; then
-      fps_dt=$((fps_t - FPS_TLAST))
-      fps_df=$((fps_n - FPS_LAST))
-      if [ "$fps_dt" -gt 0 ]; then
-        echo "::notice::FPS room ${m#WalkTest#} $fps_df frames over ${fps_dt}s = $(( fps_df * 100 / fps_dt ))/100 fps, $(( fps_df > 0 ? fps_dt * 1000 / fps_df : 0 ))ms per frame"
-      fi
-    fi
-    if [ -n "$fps_n" ]; then FPS_LAST=$fps_n; FPS_TLAST=$fps_t; fi
-  fi
 done
 set -e
+
+if [ -n "$SAMPLER" ]; then
+  kill "$SAMPLER" 2>/dev/null || true
+  sleep 1
+  echo "gfxinfo samples: $(wc -l < gfxinfo-samples.txt 2>/dev/null || echo 0)"
+  awk 'NR==1 { pf=$2; pt=$1; next }
+       { if ($2 > pf && $1 > pt) { d=$2-pf; t=$1-pt; if (t > 0) printf "::notice::FPS room %d frames over %ds = %d/100 fps, %dms per frame\n", d, t, int(d*100/t), int(t*1000/d) } pf=$2; pt=$1 }' gfxinfo-samples.txt | tail -8 || true
+fi
 
 adb shell am force-stop "$PKG" || true
 sleep 2
