@@ -48,6 +48,20 @@ snap() {
 adb shell am instrument -w -r -e class "$PKG.LinkGateTest#aRightLinkOpensTheChat" \
   -e relayLink "${WALK_TOKEN:?WALK_TOKEN must be set in the environment}" \
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" > link.txt || true
+# The link test closes the app when it ends, so this snap used to photograph whatever was behind
+# it: run 48768259044 came out blank at 360dp and 411dp and showed the home screen at 432dp, while
+# the file name promised the chat. Open the chat again and wait for its header before the frame
+# that claims to be it. The wait is bounded and the snap happens either way, so a slow start costs
+# a worse picture, never a failed walk.
+adb shell am start -n "$PKG/.MainActivity" > /dev/null 2>&1 || true
+for i in $(seq 1 40); do
+  if adb shell uiautomator dump /sdcard/walk.xml > /dev/null 2>&1 &&
+     adb shell cat /sdcard/walk.xml 2>/dev/null | grep -q "☰"; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
 snap 01-start
 
 # The offline walk has to run with the phone actually offline. It said so in a comment for months
