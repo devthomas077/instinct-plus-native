@@ -64,22 +64,6 @@ done
 sleep 1
 snap 01-start
 
-# A release build has HWUI profiling off, so dumpsys gfxinfo collects no frame counter at all: 22
-# samples were taken in run 48798924890 and not one carried an FPS line. The property turns the
-# counter on and only takes effect on a fresh process, so the app is restarted after it - after the
-# 01-start frame, which is a picture of the app as the link left it.
-adb shell setprop debug.hwui.profile true || true
-adb shell am force-stop "$PKG" || true
-adb shell am start -n "$PKG/.MainActivity" > /dev/null 2>&1 || true
-for i in $(seq 1 40); do
-  if adb shell uiautomator dump /sdcard/walk.xml > /dev/null 2>&1 &&
-     adb shell cat /sdcard/walk.xml 2>/dev/null | grep -q "☰"; then
-    break
-  fi
-  sleep 1
-done
-echo "hwui_profile=$(adb shell getprop debug.hwui.profile | tr -d '\r')"
-
 # The offline walk has to run with the phone actually offline. It said so in a comment for months
 # while the script never cut anything, so the walk was green on a phone with a working network.
 # Airplane mode is set here, checked here, and checked again inside the test itself.
@@ -93,31 +77,6 @@ if [ "$NAME" = "offline" ]; then
   fi
   echo "network is off: ping to 1.1.1.1 failed"
   adb shell am force-stop "$PKG" || true
-fi
-
-# The CHAT's frame rate and the maqar's ink are the two numbers this job can see. The frame counter
-# here is gfxinfo for the whole app while the room walk drives it, and that walk never opens the
-# maqar - its logcat holds no "gles fps=" line at all. Calling this "the room's frame rate" made it
-# look like a 4.5x regression against a baseline taken with the maqar's own counter. The maqar's
-# number is MaqarProbe's, and it goes out as its own notice below. Neither was recorded: the ink file was written by the
-# app's own test and left inside the artifact, and nothing measured frames at all.
-#
-# A dump after the walk says nothing, because the app is not running by then - the first version of
-# this did exactly that and found no line at all. So a sampler runs beside the walk and asks gfxinfo
-# for the frame count every two seconds while the tests drive the app, and the frame rate is the rise
-# between two samples over the time between them. Both numbers go out as ::notice:: lines, so they
-# arrive in the log and in the annotations instead of behind a download nobody outside can make.
-SAMPLER=""
-if [ "$NAME" = "room" ]; then
-  : > gfxinfo-samples.txt
-  (
-    while :; do
-      fps_f=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -m1 'Total frames rendered' | tr -dc '0-9')
-      printf '%s %s\n' "$(date +%s)" "${fps_f:-0}" >> gfxinfo-samples.txt
-      sleep 2
-    done
-  ) &
-  SAMPLER=$!
 fi
 
 set +e
@@ -146,21 +105,6 @@ for m in $METHODS; do
   fi
 done
 set -e
-
-if [ -n "$SAMPLER" ]; then
-  kill "$SAMPLER" 2>/dev/null || true
-  sleep 1
-  echo "gfxinfo samples: $(wc -l < gfxinfo-samples.txt 2>/dev/null || echo 0)"
-  awk 'NR==1 { pf=$2; pt=$1; next }
-       { if ($2 > pf && $1 > pt) { d=$2-pf; t=$1-pt; if (t > 0) printf "::notice::FPS chat %d frames over %ds = %d/100 fps, %dms per frame\n", d, t, int(d*100/t), int(t*1000/d) } pf=$2; pt=$1 }' gfxinfo-samples.txt | tail -8 || true
-  # The whole walk, not two-second windows: the number the old baseline was taken with, so the two
-  # can be compared at all. The rises are summed rather than last-minus-first because a method that
-  # relaunches the app (every skin test does) resets the counter, and a negative or a reset would
-  # read as a slow frame instead of a new process.
-  awk 'NR==1 { f=$2; t=$1; next }
-       { d=$2-f; if (d>0) { tot+=d; sec+=$1-t } f=$2; t=$1 }
-       END { if (sec>0 && tot>0) printf "::notice::FPS chat walk total %d frames over %ds = %d/100 fps, %dms per frame\n", tot, sec, int(tot*100/sec), int(sec*1000/tot) }' gfxinfo-samples.txt || true
-fi
 
 adb shell am force-stop "$PKG" || true
 sleep 2
