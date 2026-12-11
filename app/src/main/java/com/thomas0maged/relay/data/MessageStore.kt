@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 6) {
+class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", null, 7) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -28,6 +28,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                 "file_name TEXT," +
                 "file_size INTEGER NOT NULL DEFAULT 0," +
                 "model TEXT," +
+                "model_label TEXT," +
                 "branch TEXT NOT NULL DEFAULT 'main'," +
                 "meta_failed INTEGER NOT NULL DEFAULT 0" +
                 ")"
@@ -48,6 +49,10 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         // The worker marks a turn it gave up on with meta.failed; the chat needs to know which
         // incoming rows are that marker rather than an answer.
         if (oldVersion < 6) db.execSQL("ALTER TABLE messages ADD COLUMN meta_failed INTEGER NOT NULL DEFAULT 0")
+        // meta.label from the worker: the human name of the model that wrote the reply. Without
+        // it the chat can only draw the id, and an id is an internal key ("gem:flashlite"), not
+        // a name. Frame 37-skin-lastchat showed that key over every reply.
+        if (oldVersion < 7) db.execSQL("ALTER TABLE messages ADD COLUMN model_label TEXT")
     }
 
     /**
@@ -58,7 +63,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
     private val expected = listOf(
         "id", "direction", "body", "created_at", "state", "pending", "failed", "deleted", "pinned",
         "file_id", "quote_id", "reactions", "error", "file_kind", "file_name", "file_size", "model", "branch",
-        "meta_failed"
+        "meta_failed", "model_label"
     )
 
     override fun onOpen(db: SQLiteDatabase) {
@@ -163,6 +168,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
                         fileName = text("file_name"),
                         fileSize = c.getColumnIndex("file_size").let { i -> if (i < 0) 0L else c.getLong(i) },
                         model = text("model"),
+                        modelLabel = text("model_label"),
                         metaFailed = flag("meta_failed"),
                         branch = text("branch") ?: "main"
                     )
@@ -229,6 +235,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         put("file_name", m.fileName)
         put("file_size", m.fileSize)
         put("model", m.model)
+        put("model_label", m.modelLabel)
         put("branch", m.branch)
         put("meta_failed", if (m.metaFailed) 1 else 0)
     }

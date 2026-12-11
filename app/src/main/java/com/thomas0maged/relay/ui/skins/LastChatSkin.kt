@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.thomas0maged.relay.ui.ModelNames
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -157,7 +158,9 @@ fun LastChatSkinScreen(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    (m.model?.takeIf { it.isNotBlank() } ?: "Instinct+"),
+                                    // The name, never the id: this line used to carry the raw key
+                                    // "gem:flashlite" over every reply (frame 37-skin-lastchat).
+                                    ModelNames.of(m.model, m.modelLabel).ifBlank { "Instinct+" },
                                     color = dim, fontSize = 12.sp, fontWeight = FontWeight.Medium
                                 )
                             }

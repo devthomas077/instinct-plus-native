@@ -2424,10 +2424,13 @@ private fun Message(
                     modifier = Modifier.padding(top = 2.dp).clickable { onRetry() }
                 )
             }
-            if (!out && showModel && !m.model.isNullOrBlank()) {
+            // The name, never the id: an id the catalogue does not know is an internal key
+            // ("gem:flashlite") and is dropped rather than drawn. See ModelNames.
+            val who = if (!out && showModel) ModelNames.of(m.model, m.modelLabel) else ""
+            if (who.isNotBlank()) {
                 Text(
                     // Which model wrote this reply, said plainly, and only when it changed.
-                    text = (if (lang == "ar") "ردّ بـ " else "replied with ") + modelName(m.model),
+                    text = (if (lang == "ar") "ردّ بـ " else "replied with ") + who,
                     color = TextDim, fontSize = 10.sp,
                     modifier = Modifier.padding(top = 3.dp)
                 )
@@ -3601,16 +3604,6 @@ private fun isArabicText(body: String): Boolean {
 }
 
 /** api/models labels by id, so a reply can say which model wrote it instead of a raw id. */
-private object ModelNames {
-    @Volatile private var labels: Map<String, String> = emptyMap()
-
-    fun remember(models: List<com.thomas0maged.relay.data.Model>) {
-        labels = models.associate { it.id to it.label }
-    }
-
-    fun of(id: String): String = labels[id] ?: id
-}
-
 private fun modelName(id: String): String = ModelNames.of(id)
 
 /** Shown while a fork is open, so the chat never looks like the main one by mistake. */

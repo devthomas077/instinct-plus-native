@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.thomas0maged.relay.ui.ModelNames
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -190,7 +191,7 @@ private fun MuseBubble(m: Msg, dark: Boolean, brand: Color, aiBubble: Color, ink
                 )
             }
             val meta = listOfNotNull(
-                m.model?.takeIf { !out && it.isNotBlank() },
+                if (!out) ModelNames.of(m.model, m.modelLabel).takeIf { it.isNotBlank() } else null,
                 m.createdAt?.let { clock(it) },
                 // Same dead end as MiniChat had: "not sent" with no way to send it again. The
                 // classic chat's label says "tap to retry", so this one is a tap too.

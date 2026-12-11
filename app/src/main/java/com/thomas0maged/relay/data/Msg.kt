@@ -19,6 +19,8 @@ data class Msg(
     val error: String? = null,
     /** meta.model from the worker: which model actually wrote this reply. */
     val model: String? = null,
+    /** meta.label from the worker: that model's name, already written out for a screen. */
+    val modelLabel: String? = null,
     /**
      * meta.failed from the worker. A turn it gave up on comes back as a saved row that says the
      * reply took too long. That row is not an answer, so the chat does not draw it as one: the
