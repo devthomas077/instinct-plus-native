@@ -494,18 +494,24 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 )
             }
         }
-        // The proof that the pair works: one sentence with English inside it, drawn once per pair.
+        // The proof that the pair works: one sentence with English inside it, in the face he picked.
+        //
+        // It used to be drawn once per Arabic face, four copies of the same sentence. The list above
+        // already draws every face in its own font, so the four copies compared nothing, and each
+        // one was shaped by a different face: a frame of this screen (voice-03-picker, 432dp, 11
+        // Dec) showed "GPT-4" in front of the name in one copy and the digits collapsed into
+        // "4-1-11" in another. The Latin run is isolated so the sentence keeps its direction
+        // whatever face draws it.
         Text(
-            if (lang == "ar") "معاينة: سطر عربي فيه إنجليزي، لكل زوج" else "Preview: one mixed line per pairing",
+            if (lang == "ar") "معاينة: سطر عربي فيه إنجليزي" else "Preview: one mixed line",
             color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
         )
-        for (face in ArabicFaces) {
-            Text(
-                mixed("شغّلتُ GPT-4 على 3 أجهزة، 12 من 20", face.latin),
-                fontFamily = face.family, color = TextMain, fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-            )
-        }
+        val preview = ArabicFaces.firstOrNull { it.latin == FontLatin } ?: ArabicFaces.first()
+        Text(
+            mixed("شغّلتُ \u2068GPT-4\u2069 على 3 أجهزة، 12 من 20", preview.latin),
+            fontFamily = preview.family, color = TextMain, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+        )
 
         // ---- الصوت: how his own answers sound, kept inside التطبيق so there are still three groups ----
         Text(
