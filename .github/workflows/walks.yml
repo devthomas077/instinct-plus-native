@@ -359,8 +359,10 @@ jobs:
             # row in this device's store carrying that text, and in a shared room that includes a
             # sibling job's row once quote_id is written. It would then pass on another device's
             # reply. It skips today only because quote_id is null on every row, and a test that
-            # cannot fail is not worth a job. The classic chat is already in 01-start, which the
-            # script takes before this method changes the skin.
+            # cannot fail is not worth a job. The classic chat is still photographed: the script
+            # takes 02-after-path after the methods run, and 63 if this method were here. 01-start
+            # is NOT it - that snap fires before the app is drawn and came out as the launcher in
+            # run 48768259044 at all three sizes.
             bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#miniChatSkinDrawsTheSameChat"
 
       - name: Keep what the ${{ matrix.label }} screen saw
