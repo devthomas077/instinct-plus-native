@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -52,10 +51,11 @@ open class Repo(context: Context) {
         // changed only when Repo called publish() after one of its own writes, so a row written by
         // anyone else sat in the table unseen until the next Repo action: the gaveUp walk printed
         // "question in store=true, on screen=false" (run 48806018275), which a person reads as
-        // "I asked and nothing happened". conflate() is not a delay: it drops the values a slow
-        // publish has already overtaken, so a burst of writes draws once.
+        // "I asked and nothing happened". No operator on top: a StateFlow already keeps only the
+        // latest value, so a burst of writes that a slow publish overtakes draws once. (conflate()
+        // here is a deprecated no-op on a StateFlow, and this module fails the build on it.)
         scope.launch {
-            MessageStore.changes.conflate().collect { publish() }
+            MessageStore.changes.collect { publish() }
         }
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
