@@ -64,6 +64,22 @@ done
 sleep 1
 snap 01-start
 
+# A release build has HWUI profiling off, so dumpsys gfxinfo collects no frame counter at all: 22
+# samples were taken in run 48798924890 and not one carried an FPS line. The property turns the
+# counter on and only takes effect on a fresh process, so the app is restarted after it - after the
+# 01-start frame, which is a picture of the app as the link left it.
+adb shell setprop debug.hwui.profile true || true
+adb shell am force-stop "$PKG" || true
+adb shell am start -n "$PKG/.MainActivity" > /dev/null 2>&1 || true
+for i in $(seq 1 40); do
+  if adb shell uiautomator dump /sdcard/walk.xml > /dev/null 2>&1 &&
+     adb shell cat /sdcard/walk.xml 2>/dev/null | grep -q "☰"; then
+    break
+  fi
+  sleep 1
+done
+echo "hwui_profile=$(adb shell getprop debug.hwui.profile | tr -d '\r')"
+
 # The offline walk has to run with the phone actually offline. It said so in a comment for months
 # while the script never cut anything, so the walk was green on a phone with a working network.
 # Airplane mode is set here, checked here, and checked again inside the test itself.
