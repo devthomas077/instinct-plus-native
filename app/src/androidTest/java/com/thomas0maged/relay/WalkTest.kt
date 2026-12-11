@@ -1585,23 +1585,34 @@ class WalkTest {
         // «التطبيق» is the first row of the list, so it can only be visible at the top.
         scrollToTop("التطبيق")
         val picker = scrollToText("الصوت اللي بيقرا", 40000)
-        // Found at the top edge is still found, and the fixed header covers it: the frame would
-        // show the row above the title instead of the picker. Two small swipes bring it down into
-        // the middle of the screen, and one back if that was too far.
+        // Found is not the same as in the picture. The fixed header covers the top of the list, so
+        // a title whose bounds are inside the display can still be behind it, and the frame shows
+        // the row above instead. Worse, the answer used to be the one from BEFORE the adjustment:
+        // run 48798924890 went green on all three sizes while every frame showed the fonts picker.
+        // So: move it below the header, then judge where it actually ended up.
+        var onScreen = false
         if (picker) {
-            repeat(2) { smallSwipeDown() }
-            Thread.sleep(400)
-            if (!fullyVisible("الصوت اللي بيقرا")) {
-                smallSwipeUp()
-                Thread.sleep(300)
+            for (i in 0 until 5) {
+                val top = try {
+                    device.findObject(UiSelector().text("الصوت اللي بيقرا"))?.visibleBounds?.top ?: -1
+                } catch (e: Throwable) {
+                    -1
+                }
+                if (top < 0) break
+                if (top >= 240 && fullyVisible("الصوت اللي بيقرا")) {
+                    onScreen = true
+                    break
+                }
+                if (top < 240) smallSwipeDown() else smallSwipeUp()
+                Thread.sleep(350)
             }
         }
         shot("voice-03-picker")
         dumpTextTree("voice-tree-picker.txt")
         assertTrue(
-            "the voice picker was never drawn on the screen: no «الصوت اللي بيقرا» came into " +
-                "view after scrolling the whole settings list",
-            picker
+            "the voice picker is not in the picture: «الصوت اللي بيقرا» was not on the screen " +
+                "below the header when the frame was taken",
+            onScreen
         )
     }
 
