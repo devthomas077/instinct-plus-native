@@ -197,7 +197,14 @@ fun SidebarScreen(
                                             color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Text(c.msgCount.toString(), color = TextDim, fontSize = 11.sp)
+                                        // No count on the conversation he is in. The worker sends
+                                        // msg_count 1000 and unread 150 for that one row while every
+                                        // other row carries a real small number (2, 6, 10), so it is
+                                        // not a measurement - and a number that says measurement
+                                        // without being one is worse than no number.
+                                        if (c.id != "current") {
+                                            Text(c.msgCount.toString(), color = TextDim, fontSize = 11.sp)
+                                        }
                                     }
                                     if (c.lastMessage.isNotBlank()) {
                                         Text(c.lastMessage, color = TextDim, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)

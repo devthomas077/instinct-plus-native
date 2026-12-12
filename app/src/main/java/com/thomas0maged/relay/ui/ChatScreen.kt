@@ -1813,14 +1813,23 @@ fun ChatScreen(
                     // app never writes. One word that is true on both paths.
                     SheetRow(if (lang == "ar") "شارك في البريد" else "Share to mail", false, "menu.mail") {
                         vm.select(null)
-                        mailDraft(ctx, target.body)
+                        // The banner is the channel a person actually sees: hitNote is drawn inside
+                        // the search panel only, which is how the fork's own confirmation went
+                        // missing.
+                        if (!mailDraft(ctx, target.body)) {
+                            branchNote = if (lang == "ar") "مفيش تطبيق بريد على التليفون ده"
+                            else "No mail app on this phone"
+                        }
                     }
                     // Same reason: it hands the text to the Drive app (ACTION_SEND to
                     // com.google.android.apps.docs) and creates no document itself, so the row says
                     // what happens rather than what the app cannot promise.
                     SheetRow(if (lang == "ar") "شارك في درايف" else "Share to Drive", false, "menu.docs") {
                         vm.select(null)
-                        docsDraft(ctx, target.body)
+                        if (!docsDraft(ctx, target.body)) {
+                            branchNote = if (lang == "ar") "مفيش درايف على التليفون ده"
+                            else "No Drive on this phone"
+                        }
                     }
                     // Real fork: copy the chat up to this message into its own branch and open
                     // it. The main chat is left exactly as it was.
@@ -1828,7 +1837,10 @@ fun ChatScreen(
                         vm.select(null)
                         cscope.launch {
                             val n = vm.forkNow(target)
-                            hitNote = if (lang == "ar") "اتعمل فرع · " + n + " رسالة"
+                            // On screen, not in hitNote: hitNote is drawn inside the search panel,
+                            // so the fork used to happen with no confirmation anywhere a person
+                            // would look.
+                            branchNote = if (lang == "ar") "اتعمل فرع · " + n + " رسالة"
                             else "forked · " + n + " messages"
                         }
                     }
@@ -1856,7 +1868,7 @@ fun ChatScreen(
                             ) { Text(e, fontSize = 20.sp) }
                         }
                     }
-                    SheetRow(Strings.t(lang, "act.delete"), false, "menu.delete") { vm.delete(target.id) }
+                    SheetRow(Strings.t(lang, "act.delete"), false, "menu.delete", danger = true) { vm.delete(target.id) }
                 }
             }
 
@@ -2187,30 +2199,34 @@ internal fun stamp(ts: String, lang: String): String {
 }
 
 /** Opens the phone's mail app with the text already in a new message; it is never sent here. */
-private fun mailDraft(ctx: android.content.Context, text: String) {
-    try {
+private fun mailDraft(ctx: android.content.Context, text: String): Boolean {
+    return try {
         val i = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
             data = android.net.Uri.parse("mailto:")
             putExtra(android.content.Intent.EXTRA_SUBJECT, text.lineSequence().firstOrNull()?.take(70) ?: "")
             putExtra(android.content.Intent.EXTRA_TEXT, text)
         }
         ctx.startActivity(i)
+        true
     } catch (e: Exception) {
-        shareText(ctx, text)
+        // No mail app: say so. Falling back to a share sheet is how a row called «share to mail»
+        // ended up offering Bluetooth, which is a promise the row never made.
+        false
     }
 }
 
 /** Hands the text to the Drive app so he can keep it as a doc; the chooser is the fallback. */
-private fun docsDraft(ctx: android.content.Context, text: String) {
-    try {
+private fun docsDraft(ctx: android.content.Context, text: String): Boolean {
+    return try {
         val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(android.content.Intent.EXTRA_TEXT, text)
             setPackage("com.google.android.apps.docs")
         }
         ctx.startActivity(i)
+        true
     } catch (e: Exception) {
-        shareText(ctx, text)
+        false
     }
 }
 
@@ -3344,7 +3360,13 @@ private fun QuotaBox(q: Quota, ui: UiConfig, lang: String) {
 }
 
 @Composable
-private fun SheetRow(label: String, selected: Boolean, tag: String = "", onClick: () -> Unit) {
+private fun SheetRow(
+    label: String,
+    selected: Boolean,
+    tag: String = "",
+    danger: Boolean = false,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3353,7 +3375,9 @@ private fun SheetRow(label: String, selected: Boolean, tag: String = "", onClick
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = if (selected) Accent else TextMain, fontSize = 15.sp)
+        // A row that deletes is not the same as a row that copies: the app already paints its
+        // destructive rows in Danger («امسح المفاتيح», «قفل التطبيق»), so this one is painted too.
+        Text(label, color = if (danger) Danger else if (selected) Accent else TextMain, fontSize = 15.sp)
     }
 }
 

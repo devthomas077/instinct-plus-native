@@ -2041,18 +2041,21 @@ class WalkTest {
         tapTag("branch.back")
         Thread.sleep(1500)
 
-        // The mail and documents rows hand the text to another app.
-        for (tag in listOf("menu.mail", "menu.docs")) {
+        // The mail and documents rows hand the text to one app. With that app missing, the row now
+        // says so in the chat instead of opening a share sheet its name never promised, so this is
+        // the check: the row reports its own outcome.
+        for (pair in listOf("menu.mail" to "مفيش تطبيق بريد", "menu.docs" to "مفيش درايف")) {
+            val tag = pair.first
             assertTrue("the message menu did not open for «" + tag + "»", openMessageMenu())
             tapTag(tag)
-            Thread.sleep(1800)
+            val said = device.wait(Until.hasObject(By.textContains(pair.second)), 15000)
             shot("15-" + tag.removePrefix("menu."))
-            device.pressBack()
-            Thread.sleep(900)
             assertTrue(
-                "the app is not showing the chat after «" + tag + "»",
-                device.hasObject(By.text("☰")) || device.hasObject(By.res("menu.delete"))
+                "«" + tag + "» did not say what happened: «" + pair.second + "» never appeared",
+                said
             )
+            device.findObject(By.text("شيل الشريط"))?.click()
+            Thread.sleep(700)
         }
     }
 
