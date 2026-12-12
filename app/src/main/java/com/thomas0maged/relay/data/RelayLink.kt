@@ -14,6 +14,15 @@ import com.thomas0maged.relay.BuildConfig
 object RelayLink {
 
     private const val KEY = "relay.base"
+
+    /**
+     * The thread this link writes into, when the link is one of several in the same room. Empty is
+     * the ordinary case and the one his room uses: the worker reads the room's own thread, and the
+     * page sends no `thread` field at all. A walk room names its thread, and a request without the
+     * name is refused (HTTP 400 "name it with thread=<name>"), so the name travels with the link
+     * and is never invented here.
+     */
+    private const val THREAD_KEY = "relay.thread"
     private const val ORIGIN = "https://relay.thomas0maged.workers.dev"
 
     /** What a successful check says. One string so the caller never parses prose. */
@@ -40,6 +49,11 @@ object RelayLink {
     }
 
     fun save(context: Context, base: String) = Prefs.put(context, KEY, base)
+
+    /** The thread name for this link, or "" when the link writes the room's own thread. */
+    fun thread(context: Context): String = Prefs.get(context, THREAD_KEY, "").trim()
+
+    fun saveThread(context: Context, name: String) = Prefs.put(context, THREAD_KEY, name.trim())
 
     /** Everything that reaches a screen, a log or a crash message goes through here first. */
     fun redact(text: String?): String {

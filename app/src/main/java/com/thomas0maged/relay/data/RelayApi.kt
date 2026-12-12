@@ -10,11 +10,38 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class RelayApi(private val base: String, private val provider: (() -> String)? = null) {
+/**
+ * The body of `api/send`: the fields the page sends, plus `thread` only when the link names one.
+ * `JSONObject.has("thread")` is the control that matters: the page omits the key entirely in a room
+ * without threads, so an empty string here would be a different request, not the same one.
+ */
+internal fun sendPayload(body: String, model: String?, quoteId: String?, thread: String): JSONObject {
+    val p = JSONObject()
+    p.put("body", body)
+    p.put("model", model ?: "instinct")
+    p.put("quote_id", if (quoteId == null) JSONObject.NULL else quoteId)
+    if (thread.isNotBlank()) p.put("thread", thread)
+    return p
+}
+
+class RelayApi(
+    private val base: String,
+    private val provider: (() -> String)? = null,
+    /** The thread this link writes into, or "" for the room's own thread. Read per call, like the link. */
+    private val threadProvider: (() -> String)? = null
+) {
 
     /// The link is read per call, so a link changed in settings takes effect on the next request
     /// without rebuilding anything that holds an api.
     private val root: String get() = provider?.invoke() ?: base
+
+    /**
+     * The field is added only when a thread is named. The page does the same: `if(window.RELAY_THREAD)
+     * p.thread=window.RELAY_THREAD`, so a room without threads gets a body with no `thread` key at
+     * all. An empty string or a null would be a different request, and a worker that validates the
+     * name would refuse it.
+     */
+    private val thread: String get() = threadProvider?.invoke()?.trim().orEmpty()
 
     /** Where the worker serves an uploaded file; the token is already in the path. */
 
@@ -79,6 +106,7 @@ class RelayApi(private val base: String, private val provider: (() -> String)? =
         clientLocale: String? = null
     ) {
         val payload = JSONObject().put("text", text)
+        if (thread.isNotEmpty()) payload.put("thread", thread)
         if (!model.isNullOrBlank()) payload.put("model", model)
         if (!dialect.isNullOrBlank()) payload.put("dialect", dialect)
         // What the worker needs to answer in the right language and on the right date. The worker
@@ -407,13 +435,8 @@ class RelayApi(private val base: String, private val provider: (() -> String)? =
         return out
     }
 
-    fun send(body: String, model: String?, quoteId: String?): JSONObject {
-        val p = JSONObject()
-        p.put("body", body)
-        p.put("model", model ?: "instinct")
-        p.put("quote_id", if (quoteId == null) JSONObject.NULL else quoteId)
-        return postJson("api/send", p)
-    }
+    fun send(body: String, model: String?, quoteId: String?): JSONObject =
+        postJson("api/send", sendPayload(body, model, quoteId, thread))
 
     /** Newest page first is how the worker returns it; `older` pages back through history. */
     fun older(before: String, limit: Int = 30): List<Msg> {

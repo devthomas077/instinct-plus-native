@@ -33,7 +33,7 @@ open class Repo(context: Context) {
     private val appCtx = context.applicationContext
 
     private val store = MessageStore(context)
-    private val api = RelayApi("", provider = { RelayLink.get(appCtx) })
+    private val api = RelayApi("", provider = { RelayLink.get(appCtx) }, threadProvider = { RelayLink.thread(appCtx) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val flushing = AtomicBoolean(false)
     /** Rows being delivered right now, so a send and a queue flush can never post the same words. */

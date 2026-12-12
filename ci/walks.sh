@@ -47,6 +47,7 @@ snap() {
 # than typed, so nothing about it is in the APK.
 adb shell am instrument -w -r -e class "$PKG.LinkGateTest#aRightLinkOpensTheChat" \
   -e relayLink "${WALK_TOKEN:?WALK_TOKEN must be set in the environment}" \
+  -e relayThread "${WALK_THREAD:-}" \
   "$TESTER/androidx.test.runner.AndroidJUnitRunner" > link.txt || true
 # The link test closes the app when it ends, so this snap used to photograph whatever was behind
 # it: run 48768259044 came out blank at 360dp and 411dp and showed the home screen at 432dp, while
@@ -98,6 +99,7 @@ for m in $METHODS; do
   one="instrumentation-${NAME}-$(echo "$m" | tr '#/' '__').txt"
   adb shell am instrument -w -r -e class "$PKG.$m" \
     -e relayLink "$WALK_TOKEN" \
+    -e relayThread "${WALK_THREAD:-}" \
     "$TESTER/androidx.test.runner.AndroidJUnitRunner" | tee -a instrumentation.txt | tee "$one"
   if ! grep -qE "OK \(1 test\)|Tests run: 1" "$one"; then
     echo "::error::NO TEST RAN: «$m» matched no test in this build - the walk looked at nothing"

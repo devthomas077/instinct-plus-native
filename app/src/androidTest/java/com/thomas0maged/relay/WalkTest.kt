@@ -64,6 +64,12 @@ class WalkTest {
             val base = com.thomas0maged.relay.data.RelayLink.normalise(t)
             if (base.isNotEmpty()) com.thomas0maged.relay.data.RelayLink.save(ctx, base)
         }
+        // A room that holds several threads refuses a write that does not name one, so the walk
+        // room's own thread comes with the link. Empty means "the room's thread", which is what his
+        // room uses, and then the field is not sent at all.
+        InstrumentationRegistry.getArguments().getString("relayThread")?.let { t ->
+            com.thomas0maged.relay.data.RelayLink.saveThread(ctx, t)
+        }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
             val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
@@ -2025,6 +2031,19 @@ class WalkTest {
      * broken app in a language he does not read. What is left is the news a person can act on, and
      * the body stays in the log.
      */
+    /**
+     * The page omits `thread` entirely in a room that has no threads, so the app must send the same
+     * body there: no key, not an empty value. A room that names its thread gets the name.
+     */
+    @Test
+    fun aSendNamesAThreadOnlyWhenTheLinkHasOne() {
+        val plain = com.thomas0maged.relay.data.sendPayload("x", null, null, "")
+        assertTrue("a room without threads must get no thread key at all", !plain.has("thread"))
+        val named = com.thomas0maged.relay.data.sendPayload("x", null, null, "walk")
+        assertEquals("walk", named.getString("thread"))
+        assertEquals("x", named.getString("body"))
+    }
+
     @Test
     fun aServerRefusalIsASentenceNotTheWorkersBody() {
         val bad = com.thomas0maged.relay.data.httpSentence("HTTP 400 {\"error\":\"bad thread\",\"detail\":\"x\"}")
