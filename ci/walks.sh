@@ -13,6 +13,11 @@ set -euo pipefail
 NAME=${1:?walk name}
 shift
 METHODS=${*:?at least one test method}
+# set -u made an unset PAUSE_BETWEEN fatal at the first expansion, which killed all three jobs of
+# run 49008665268 on line 98 before a single test ran. A value the job may or may not pass gets a
+# default here, where the script owns it, instead of relying on every caller to pass it.
+PAUSE_BETWEEN=${PAUSE_BETWEEN:-0}
+pausedOnce=0
 PKG=com.thomas0maged.relay
 TESTER=$PKG.test
 APK=$(ls app/build/outputs/apk/release/app-release.apk 2>/dev/null || ls app/build/outputs/apk/release/*.apk | head -1)
@@ -95,7 +100,7 @@ for m in $METHODS; do
   # Two walks in one job read answers out of the same room, so they are serialised here rather than
   # by the matrix: the reply job sets PAUSE_BETWEEN, and the room is given that long to go quiet
   # between the two. Every other job leaves it at 0 and its methods run back to back.
-  if [ -n "$PAUSE_BETWEEN" ] && [ "$PAUSE_BETWEEN" != "0" ] && [ "$pausedOnce" = "1" ]; then
+  if [ "$PAUSE_BETWEEN" != "0" ] && [ "$pausedOnce" = "1" ]; then
     echo "pause ${PAUSE_BETWEEN}s before $m, so the room goes quiet"
     sleep "$PAUSE_BETWEEN"
   fi

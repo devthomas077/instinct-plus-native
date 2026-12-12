@@ -81,10 +81,50 @@ for f in sorted(glob.glob(".github/workflows/*.yml")) + sorted(glob.glob(".githu
         continue
     walk(doc, [], f)
 
+KNOWN = {
+    "PATH", "HOME", "PWD", "IFS", "RANDOM", "HOSTNAME", "SHELL", "USER", "TMPDIR", "BASH_SOURCE",
+    "LINENO", "SECONDS", "PPID", "UID", "EUID", "OSTYPE", "HOSTTYPE", "MACHTYPE",
+}
+
+USE = __import__("re").compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
+ASSIGN = __import__("re").compile(r"^\s*(?:export\s+|local\s+|readonly\s+)?([A-Za-z_][A-Za-z0-9_]*)=", __import__("re").M)
+GUARDED = __import__("re").compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):[-=?]")
+
+
+def unset_vars(f, text):
+    """`set -u` turns an unset variable into a dead script, and `bash -n` cannot see it.
+
+    Run 49008665268 died on `PAUSE_BETWEEN: unbound variable` at line 98 of ci/walks.sh with three
+    jobs already booted and the app installed. A variable a script reads must be assigned in the
+    same file, or carry its own default (`${X:-}`), or be a shell builtin.
+    """
+    import re as _re
+    assigned = set(ASSIGN.findall(text))
+    # loop and read targets are assigned by the construct, not by an `=`
+    assigned |= set(_re.findall(r"\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b", text))
+    assigned |= set(_re.findall(r"\bread\s+(?:-\w+\s+)*([A-Za-z_][A-Za-z0-9_]*)", text))
+    # variables the runner itself exports
+    KNOWN_CI = ("RUNNER_", "GITHUB_", "ANDROID_", "JAVA_HOME", "GRADLE_USER_HOME")
+    guarded = set(GUARDED.findall(text))
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        code = line.split("#", 1)[0]
+        for name in USE.findall(code):
+            if name in assigned or name in guarded or name in KNOWN:
+                continue
+            if any(name.startswith(p) for p in KNOWN_CI):
+                continue
+            # a positional or a special like $1, $?, $@ is not a name and never matched above
+            out.append("%s:%d reads $%s with no value assigned in this file and no default"
+                       % (f, i, name))
+    return out
+
+
 for f in sorted(glob.glob("ci/*.sh")):
     r = subprocess.run(["bash", "-n", f], capture_output=True, text=True)
     if r.returncode != 0:
         problems.append("%s: %s" % (f, r.stderr.strip().splitlines()[0] if r.stderr else ""))
+    problems.extend(unset_vars(f, open(f, encoding="utf-8").read()))
 
 if problems:
     print("check-workflows: %d problem(s)" % len(problems))

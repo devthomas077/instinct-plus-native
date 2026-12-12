@@ -269,7 +269,7 @@ jobs:
       - name: The emulator did not start, so nothing in this job is a product result
         if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
         run: |
-          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device. Read the emulator step's own log, not a walk result."
+          echo "::error title=The harness failed, not the app::No test ran, so nothing here is a result about the app. Read the script's own log above before believing any sentence about the emulator."
           exit 1
 
       - name: The walk ran on a device and failed
@@ -294,6 +294,74 @@ jobs:
           if-no-files-found: warn
           retention-days: 2
 
+  # One job, one question: does the app open on the look it ships with, on a device, right now.
+  # This is what a push costs until it is green - no methods beyond that one, no notices, no
+  # counters, and nothing optional a caller can forget to pass.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: build
+    if: always() && needs.build.result == 'success'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: Give the emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The APKs the build job made
+        uses: actions/download-artifact@v4
+        with:
+          name: walk-apks
+          path: app/build/outputs/apk
+
+      - name: Boot, install, open, photograph
+        id: smoke
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          WALK_THREAD: ${{ secrets.WALK_THREAD }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          ram-size: 4096
+          cores: 2
+          script: bash ci/smoke.sh smoke
+
+      - name: The harness failed, not the app
+        if: steps.smoke.outcome != 'success' && hashFiles('instrumentation.txt') == ''
+        run: |
+          echo "::error title=The harness failed, not the app::The script died before it wrote instrumentation.txt. Read its own log above."
+          exit 1
+
+      - name: The app did not open on the look it ships with
+        if: steps.smoke.outcome != 'success' && hashFiles('instrumentation.txt') != ''
+        run: |
+          echo "::error title=The app did not open on Muse::The test ran on a device and failed. Read instrumentation.txt."
+          exit 1
+
+      - name: Keep what the smoke saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke
+          path: |
+            screenshots/
+            instrumentation.txt
+          if-no-files-found: warn
+
   # The three things that have to be measured tonight, and nothing else: the look the app opens on,
   # the three looks in a conversation at his own 432dp, and the settings screen on the smallest
   # device. A push costs four jobs instead of thirty, which is what makes a run finish tonight.
@@ -301,7 +369,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: build
-    if: always() && needs.build.result == 'success'
+    # By hand until the smoke below is green: four runs in one evening died in the harness, and a
+    # target that cannot break comes before any number.
+    if: github.event_name == 'workflow_dispatch' && always() && needs.build.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -372,7 +442,7 @@ jobs:
       - name: The emulator did not start, so nothing in this job is a product result
         if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
         run: |
-          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device."
+          echo "::error title=The harness failed, not the app::No test ran, so nothing here is a result about the app. Read the script's own log above: run 49008665268 printed «Emulator booted», installed both APKs and photographed the app before the script died on an unset variable, and this message told everyone the emulator had not started."
           exit 1
 
       - name: The walk ran on a device and failed
@@ -508,7 +578,7 @@ jobs:
       - name: The emulator did not start, so nothing in this job is a product result
         if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
         run: |
-          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device. Read the emulator step's own log, not a walk result."
+          echo "::error title=The harness failed, not the app::No test ran, so nothing here is a result about the app. Read the script's own log above before believing any sentence about the emulator."
           exit 1
 
       - name: The walk ran on a device and failed
