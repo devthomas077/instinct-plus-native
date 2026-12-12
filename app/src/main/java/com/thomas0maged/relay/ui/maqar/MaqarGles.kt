@@ -85,6 +85,9 @@ private class MaqarGlesGl(
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var program = 0
+
+    /** The renderer strings are the driver's own words: said once, not every attach. */
+    private var rendererLogged = false
     private var posLoc = -1
     private var normalLoc = -1
     private var colourLoc = -1
@@ -143,7 +146,21 @@ private class MaqarGlesGl(
         // stayed blank with nothing to read in the log.
         if (program == 0) buildRoom()
         if (program == 0) return
-        android.util.Log.i("MaqarProbe", "gles attached " + w + "x" + h + " boxes=" + (opaqueCount + clearCount))
+        // The renderer's own name, once. Every sentence about the driver so far was read off the
+        // emulator's settings; this is the driver answering for itself, and it costs one call.
+        if (!rendererLogged) {
+            rendererLogged = true
+            android.util.Log.i(
+                "MaqarProbe",
+                "gles renderer=" + GLES20.glGetString(GLES20.GL_RENDERER) +
+                    " version=" + GLES20.glGetString(GLES20.GL_VERSION)
+            )
+        }
+        android.util.Log.i(
+            "MaqarProbe",
+            "gles attached " + w + "x" + h + " boxes=" + (opaqueCount + clearCount) +
+                " opaque=" + opaqueCount + " clear=" + clearCount
+        )
         if (!running) {
             running = true
             Choreographer.getInstance().postFrameCallback(frameCallback)

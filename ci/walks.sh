@@ -129,6 +129,16 @@ adb logcat -d > logcat.txt || true
 grep -o "gles fps=[0-9.]* frames=[0-9]* windowS=[0-9.]* lastWallMs=[0-9.]* lastCpuMs=[0-9.]*" logcat.txt 2>/dev/null | head -6 | while read -r gles; do
   echo "::notice::MAQAR $gles"
 done || true
+# The box count and the driver's own name, on the run page next to the fps. A box count that only
+# exists inside a downloaded artifact is a number one person can read and everyone else has to
+# trust; the renderer string is the difference between "the emulator is swiftshader" as a setting
+# and as a measurement.
+grep -o "gles attached [0-9]*x[0-9]* boxes=[0-9]* opaque=[0-9]* clear=[0-9]*" logcat.txt 2>/dev/null | tail -1 | while read -r boxes; do
+  echo "::notice::MAQAR_BOXES $boxes"
+done || true
+grep -o "gles renderer=.* version=.*" logcat.txt 2>/dev/null | tail -1 | while read -r gl; do
+  echo "::notice::MAQAR_GL $gl"
+done || true
 # How long the sidebar took to stop saying «بيجيب…», in seconds, or -1.0 when a section never
 # loaded. A section that never loads looks exactly like a slow one in a frame; this number is the
 # difference, and it belongs on the run page rather than in a downloaded log.
