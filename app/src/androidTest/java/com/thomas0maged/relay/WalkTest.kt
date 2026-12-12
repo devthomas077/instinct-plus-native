@@ -63,6 +63,7 @@ class WalkTest {
         InstrumentationRegistry.getArguments().getString("relayLink")?.let { t ->
             val base = com.thomas0maged.relay.data.RelayLink.normalise(t)
             if (base.isNotEmpty()) com.thomas0maged.relay.data.RelayLink.save(ctx, base)
+            android.util.Log.w("I+", "relay base = " + com.thomas0maged.relay.data.RelayLink.redact(base))
         }
         // A room that holds several threads refuses a write that does not name one, so the walk
         // room's own thread comes with the link. Empty means "the room's thread", which is what his
@@ -315,6 +316,23 @@ class WalkTest {
     // still said «بينزل 63 من 64 ميجا · 98٪», and 29 was the other way round. So a verdict on a
     // frame is read from the pixels, never from the tree alone; the tree is for exact strings once
     // the pixels have shown what is on screen.
+    /**
+     * The app's own log lines, out of logcat and into the pulled folder. A failed send that is only
+     * visible as a sentence in a bubble cannot settle what the wire said; the line the app wrote
+     * when the request came back can, and until now no run collected it.
+     */
+    private fun dumpLogcat(name: String) {
+        try {
+            val pfd = instr.uiAutomation.executeShellCommand("logcat -d -t 4000 -s I+")
+            val bytes = java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+            File(dir, name).writeBytes(bytes)
+            pfd.close()
+        } catch (e: Exception) {
+            // A missing log makes a worse report, it does not make the walk wrong.
+        }
+    }
+
     private fun shot(name: String): android.graphics.Bitmap {
         device.waitForIdle()
         Thread.sleep(900)
@@ -1556,6 +1574,7 @@ class WalkTest {
             stuck.click()
             Thread.sleep(6000)
         }
+        dumpLogcat("logcat-send.txt")
         assertTrue(
             "the message never went out, so there is no frame to show",
             !device.hasObject(By.textContains("not sent")) && !device.hasObject(By.textContains("لم تُرسل"))

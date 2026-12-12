@@ -362,7 +362,12 @@ class RelayApi(
         val req = Request.Builder().url(at(path)).header("cache-control", "no-store").get().build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            if (!r.isSuccessful) {
+                // The whole body, untruncated, so a run can prove what the wire actually said
+                // instead of arguing about it from a bubble. Redacted like every other log line.
+                android.util.Log.w("I+", "http " + r.code + " url=" + RelayLink.redact(at(path)) + " body=" + RelayLink.redact(text))
+                throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            }
             return JSONObject(text)
         }
     }
@@ -373,7 +378,12 @@ class RelayApi(
             .build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            if (!r.isSuccessful) {
+                // The whole body, untruncated, so a run can prove what the wire actually said
+                // instead of arguing about it from a bubble. Redacted like every other log line.
+                android.util.Log.w("I+", "http " + r.code + " url=" + RelayLink.redact(at(path)) + " body=" + RelayLink.redact(text))
+                throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            }
             return JSONObject(text)
         }
     }
@@ -598,7 +608,12 @@ class RelayApi(
             .build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            if (!r.isSuccessful) {
+                // The whole body, untruncated, so a run can prove what the wire actually said
+                // instead of arguing about it from a bubble. Redacted like every other log line.
+                android.util.Log.w("I+", "http " + r.code + " url=" + RelayLink.redact(url) + " body=" + RelayLink.redact(text))
+                throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
+            }
             return JSONObject(text)
         }
     }

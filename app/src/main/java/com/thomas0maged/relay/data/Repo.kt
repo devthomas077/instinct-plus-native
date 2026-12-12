@@ -448,7 +448,7 @@ open class Repo(context: Context) {
             // describe() answers the user ("حصلت مشكلة — جرّب تاني") and throws the real message away,
             // so a run that read this line learned nothing. The class, the message and the cause are
             // what name the refusal; the link inside them is redacted like everywhere else.
-            val why = e.javaClass.simpleName + ": " + RelayLink.redact(e.message ?: "").take(300) +
+            val why = e.javaClass.simpleName + ": " + RelayLink.redact(e.message ?: "").take(1500) +
                 (e.cause?.let { " <- " + it.javaClass.simpleName + ": " + RelayLink.redact(it.message ?: "").take(200) } ?: "")
             android.util.Log.w("I+", "send failed: " + RelayLink.redact(describe(e)).take(120) + " | " + why)
             onStage?.invoke("وقف: " + describe(e).take(80))
