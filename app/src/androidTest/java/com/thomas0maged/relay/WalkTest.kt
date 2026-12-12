@@ -79,7 +79,7 @@ class WalkTest {
         }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
-            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+            val dir = File(shotsRoot(), "shots").apply { mkdirs() }
             FileOutputStream(File(dir, "tree-launch.xml")).use { device.dumpWindowHierarchy(it) }
         } catch (e: Exception) {
         }
@@ -95,6 +95,13 @@ class WalkTest {
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()
     }
+
+    /**
+     * Where a frame goes. External storage is not always mounted on an emulator: the Nexus One
+     * job pulled no frames at all while the same run's 411dp job had every one of them, and the
+     * walk had taken them. The app's own files dir is the fallback, and ci/walks.sh pulls both.
+     */
+    private fun shotsRoot(): java.io.File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
 
     private fun prefs() = ctx.getSharedPreferences("relay.prefs", Context.MODE_PRIVATE)
 
@@ -121,7 +128,7 @@ class WalkTest {
         } catch (e: Exception) {
         }
         try {
-            val f = File(File(ctx.getExternalFilesDir(null), "shots"), "tree-" + what.replace(' ', '-') + ".xml")
+            val f = File(File(shotsRoot(), "shots"), "tree-" + what.replace(' ', '-') + ".xml")
             FileOutputStream(f).use { device.dumpWindowHierarchy(it) }
         } catch (e: Exception) {
         }
@@ -355,7 +362,7 @@ class WalkTest {
             // 48983924189 while leaving the row itself on screen.
             val pfd = instr.uiAutomation.executeShellCommand("logcat -d -t 20000 -s I+")
             val bytes = java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
-            val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+            val dir = File(shotsRoot(), "shots").apply { mkdirs() }
             File(dir, name).writeBytes(bytes)
             pfd.close()
         } catch (e: Exception) {
@@ -367,7 +374,7 @@ class WalkTest {
         device.waitForIdle()
         Thread.sleep(900)
         val bmp = instr.uiAutomation.takeScreenshot()
-        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val dir = File(shotsRoot(), "shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         try {
             FileOutputStream(File(dir, "tree-$name.xml")).use {
@@ -1633,7 +1640,7 @@ class WalkTest {
     }
 
     private fun copiesOnScreen(line: String): Int {
-        val dir = File(ctx.getExternalFilesDir(null), "shots")
+        val dir = File(shotsRoot(), "shots")
         val f = File(dir, "copies-" + System.currentTimeMillis() + ".xml")
         try {
             FileOutputStream(f).use { device.dumpWindowHierarchy(it) }
@@ -1932,7 +1939,7 @@ class WalkTest {
             val r = try { o.visibleBounds } catch (e: Throwable) { null }
             out.append(i++).append("\t").append(r ?: "no-bounds").append("\t").append(t).append("\n")
         }
-        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val dir = File(shotsRoot(), "shots").apply { mkdirs() }
         File(dir, fileName).writeText(out.toString())
         Log.i("I+", "TEXT TREE " + fileName + ": " + out.length + " chars, " + i + " text nodes")
     }
@@ -2667,7 +2674,7 @@ class WalkTest {
         view.layout(0, 0, width, height)
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bmp))
-        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val dir = File(shotsRoot(), "shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("$name came out blank", drawn(bmp))
     }
@@ -2687,7 +2694,7 @@ class WalkTest {
         // screen instead of only saying that something was not.
         shot("22-emoji-picker")
         try {
-            FileOutputStream(File(File(ctx.getExternalFilesDir(null), "shots"), "tree-emoji-open.xml"))
+            FileOutputStream(File(File(shotsRoot(), "shots"), "tree-emoji-open.xml"))
                 .use { device.dumpWindowHierarchy(it) }
         } catch (e: Exception) {
         }
@@ -3336,7 +3343,7 @@ class WalkTest {
             said = device.wait(Until.hasObject(By.textContains("مش قادر يرسم")), 15000)
             if (said) shot("fail-maqar-honest")
         }
-        FileOutputStream(File(File(ctx.getExternalFilesDir(null), "shots"), "66-maqar-ink.txt")).use {
+        FileOutputStream(File(File(shotsRoot(), "shots"), "66-maqar-ink.txt")).use {
             it.write(("roomInk=" + ink + " fallbackSaid=" + said + " px=" + frame.width + "x" + frame.height).toByteArray())
         }
         assertTrue("the room drew nothing and said nothing: ink=" + ink, ink > 0.02 || said)
