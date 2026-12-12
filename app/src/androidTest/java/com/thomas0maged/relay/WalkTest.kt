@@ -2123,9 +2123,26 @@ class WalkTest {
         assertEquals("the room did not take the control copy", 200, postAsTheApp(base, text))
         assertEquals("the room must hold exactly one copy before the tap", 1, countInRoom(base, text))
 
-        val retry = device.wait(Until.findObject(By.textContains("لم تُرسل")), 30000)
-        assertTrue("the failed row is gone before the tap", retry != null)
-        retry!!.click()
+        // Found again on every try: the list refreshes while this runs, and a handle taken before
+        // a refresh is stale by the time it is clicked (run 48981466659 threw StaleObjectException
+        // exactly there, which says nothing about the guard being tested).
+        var tapped = false
+        val tapDeadline = System.currentTimeMillis() + 30000
+        while (!tapped && System.currentTimeMillis() < tapDeadline) {
+            val row = device.findObject(By.textContains("لم تُرسل"))
+            if (row == null) {
+                Thread.sleep(500)
+                continue
+            }
+            tapped = try {
+                row.click()
+                true
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                Thread.sleep(500)
+                false
+            }
+        }
+        assertTrue("the failed row was never tapped", tapped)
         Thread.sleep(9000)
         assertEquals("one tap wrote a second row into the room", 1, countInRoom(base, text))
         val gone = device.wait(Until.gone(By.textContains("لم تُرسل")), 30000)
