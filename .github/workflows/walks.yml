@@ -373,7 +373,10 @@ jobs:
             # takes 02-after-path after the methods run, and 63 if this method were here. 01-start
             # is NOT it - that snap fires before the app is drawn and came out as the launcher in
             # run 48768259044 at all three sizes.
-            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#voicePickerTreeDump WalkTest#miniChatSkinDrawsTheSameChat"
+            # The three settings groups are photographed here as well as in the settings job: the
+            # same three tabs at 360, 411 and 432dp, which is the only way a wrapped tab name or a
+            # bottom row that swallows the last setting shows up at all.
+            bash ci/walks.sh screen-${{ matrix.label }} "WalkTest#voicePickerTreeDump WalkTest#settingsHasTheThreeGroups WalkTest#miniChatSkinDrawsTheSameChat"
 
       # The two steps the walk job has and this one did not: with continue-on-error on the step
       # above, a script that exits 1 still leaves the step's conclusion at success. Run 48787166908

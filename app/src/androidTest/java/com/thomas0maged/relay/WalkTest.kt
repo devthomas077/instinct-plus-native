@@ -405,7 +405,12 @@ class WalkTest {
         // healthy settings screen read as a missing one (device matrix, nexusone-api30). The screen
         // is identified by its own first row, and the group is then scrolled into view.
         waitFor("settings screen", "Relay link")
-        assertTrue("the settings screen has no account group", scrollToText("الحساب", 20000))
+        // The settings are three groups drawn as three tabs, and the screen opens on the first.
+        // The row that used to prove the list was real («الحساب») is now the first tab's own name,
+        // so the proof is the three names themselves: all three are drawn without a tap.
+        for (label in settingsTabs) {
+            assertTrue("the settings screen has no «$label» group", assertOnScreen(label, label))
+        }
         shot("03b-settings")
         // The way out has to survive the scroll. It used to sit inside the scrolling list, and the
         // first run of this walk that ever reached a device failed right here with «nothing on
@@ -1556,6 +1561,10 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
+        // The picker is in the second group, and the groups are tabs: the tab has to be opened
+        // before the list under it is the one with the picker in it.
+        tap(settingsTabs[1])
+        Thread.sleep(800)
         // Two dumps, the middle and the bottom. The first one searched for the group by the title
         // in its own source («الصوت») and never found it, which is its own result: either the title
         // is drawn in a way the accessibility tree does not expose, or the group is not drawn at
@@ -1582,8 +1591,8 @@ class WalkTest {
         // (run 48787166908, where the 360dp job failed this line).
         // «رجوع» lives in the fixed header, so scrollToTop("رجوع") returned at once and the list
         // never moved: the search then started wherever the dumps had left it, past the picker.
-        // «التطبيق» is the first row of the list, so it can only be visible at the top.
-        scrollToTop("التطبيق")
+        // The skin row is the first row of this group's list, so it can only be visible at the top.
+        scrollToTop("Look")
         val picker = scrollToText("الصوت اللي بيقرا", 40000)
         // Found is not the same as in the picture. The fixed header covers the top of the list, so
         // a title whose bounds are inside the display can still be behind it, and the frame shows
@@ -1723,6 +1732,15 @@ class WalkTest {
         shot("fonts-07-back-to-plex")
     }
 
+    /**
+     * The three groups of the settings screen. The tab carries the name of what is inside it, the
+     * screen opens on the first one, and the row that ends everything sits outside them all.
+     */
+    private val settingsTabs = listOf("المفاتيح والاتصال", "الشكل والصوت", "التطبيق")
+
+    /** The first row inside each group: a group that drew nothing has nothing under its tab. */
+    private val settingsTabRow = listOf("Relay link", "Look", "التاب الافتراضي")
+
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
@@ -1730,50 +1748,66 @@ class WalkTest {
         tap("الإعدادات")
         Thread.sleep(1800)
         // Photographed on the way in, so the run leaves a picture of the settings screen even when a
-        // group cannot be found and the test stops before its own shot.
+        // tab is missing and the test stops before its own shot.
         shot("16-settings")
-        // Start from the top: a test that crashed mid-scroll leaves settings scrolled past a group,
-        // and swiping down the list never brings it back (run 136 lost «التطبيق» that way).
-        repeat(10) { swipeDown() }
-        for (group in listOf("الحساب", "التطبيق", "المظهر")) {
-            val found = scrollToText(group)
-            if (!found) {
-                try {
-                    shot("fail-settings")
-                } catch (e: Exception) {
-                }
-                fail(
-                    "$group is missing from settings; on screen: " +
-                        try {
-                            textNodes(1).take(25).joinToString(" | ")
-                        } catch (e: Throwable) {
-                            "unreadable"
-                        }
-                )
-            }
-            // Run 48148048713: «التطبيق» was in the tree but drew no ink. A row that sits half off
-            // the edge is in the tree with clipped bounds, so nudge it fully in and look again
-            // before calling it a regression. The assertion stays as strict as it was.
-            // Nudge until the row is fully in: the direction depends on which edge it sits off.
-            var drawn = assertOnScreen(group, group)
-            var nudges = 0
-            while (!drawn && nudges < 6) {
-                val top = try {
-                    device.findObject(UiSelector().text(group))?.getBounds()?.top ?: 0
-                } catch (e: Throwable) {
-                    0
-                }
-                // A row below the fold needs the list pushed up; one above it needs the reverse.
-                if (top > device.displayHeight / 2) smallSwipeUp() else smallSwipeDown()
-                Thread.sleep(400)
-                drawn = assertOnScreen(group, group)
-                nudges++
-            }
-            assertTrue("$group is in the tree but not drawn on the settings screen", drawn)
+
+        // 1. Three groups, all three named on the screen at once, and nothing tapped to get here.
+        for (label in settingsTabs) {
+            assertTrue(
+                "the group «$label» is missing from the settings screen; on screen: " +
+                    textNodes(1).take(25).joinToString(" | "),
+                assertOnScreen(label, label)
+            )
         }
-        // Back up so the shot shows the first group and the erase row together.
-        repeat(3) { swipeDown() }
-        shot("16-settings")
+
+        // 2. Each group open, with its own first row drawn under it. The first one is judged where
+        // the screen already is: tapping it would prove nothing about which tab opens by itself.
+        for ((i, label) in settingsTabs.withIndex()) {
+            if (i > 0) {
+                tap(label)
+                Thread.sleep(800)
+            }
+            val row = settingsTabRow[i]
+            assertTrue(
+                "the group «$label» is open but its first row «$row» is not drawn; on screen: " +
+                    textNodes(1).take(25).joinToString(" | "),
+                assertOnScreen(row, row)
+            )
+            shot("16-settings-" + (i + 1))
+        }
+
+        // 3. The red row at the bottom is outside every group: it is drawn while a group is open,
+        // and it does not move when that group's list scrolls. A row inside the list moves with it;
+        // a row pinned under the list keeps its place. Bounds, not presence: the tree keeps a row
+        // that has scrolled away, so presence alone would pass on a row that is inside the list.
+        val lock = "قفل التطبيق"
+        assertTrue("«$lock» is not drawn at the bottom of the settings screen", assertOnScreen(lock, lock))
+        val before = lockBounds(lock)
+        repeat(3) { swipeUp() }
+        Thread.sleep(600)
+        val after = lockBounds(lock)
+        assertTrue(
+            "«$lock» moved when the list scrolled (" + before + " -> " + after + "), so it is inside the list",
+            before != null && before == after
+        )
+        shot("16-settings-lock")
+        // And it is not a property of one group: it holds its place in the first one as well.
+        tap(settingsTabs[0])
+        Thread.sleep(800)
+        assertTrue("«$lock» is missing while the first group is open", assertOnScreen(lock, lock))
+        val firstGroup = lockBounds(lock)
+        assertTrue(
+            "«$lock» sits somewhere else in the first group (" + firstGroup + " vs " + after + "): " +
+                "a row outside the list keeps one place in every tab",
+            firstGroup != null && firstGroup == after
+        )
+    }
+
+    /** Where the row is on the display, or null when it is not drawn at all. */
+    private fun lockBounds(text: String): android.graphics.Rect? = try {
+        device.findObject(By.text(text))?.visibleBounds
+    } catch (e: Throwable) {
+        null
     }
 
     /** The centre of a message bubble that is really drawn on the thread, or null. */
@@ -1974,6 +2008,9 @@ class WalkTest {
         openHeaderSheet()
         tap("الإعدادات")
         Thread.sleep(1800)
+        // The download rows are in the second group: the tab has to be opened first.
+        tap(settingsTabs[1])
+        Thread.sleep(800)
         val deadline = System.currentTimeMillis() + 60000
         while (System.currentTimeMillis() < deadline && !device.hasObject(By.text("نزّل"))) {
             smallSwipeUp()
