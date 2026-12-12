@@ -813,8 +813,12 @@ class WalkTest {
                     }
             )
         }
-        swipeUp()
-        swipeUp()
+        // No swipes here. This used to end with two flings, left over from when the walk counted
+        // its way down: the loop had just found the section, and then two 12ms flings threw it off
+        // the screen, so the frame taken right after (09-skills-ar) could show the bottom of the
+        // page instead of the skills. The caller photographs what the loop found, and the caller
+        // scrolls back up by itself when it needs «رجوع». A helper that finds something ends by
+        // leaving it on screen.
     }
 
     @Test
