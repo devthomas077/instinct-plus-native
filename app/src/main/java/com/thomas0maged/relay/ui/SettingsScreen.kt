@@ -32,9 +32,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,6 +65,7 @@ private val DIALECTS = listOf(
     DialectChoice("algerian", "جزائري", "Algerian")
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
     val ctx = LocalContext.current
@@ -76,6 +80,10 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
 
     Column(
         modifier = Modifier
+            // UiAutomator cannot see a Compose tag unless the screen asks for it to be a resource
+            // id. The walk presses the tabs and the red row, and those must not be found by their
+            // words: a translated label would take every walk down with it (see docs/BACKLOG.md).
+            .semantics { testTagsAsResourceId = true }
             .fillMaxSize()
             .background(Bg)
             // The last row of settings sat under the system bar: the frame showed the bottom of
@@ -122,6 +130,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     modifier = Modifier
+                        .testTag("settings.tab." + i)
                         .padding(end = 6.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (on) Accent else Surface2)
@@ -142,13 +151,16 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             // Inside the group it is about: above the tabs this line sat over «Look» and over
             // «التاب الافتراضي» as well, telling a person reading the fonts that his keys stay on
             // the phone. It says «المفاتيح», so it lives with the keys.
-            Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(
+                Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp,
+                modifier = Modifier.testTag("settings.body.0").padding(top = 6.dp)
+            )
 
             // The relay link lives on the phone, never in the APK: a release asset is public. A save
             // only sticks when one real call answers, because a box that quietly does nothing is how
             // the app shipped unable to reach the worker in the first place.
             Text(
-                "Relay link",
+                if (lang == "ar") "اللينك" else "Relay link",
                 color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 14.dp)
             )
@@ -176,15 +188,16 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                modifier = Modifier.testTag("settings.relay.field").fillMaxWidth().padding(top = 4.dp)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     enabled = !linkBusy,
+                    modifier = Modifier.testTag("settings.relay.save"),
                     onClick = {
                         val base = RelayLink.normalise(linkText)
                         if (base.isEmpty()) {
-                            linkNote = "That is not a link."
+                            linkNote = if (lang == "ar") "ده مش لينك." else "That is not a link."
                         } else {
                             linkBusy = true
                             linkNote = ""
@@ -194,17 +207,23 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                                     RelayLink.save(ctx, base)
                                     linkText = ""
                                 }
-                                linkNote = r
+                                // «No link set» is a sentence; an HTTP code is a code and stays
+                                // one, and a technical reason is left as it came.
+                                linkNote = if (r == "No link set" && lang == "ar") "مفيش لينك متسجل" else r
                                 linkBusy = false
                             }
                         }
                     }
                 ) {
-                    Text(if (linkBusy) "Checking..." else "Save and check", color = Accent, fontSize = 13.sp)
+                    Text(
+                        if (linkBusy) (if (lang == "ar") "بيتحقق…" else "Checking...")
+                        else (if (lang == "ar") "احفظ واختبر" else "Save and check"),
+                        color = Accent, fontSize = 13.sp
+                    )
                 }
                 if (linkNote.isNotBlank()) {
                     Text(
-                        linkNote,
+                        if (linkNote == RelayLink.OK && lang == "ar") "متصل" else linkNote,
                         color = if (linkNote == RelayLink.OK) Accent else Danger,
                         fontSize = 12.sp
                     )
@@ -341,9 +360,9 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             1 -> {
             // The look. Same chat, same data, same send path: only the drawing changes.
             Text(
-                "Look",
+                if (lang == "ar") "الشكل" else "Look",
                 color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 14.dp)
+                modifier = Modifier.testTag("settings.body.1").padding(top = 14.dp)
             )
             var skinNow by remember { mutableStateOf(com.thomas0maged.relay.ui.skins.Skin.current(ctx)) }
             Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
@@ -791,7 +810,10 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
 
             }
             2 -> {
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.testTag("settings.body.2").fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     if (lang == "ar") "التاب الافتراضي" else "Default tab",
                     color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f)
@@ -931,6 +953,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
         // This locks the app and keeps every message. Named for what it does.
         Row(
             modifier = Modifier
+                .testTag("settings.lock")
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .clip(RoundedCornerShape(14.dp))

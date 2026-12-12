@@ -1563,8 +1563,7 @@ class WalkTest {
         Thread.sleep(1800)
         // The picker is in the second group, and the groups are tabs: the tab has to be opened
         // before the list under it is the one with the picker in it.
-        tap(settingsTabs[1])
-        Thread.sleep(800)
+        tapTag("settings.tab.1")
         // Two dumps, the middle and the bottom. The first one searched for the group by the title
         // in its own source («الصوت») and never found it, which is its own result: either the title
         // is drawn in a way the accessibility tree does not expose, or the group is not drawn at
@@ -1738,9 +1737,6 @@ class WalkTest {
      */
     private val settingsTabs = listOf("المفاتيح والاتصال", "الشكل والصوت", "التطبيق")
 
-    /** The first row inside each group: a group that drew nothing has nothing under its tab. */
-    private val settingsTabRow = listOf("Relay link", "Look", "التاب الافتراضي")
-
     @Test
     fun settingsHasTheThreeGroups() {
         ensureChat()
@@ -1762,17 +1758,15 @@ class WalkTest {
 
         // 2. Each group open, with its own first row drawn under it. The first one is judged where
         // the screen already is: tapping it would prove nothing about which tab opens by itself.
+        // The tabs are pressed by tag and their bodies judged by tag: a translated word must not be
+        // what says whether a group opened.
         for ((i, label) in settingsTabs.withIndex()) {
-            if (i > 0) {
-                tap(label)
-                Thread.sleep(800)
-            }
-            val row = settingsTabRow[i]
-            val drawn = waitForOnScreen(row, 12000)
+            if (i > 0) tapTag("settings.tab." + i)
+            val drawn = waitForTag(label, "settings.body." + i, 12000)
             // The frame is taken before the assertion, so a red here still leaves the picture.
             shot("16-settings-" + (i + 1))
             assertTrue(
-                "the group «$label» is open but its first row «$row» is not drawn; on screen: " +
+                "the group «$label» is open but its own content is not drawn; on screen: " +
                     textNodes(1).take(25).joinToString(" | "),
                 drawn
             )
@@ -1783,26 +1777,29 @@ class WalkTest {
         // a row pinned under the list keeps its place. Bounds, not presence: the tree keeps a row
         // that has scrolled away, so presence alone would pass on a row that is inside the list.
         val lock = "قفل التطبيق"
-        assertTrue("«$lock» is not drawn at the bottom of the settings screen", waitForOnScreen(lock, 12000))
+        assertTrue("the red row is not drawn at the bottom of the settings screen", waitForTag(lock, "settings.lock", 12000))
+        // The row's own words are the thing Thomas reads, so they are asserted too - but the
+        // geometry below is measured by tag, not by that text.
+        assertTrue("the red row does not say «$lock»", device.hasObject(By.text(lock)))
         // The scroll has to happen in a group whose list is longer than the screen, or the check
         // proves nothing: the last group's rows fit, so three swipes there moved nothing and a row
         // inside the list would have passed too. Run 48957935235's frames say so - 16-settings-3 and
         // 16-settings-lock came out byte-identical. «الشكل والصوت» carries the fonts and the voice
         // and runs well past the fold, so it can scroll.
-        tap(settingsTabs[1])
+        tapTag("settings.tab.1")
         assertTrue(
-            "«Look» is not on the screen after opening «" + settingsTabs[1] + "», so the scroll " +
-                "proof cannot start; on screen: " + textNodes(1).take(20).joinToString(" | "),
-            waitForOnScreen("Look", 12000)
+            "the second group did not open, so the scroll proof cannot start; on screen: " +
+                textNodes(1).take(20).joinToString(" | "),
+            waitForTag("look", "settings.body.1", 12000)
         )
-        val rowBefore = lockBounds("Look")
-        val lockBefore = lockBounds(lock)
+        val rowBefore = tagBounds("settings.body.1")
+        val lockBefore = tagBounds("settings.lock")
         repeat(3) { swipeUp() }
         Thread.sleep(600)
-        val rowAfter = lockBounds("Look")
-        val lockAfter = lockBounds(lock)
+        val rowAfter = tagBounds("settings.body.1")
+        val lockAfter = tagBounds("settings.lock")
         assertTrue(
-            "the list did not scroll, so nothing here is a proof: «Look» stayed at " + rowBefore,
+            "the list did not scroll, so nothing here is a proof: the group's first row stayed at " + rowBefore,
             rowBefore != null && rowAfter != rowBefore
         )
         assertTrue(
@@ -1811,15 +1808,66 @@ class WalkTest {
         )
         shot("16-settings-lock")
         // And it is not a property of one group: it holds its place in the first one as well.
-        tap(settingsTabs[0])
-        Thread.sleep(800)
-        assertTrue("«$lock» is missing while the first group is open", assertOnScreen(lock, lock))
-        val firstGroup = lockBounds(lock)
+        tapTag("settings.tab.0")
+        assertTrue("the red row is missing while the first group is open", waitForTag(lock, "settings.lock", 12000))
+        val firstGroup = tagBounds("settings.lock")
         assertTrue(
             "«$lock» sits somewhere else in the first group (" + firstGroup + " vs " + lockAfter + "): " +
                 "a row outside the list keeps one place in every tab",
             firstGroup != null && firstGroup == lockAfter
         )
+    }
+
+    /** The node carrying this test tag, or null. The tags are resource ids: see SettingsScreen. */
+    private fun tagNode(tag: String): UiObject2? = try {
+        device.findObject(By.res(tag))
+            ?: device.findObject(By.res(java.util.regex.Pattern.compile(".*" + java.util.regex.Pattern.quote(tag) + ".*")))
+    } catch (e: Throwable) {
+        null
+    }
+
+    /**
+     * Presses a control by its tag, never by its words. A translated label must not be able to take
+     * a walk down with it, and the app is being translated a screen at a time (docs/BACKLOG.md).
+     */
+    private fun tapTag(tag: String) {
+        var node: UiObject2? = null
+        val deadline = System.currentTimeMillis() + 20000
+        while (node == null && System.currentTimeMillis() < deadline) {
+            node = tagNode(tag)
+            if (node == null) Thread.sleep(250)
+        }
+        if (node == null) {
+            try { shot("fail-tag") } catch (e: Exception) { }
+        }
+        assertTrue("nothing on screen with the tag «$tag»", node != null)
+        node!!.click()
+        device.waitForIdle()
+    }
+
+    /** Where the tagged row is on the display, or null when it is not drawn at all. */
+    private fun tagBounds(tag: String): android.graphics.Rect? = try {
+        tagNode(tag)?.visibleBounds
+    } catch (e: Throwable) {
+        null
+    }
+
+    /** The tagged row is drawn with ink inside its own bounds. */
+    private fun assertOnTag(what: String, tag: String): Boolean {
+        val b = tagBounds(tag) ?: return false
+        val ink = inkInside(instr.uiAutomation.takeScreenshot(), b)
+        if (ink < 15) println("assertOnTag: «" + what + "» has no ink inside its own bounds (" + ink + ") bounds=" + b)
+        return ink >= 15
+    }
+
+    /** [assertOnTag], but it keeps looking: the tree can come back empty for a moment after a tap. */
+    private fun waitForTag(what: String, tag: String, ms: Long): Boolean {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            if (assertOnTag(what, tag)) return true
+            Thread.sleep(300)
+        }
+        return false
     }
 
     /**
@@ -1835,13 +1883,6 @@ class WalkTest {
             Thread.sleep(300)
         }
         return false
-    }
-
-    /** Where the row is on the display, or null when it is not drawn at all. */
-    private fun lockBounds(text: String): android.graphics.Rect? = try {
-        device.findObject(By.text(text))?.visibleBounds
-    } catch (e: Throwable) {
-        null
     }
 
     /** The centre of a message bubble that is really drawn on the thread, or null. */
@@ -2043,8 +2084,7 @@ class WalkTest {
         tap("الإعدادات")
         Thread.sleep(1800)
         // The download rows are in the second group: the tab has to be opened first.
-        tap(settingsTabs[1])
-        Thread.sleep(800)
+        tapTag("settings.tab.1")
         val deadline = System.currentTimeMillis() + 60000
         while (System.currentTimeMillis() < deadline && !device.hasObject(By.text("نزّل"))) {
             smallSwipeUp()

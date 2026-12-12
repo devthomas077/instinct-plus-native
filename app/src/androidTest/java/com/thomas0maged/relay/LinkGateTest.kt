@@ -43,17 +43,20 @@ class LinkGateTest {
     private fun linkScreenUp(): Boolean =
         device.hasObject(By.text(linkHintAr)) || device.hasObject(By.text(linkHintEn))
 
-    /** Presses the button by whichever label it carries. False means neither was there. */
+    /**
+     * Presses the button by its tag. The labels are in two languages and they are the thing being
+     * checked, not the handle: a walk that presses by words breaks the day a screen is translated
+     * (docs/BACKLOG.md).
+     */
     private fun tapSave(): Boolean {
-        for (label in listOf(saveAr, saveEn)) {
-            val b = device.findObject(By.text(label))
-            if (b != null) {
-                b.click()
-                device.waitForIdle()
-                return true
-            }
+        var b = device.wait(Until.findObject(By.res("link.save")), 20000)
+        if (b == null) {
+            b = device.findObject(By.res(java.util.regex.Pattern.compile(".*link.save.*")))
         }
-        return false
+        if (b == null) return false
+        b.click()
+        device.waitForIdle()
+        return true
     }
 
     @Before
@@ -95,10 +98,11 @@ class LinkGateTest {
     @Test
     fun aWrongLinkIsRefusedAndSavesNothing() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 30000)
+            val field = device.wait(Until.findObject(By.res("link.field")), 30000)
+                ?: device.wait(Until.findObject(By.clazz("android.widget.EditText")), 15000)
             assertTrue("no link field on the first screen", field != null)
             field.text = "https://relay.thomas0maged.workers.dev/r/notarealtoken000000000000000000/"
-            assertTrue("no save button on the first screen, in either language", tapSave())
+            assertTrue("no button carrying the tag «link.save» on the first screen", tapSave())
             // Whatever the worker answers, it is not «متصل»: wait for the note to appear.
             device.wait(Until.hasObject(By.textStartsWith("HTTP")), 45000)
             shot("link-2-wrong.png")
@@ -143,7 +147,7 @@ class LinkGateTest {
             val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 30000)
             assertTrue("no link field on the first screen", field != null)
             field.text = token
-            assertTrue("no save button on the first screen, in either language", tapSave())
+            assertTrue("no button carrying the tag «link.save» on the first screen", tapSave())
             val opened = device.wait(Until.hasObject(By.text(chatHeader)), 90000)
             shot("link-3-ok.png")
             assertTrue("the chat did not open on a link that answers", opened)

@@ -3,7 +3,9 @@ package com.thomas0maged.relay.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,7 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -36,6 +41,7 @@ import kotlinx.coroutines.withContext
  * The field is masked like a password, and the only thing that ever comes back out is the result of
  * one real call: "Connected", an HTTP code, or a short reason with the token redacted.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun LinkScreen(onReady: () -> Unit) {
     val ctx = LocalContext.current
@@ -49,9 +55,18 @@ fun LinkScreen(onReady: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Bg).padding(24.dp),
-        verticalArrangement = Arrangement.Center
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .fillMaxSize()
+            .background(Bg)
+            .padding(24.dp),
+        // Top, not centred: centring left the whole block 40% down the screen with one field and
+        // nothing above it, and a first-run screen with dead space reads as a screen that failed to
+        // finish loading. The block starts in the upper third and the space under it is the room a
+        // keyboard will take.
+        verticalArrangement = Arrangement.Top
     ) {
+        Spacer(Modifier.height(120.dp))
         Text("Instinct+", color = Accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
             if (ar) "الصق اللينك مرة واحدة. بيفضل على التليفون ده."
@@ -64,7 +79,7 @@ fun LinkScreen(onReady: () -> Unit) {
             label = { Text(if (ar) "اللينك" else "Link") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
+            modifier = Modifier.testTag("link.field").fillMaxWidth().padding(top = 14.dp)
         )
         Button(
             onClick = {
@@ -90,7 +105,7 @@ fun LinkScreen(onReady: () -> Unit) {
             },
             enabled = !busy,
             colors = ButtonDefaults.buttonColors(containerColor = Accent),
-            modifier = Modifier.padding(top = 14.dp).width(200.dp)
+            modifier = Modifier.testTag("link.save").padding(top = 14.dp).width(200.dp)
         ) {
             // «احفظ واختبر»: the keys tab already carries a «اختبار» button that does the same
             // thing, and two words for one action on one screen reads as two different actions.
