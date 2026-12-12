@@ -1806,11 +1806,18 @@ fun ChatScreen(
                     // nothing is sent or uploaded until he says so inside that app.
                     // A Latin app name in the middle of an Arabic line flips the words around on screen,
                     // so the row says what it does and leaves the app name out.
-                    SheetRow(if (lang == "ar") "افتح مسودة في البريد" else "Draft in mail", false, "menu.mail") {
+                    // «شارك في البريد» and not «افتح مسودة في البريد»: the app opens the mail app's
+                    // composer and hands it the text (ACTION_SENDTO mailto:), and when no mail app is
+                    // installed it opens the share sheet instead. «مسودة» promised a saved draft the
+                    // app never writes. One word that is true on both paths.
+                    SheetRow(if (lang == "ar") "شارك في البريد" else "Share to mail", false, "menu.mail") {
                         vm.select(null)
                         mailDraft(ctx, target.body)
                     }
-                    SheetRow(if (lang == "ar") "افتح في المستندات" else "Open in documents", false, "menu.docs") {
+                    // Same reason: it hands the text to the Drive app (ACTION_SEND to
+                    // com.google.android.apps.docs) and creates no document itself, so the row says
+                    // what happens rather than what the app cannot promise.
+                    SheetRow(if (lang == "ar") "شارك في درايف" else "Share to Drive", false, "menu.docs") {
                         vm.select(null)
                         docsDraft(ctx, target.body)
                     }
