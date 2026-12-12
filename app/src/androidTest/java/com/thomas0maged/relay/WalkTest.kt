@@ -764,16 +764,40 @@ class WalkTest {
         ensureChat()
     }
 
+    /** A short, slow swipe: enough to move the page, too short to fly past a section. */
+    private fun nudge(down: Boolean) {
+        val x = device.displayWidth / 2
+        val from = (device.displayHeight * 0.62).toInt()
+        val to = (device.displayHeight * 0.42).toInt()
+        if (down) device.swipe(x, from, x, to, 60) else device.swipe(x, to, x, from, 60)
+        device.waitForIdle()
+        Thread.sleep(250)
+    }
+
     /** Sidebar, then More, then scroll down to the skills list. */
     private fun openSkills() {
         openMore()
-        // The More screen is long: the skills sit under the tools and the sandboxes.
-        val deadline = System.currentTimeMillis() + 45000
-        while (System.currentTimeMillis() < deadline && !skillsOnScreen()) {
-            swipeUp()
-            Thread.sleep(300)
+        // The More page is long (a whole SQLite card sits above the skills) and `swipeUp()` is a
+        // 12ms fling across half the screen, which crosses more than a screen at a time. Run
+        // 48986785597 sailed past the section, stalled at the bottom, and spent forty-five seconds
+        // there. So: short slow steps down, then short slow steps back up, looking at every one,
+        // and a frame every third step so the next run starts from what this one saw.
+        var found = skillsOnScreen()
+        var step = 0
+        while (!found && step < 18) {
+            nudge(down = true)
+            step++
+            found = skillsOnScreen()
+            if (step % 3 == 0) try { shot("skills-step-down-" + step) } catch (e: Exception) {}
         }
-        if (!skillsOnScreen()) {
+        step = 0
+        while (!found && step < 20) {
+            nudge(down = false)
+            step++
+            found = skillsOnScreen()
+            if (step % 3 == 0) try { shot("skills-step-up-" + step) } catch (e: Exception) {}
+        }
+        if (!found) {
             // Red twice with no picture of what was on the screen (run 48460008714 failed here in
             // seven seconds). Whatever this run found, the next one starts with it.
             try {
@@ -2071,6 +2095,82 @@ class WalkTest {
      * This is the positive path as far as it can be measured without those apps; what happens
      * inside Gmail or Drive after they receive it is not measured and is not claimed.
      */
+    /** The texts of the provider card area: everything after its title, before the plan card. */
+    private fun providerTexts(): List<String> {
+        val all = textNodes(1)
+        val start = all.indexOfFirst { it.contains("مفاتيح المزوّدين") }
+        if (start < 0) return emptyList()
+        val rest = all.drop(start)
+        val end = rest.indexOfFirst { it.contains("خطة ثم تنفيذ") }
+        return if (end < 0) rest else rest.take(end)
+    }
+
+    /** Scrolls the More page in short steps until the text is on screen. */
+    private fun scrollToText(text: String, down: Boolean = true, steps: Int = 14): Boolean {
+        var i = 0
+        while (i < steps) {
+            if (device.hasObject(By.textContains(text))) return true
+            nudge(down = down)
+            i++
+        }
+        return device.hasObject(By.textContains(text))
+    }
+
+    /**
+     * A provider with no key is not "on". The flag defaults to on for a fresh install and the key
+     * defaults to empty, so a new install drew «مفعّل» in green above «مفيش مفتاح» on the same
+     * card (run 48986785597, the text job's fail-skills frame). The stored flag is untouched: only
+     * the badge and the dead switch changed.
+     */
+    @Test
+    fun aProviderWithNoKeyDoesNotSayItIsOn() {
+        val keys = com.thomas0maged.relay.data.Keys
+        // (a) The fresh-install state: every flag on, no key anywhere.
+        for (p in keys.LIST) {
+            keys.clear(ctx, p.id)
+            keys.setEnabled(ctx, p.id, true)
+        }
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        waitFor("chat header", "☰", 60000)
+        openMore()
+        assertTrue("the provider cards never came into view", scrollToText("مفاتيح المزوّدين"))
+        val noKey = providerTexts()
+        assertTrue("the neutral badge is missing on a card with no key", noKey.any { it.contains("من غير مفتاح") })
+        assertTrue("a provider with no key still reads as on: " + noKey.take(12), noKey.none { it == "مفعّل" })
+        shot("41-provider-no-key")
+
+        // (b) A key that is turned off.
+        keys.set(ctx, keys.LIST[0].id, "test-key-not-real")
+        keys.setEnabled(ctx, keys.LIST[0].id, false)
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        waitFor("chat header", "☰", 60000)
+        openMore()
+        assertTrue("the provider cards never came into view", scrollToText("مفاتيح المزوّدين"))
+        val off = providerTexts()
+        assertTrue("a key that is turned off must say so", off.any { it == "معطّل" })
+        assertTrue("a key that is turned off must not read as on", off.none { it == "مفعّل" })
+        shot("42-provider-key-off")
+
+        // (c) The same key turned on.
+        keys.setEnabled(ctx, keys.LIST[0].id, true)
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        waitFor("chat header", "☰", 60000)
+        openMore()
+        assertTrue("the provider cards never came into view", scrollToText("مفاتيح المزوّدين"))
+        val on = providerTexts()
+        assertTrue("a key that is on must say so", on.any { it == "مفعّل" })
+        shot("43-provider-key-on")
+
+        // Left as the walk found it: no fake key behind.
+        keys.clear(ctx, keys.LIST[0].id)
+    }
+
     /**
      * The signal that used to live only under the newest row. Four of the five rows a database
      * count called unanswered in his room have their answer sitting right under them (their state

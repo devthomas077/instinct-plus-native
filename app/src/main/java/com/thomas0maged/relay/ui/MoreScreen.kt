@@ -1281,7 +1281,15 @@ fun MoreScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p.label, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (on) "مفعّل" else "معطّل", color = if (on) Accent else TextDim, fontSize = 11.sp)
+                    // A provider with no key is not "on": it cannot answer anything. The flag
+                    // defaults to on for a fresh install, so saying «مفعّل» there read as broken
+                    // next to «مفيش مفتاح» on the same card. The stored flag is untouched; only
+                    // what the card says about it changed.
+                    Text(
+                        if (k.isBlank()) "من غير مفتاح" else if (on) "مفعّل" else "معطّل",
+                        color = if (k.isNotBlank() && on) Accent else TextDim,
+                        fontSize = 11.sp
+                    )
                 }
                 Text(Keys.masked(k), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                 Field(value = k, onChange = { k = it }, hint = "الصق المفتاح")
@@ -1304,7 +1312,11 @@ fun MoreScreen(
                         on = !on
                         Keys.setEnabled(ctx, p.id, on)
                         ActionLog.add(ctx, "key " + p.id + " " + (if (on) "on" else "off"))
-                    }) { Text(if (on) "عطّل" else "فعّل", color = TextDim, fontSize = 12.sp) }
+                    }, enabled = k.isNotBlank()) {
+                        // Nothing to turn on without a key, so the control says so by being dead
+                        // rather than by pretending it worked.
+                        Text(if (on) "عطّل" else "فعّل", color = if (k.isNotBlank()) TextDim else TextDim.copy(alpha = 0.4f), fontSize = 12.sp)
+                    }
                     TextButton(onClick = {
                         Keys.clear(ctx, p.id)
                         k = ""
