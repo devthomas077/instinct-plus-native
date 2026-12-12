@@ -116,6 +116,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: build
+    # Fifteen emulator jobs are a whole night's queue. On 12 Dec the queue held thirty and every
+    # push burned the pending run before it started, so the full matrix runs when someone asks for
+    # it by hand and `tonight` below is what a push costs.
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       max-parallel: 10
@@ -290,6 +294,109 @@ jobs:
           if-no-files-found: warn
           retention-days: 2
 
+  # The three things that have to be measured tonight, and nothing else: the look the app opens on,
+  # the three looks in a conversation at his own 432dp, and the settings screen on the smallest
+  # device. A push costs four jobs instead of thirty, which is what makes a run finish tonight.
+  tonight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: build
+    if: always() && needs.build.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tonight-skins
+            profile: pixel_5
+            methods: "WalkTest#aFreshInstallOpensOnTheMuseLook WalkTest#theModeRowFadesIntoTheEdgeInsteadOfBeingCut"
+          - name: tonight-432
+            profile: pixel_5
+            wm: "1080x2408"
+            dpi: 400
+            methods: "WalkTest#eachSkinShowsItsChatOnThisScreen WalkTest#miniChatSkinDrawsTheSameChat"
+          - name: tonight-small
+            profile: Nexus One
+            methods: "WalkTest#everyScreenOpens"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc || true
+          df -h /home/runner | tail -1
+
+      - name: Give the emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The APKs the build job made
+        uses: actions/download-artifact@v4
+        with:
+          name: walk-apks
+          path: app/build/outputs/apk
+
+      - name: The walk token must be a secret
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          WALK_THREAD: ${{ secrets.WALK_THREAD }}
+        run: |
+          if [ -z "$WALK_TOKEN" ]; then
+            echo "::error::WALK_TOKEN is not set in this repo's Actions secrets; the walk cannot run."
+            exit 1
+          fi
+
+      - name: Walk the ${{ matrix.name }} screen
+        id: walk
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
+          WALK_THREAD: ${{ secrets.WALK_THREAD }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
+          ram-size: 4096
+          cores: 2
+          script: |
+            if [ -n "${{ matrix.wm }}" ]; then
+              adb shell wm size ${{ matrix.wm }}
+              adb shell wm density ${{ matrix.dpi }}
+              adb shell wm size
+              adb shell wm density
+            fi
+            bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
+
+      - name: The emulator did not start, so nothing in this job is a product result
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''
+        run: |
+          echo "::error title=The emulator did not start::This job failed before any test ran. No screen assertion in it says anything about the app, because the app was never on a device."
+          exit 1
+
+      - name: The walk ran on a device and failed
+        if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') != ''
+        run: |
+          echo "::error title=The walk failed on a device::The emulator started and the tests ran; this is a product or test result. Read instrumentation.txt."
+          exit 1
+
+      - name: Keep what the ${{ matrix.name }} walk saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walks-${{ matrix.name }}
+          path: |
+            screenshots/
+            instrumentation.txt
+            link.txt
+            logcat.txt
+            activities.txt
+          if-no-files-found: warn
+
   # The screens he might actually hold, instead of the one emulator every walk above runs on.
   #
   # pixel_5 at 1080 x 2340 / 440 dpi is 392.7 dp across. A Galaxy A23 is 432 dp, the common
@@ -309,6 +416,7 @@ jobs:
   screens:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    if: github.event_name == 'workflow_dispatch'
     # Beside the walks, not after them. Waiting for the whole walk matrix put these three at the
     # back of the queue: they started at 11:15:40 the moment the slowest walk (the room job) ended,
     # and the run took 24m44s against 14m27s without them. The reason they used to wait was the
