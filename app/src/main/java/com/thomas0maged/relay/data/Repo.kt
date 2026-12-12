@@ -122,9 +122,12 @@ open class Repo(context: Context) {
             // measure of how often the id is missing.
             var byWords = 0
             for (p in waiting) {
-                val landed = remote.any { r ->
-                    r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt, 60_000L)
-                }
+                // The room's own answer wins: a row the worker marked answered is answered, even if
+                // this phone cannot match ids or times with it (Answered.kt). The narrower body
+                // window below is only for a row the server has not marked yet.
+                val twin = Answered.answeredTwin(p.body, remote)
+                val landed = (twin != null && closeEnough(twin.createdAt, p.createdAt, 10 * 60 * 1000L)) ||
+                    remote.any { r -> r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt, 60_000L) }
                 if (landed) {
                     byWords++
                     store.delete(p.id)
@@ -169,7 +172,9 @@ open class Repo(context: Context) {
      */
     suspend fun recoverAnswered() = withContext(Dispatchers.IO) {
         val all = store.all()
-        val answered = all.mapNotNull { it.quoteId }.toSet()
+        // A row the room already marks answered needs nothing asked about it. This used to read
+        // quote_id, which is null on every row because it means a quotation, not a reply.
+        val answered = all.filter { it.isOut && Answered.stateIsAnswered(it.state) }.map { it.id }.toSet()
         val now = System.currentTimeMillis()
         val waiting = all.filter { m ->
             m.direction == "out" && !m.deleted && !answered.contains(m.id) &&
