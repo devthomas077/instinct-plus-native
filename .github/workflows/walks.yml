@@ -416,13 +416,13 @@ jobs:
   screens:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: github.event_name == 'workflow_dispatch'
     # Beside the walks, not after them. Waiting for the whole walk matrix put these three at the
     # back of the queue: they started at 11:15:40 the moment the slowest walk (the room job) ended,
     # and the run took 24m44s against 14m27s without them. The reason they used to wait was the
     # room-write collision, and the binding test that made that dangerous is gone from this job.
     needs: [build]
-    if: always() && needs.build.result == 'success'
+    # By hand only: a push costs the four jobs in `tonight`, not these three as well.
+    if: github.event_name == 'workflow_dispatch' && always() && needs.build.result == 'success'
     strategy:
       fail-fast: false
       matrix:
