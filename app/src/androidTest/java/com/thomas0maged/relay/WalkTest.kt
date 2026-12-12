@@ -1971,15 +1971,14 @@ class WalkTest {
         return android.graphics.Point(r.centerX(), r.centerY())
     }
 
-    @Test
-    fun messageMenuOffersTheActions() {
-        ensureChat()
+    /**
+     * A long press on a bubble that is really drawn. Run 48148048713 pressed a fixed 45% of the
+     * height, which fell in the gap between two bubbles, and reported that the menu would not open.
+     * The menu is recognised by a row's tag now, not by its word: the rows get reworded.
+     */
+    private fun openMessageMenu(): Boolean {
         val w = device.displayWidth
         val h = device.displayHeight
-        // A long press on the conversation itself, the way a thumb does it. Run 48148048713 pressed
-        // a fixed 45% of the height, which fell in the gap between two bubbles, and reported that
-        // the menu would not open. Press a bubble that is really drawn, then fall back to the middle.
-        var opened = false
         val spots = ArrayList<android.graphics.Point>()
         bubbleCenter()?.let { spots.add(it) }
         spots.add(android.graphics.Point((w / 2f).toInt(), (h * 0.45f).toInt()))
@@ -1987,20 +1986,65 @@ class WalkTest {
             for (attempt in 1..2) {
                 pressHoldDrag(spot.x.toFloat(), spot.y.toFloat(), spot.x.toFloat(), spot.y.toFloat())
                 Thread.sleep(1500)
-                if (device.wait(Until.hasObject(By.text("انسخ")), 8000)) {
-                    opened = true
-                    break
-                }
+                if (device.wait(Until.hasObject(By.res("menu.copy")), 8000)) return true
             }
-            if (opened) break
         }
-        if (opened) {
-            shot("15-message-menu")
-        } else {
+        return false
+    }
+
+    @Test
+    fun messageMenuOffersTheActions() {
+        ensureChat()
+        if (!openMessageMenu()) {
             shot("fail-message-menu")
             throw AssertionError("the message menu did not open")
         }
+        shot("15-message-menu")
         device.pressBack()
+    }
+
+    /**
+     * The three rows the backlog names, pressed one at a time, plus the order of the rows.
+     *
+     * The app does not create a Google Doc and does not save a draft: «افتح في المستندات» hands the
+     * text to the Drive app (ACTION_SEND to com.google.android.apps.docs) and «افتح مسودة في
+     * البريد» opens the mail app's composer (ACTION_SENDTO mailto:). Neither app is on this
+     * emulator, so both fall back to the share sheet, and what is proven here is that the row runs,
+     * closes the menu and leaves the app standing. What happens inside Gmail and Drive is a fact
+     * about his phone, not about this walk, and the report says so.
+     */
+    @Test
+    fun messageMenuActionsDoWhatTheySay() {
+        ensureChat()
+        assertTrue("the message menu did not open", openMessageMenu())
+        // The reactions are the cheapest row and «حذف» is the most expensive: delete is last.
+        val pin = tagBounds("menu.pin")
+        val del = tagBounds("menu.delete")
+        assertTrue(
+            "«حذف» is not the last row: pin at " + pin + ", delete at " + del,
+            pin != null && del != null && del.top > pin.top
+        )
+        shot("15-message-menu-rows")
+
+        // The fork is the app's own work, so this one is proven here.
+        tapTag("menu.fork")
+        val forked = device.wait(Until.hasObject(By.textContains("اتعمل فرع")), 30000)
+        shot("15-fork")
+        assertTrue("«افتح فرع من هنا» produced no fork: no «اتعمل فرع» line appeared", forked)
+
+        // The mail and documents rows hand the text to another app.
+        for (tag in listOf("menu.mail", "menu.docs")) {
+            assertTrue("the message menu did not open for «" + tag + "»", openMessageMenu())
+            tapTag(tag)
+            Thread.sleep(1800)
+            shot("15-" + tag.removePrefix("menu."))
+            device.pressBack()
+            Thread.sleep(900)
+            assertTrue(
+                "the app is not showing the chat after «" + tag + "»",
+                device.hasObject(By.text("☰")) || device.hasObject(By.res("menu.delete"))
+            )
+        }
     }
 
     @Test

@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -66,6 +67,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -599,7 +603,14 @@ fun ChatScreen(
             )
             return@CompositionLocalProvider
         }
-        Box(modifier = Modifier.fillMaxSize().background(Bg)) {
+        Box(
+            modifier = Modifier
+                // The walk presses the message menu by tag: these rows get translated and
+                // reworded, and a walk that presses a word goes red on a screen that is fine.
+                .semantics { testTagsAsResourceId = true }
+                .fillMaxSize()
+                .background(Bg)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1773,10 +1784,10 @@ fun ChatScreen(
                         color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 2.dp)
                     )
-                    SheetRow(Strings.t(lang, "act.reply"), false) { vm.reply(target); vm.select(null) }
-                    SheetRow(if (lang == "ar") "انسخ" else "Copy", false) { copyText(ctx, target.body); vm.select(null) }
+                    SheetRow(Strings.t(lang, "act.reply"), false, "menu.reply") { vm.reply(target); vm.select(null) }
+                    SheetRow(if (lang == "ar") "انسخ" else "Copy", false, "menu.copy") { copyText(ctx, target.body); vm.select(null) }
                     if (arcTopic.isNotBlank()) {
-                        SheetRow(if (lang == "ar") "صدّر الموضوع" else "Export topic", false) {
+                        SheetRow(if (lang == "ar") "صدّر الموضوع" else "Export topic", false, "menu.export") {
                             vm.select(null)
                             cscope.launch {
                                 hitNote = if (lang == "ar") "بيجيب التصدير…" else "Preparing…"
@@ -1790,22 +1801,22 @@ fun ChatScreen(
                             }
                         }
                     }
-                    SheetRow(if (lang == "ar") "شارك" else "Share", false) { shareText(ctx, target.body); vm.select(null) }
+                    SheetRow(if (lang == "ar") "شارك" else "Share", false, "menu.share") { shareText(ctx, target.body); vm.select(null) }
                     // His own mail app and his own Drive: the text goes there as a draft, and
                     // nothing is sent or uploaded until he says so inside that app.
                     // A Latin app name in the middle of an Arabic line flips the words around on screen,
                     // so the row says what it does and leaves the app name out.
-                    SheetRow(if (lang == "ar") "افتح مسودة في البريد" else "Draft in mail", false) {
+                    SheetRow(if (lang == "ar") "افتح مسودة في البريد" else "Draft in mail", false, "menu.mail") {
                         vm.select(null)
                         mailDraft(ctx, target.body)
                     }
-                    SheetRow(if (lang == "ar") "افتح في المستندات" else "Open in documents", false) {
+                    SheetRow(if (lang == "ar") "افتح في المستندات" else "Open in documents", false, "menu.docs") {
                         vm.select(null)
                         docsDraft(ctx, target.body)
                     }
                     // Real fork: copy the chat up to this message into its own branch and open
                     // it. The main chat is left exactly as it was.
-                    SheetRow(if (lang == "ar") "افتح فرع من هنا" else "Fork from here", false) {
+                    SheetRow(if (lang == "ar") "افتح فرع من هنا" else "Fork from here", false, "menu.fork") {
                         vm.select(null)
                         cscope.launch {
                             val n = vm.forkNow(target)
@@ -1813,11 +1824,19 @@ fun ChatScreen(
                             else "forked · " + n + " messages"
                         }
                     }
-                    SheetRow(Strings.t(lang, "act.pin"), target.pinned) { vm.pin(target) }
+                    // «تثبيت / إلغاء التثبيت» said what the row is about, not what pressing it does.
+                    // A row says what will happen next: «ثبّت» when it is loose, «شيل التثبيت» when
+                    // it is pinned.
+                    SheetRow(
+                        if (target.pinned) (if (lang == "ar") "شيل التثبيت" else "Unpin")
+                        else (if (lang == "ar") "ثبّت" else "Pin"),
+                        target.pinned, "menu.pin"
+                    ) { vm.pin(target) }
                     if (target.isOut) {
-                        SheetRow(Strings.t(lang, "act.edit"), false) { editing = target; vm.select(null) }
+                        SheetRow(Strings.t(lang, "act.edit"), false, "menu.edit") { editing = target; vm.select(null) }
                     }
-                    SheetRow(Strings.t(lang, "act.delete"), false) { vm.delete(target.id) }
+                    // The reactions are the cheapest thing on this list and were sitting under the
+                    // most expensive one. They go above the destructive row; delete stays last.
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
                         for (e in listOf("👍", "❤️", "😂", "😮", "😢")) {
                             Box(
@@ -1829,6 +1848,7 @@ fun ChatScreen(
                             ) { Text(e, fontSize = 20.sp) }
                         }
                     }
+                    SheetRow(Strings.t(lang, "act.delete"), false, "menu.delete") { vm.delete(target.id) }
                 }
             }
 
@@ -3316,10 +3336,11 @@ private fun QuotaBox(q: Quota, ui: UiConfig, lang: String) {
 }
 
 @Composable
-private fun SheetRow(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun SheetRow(label: String, selected: Boolean, tag: String = "", onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (tag.isBlank()) Modifier else Modifier.testTag(tag))
             .clickable { onClick() }
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
