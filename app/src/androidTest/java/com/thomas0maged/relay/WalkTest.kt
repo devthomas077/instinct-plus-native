@@ -321,6 +321,27 @@ class WalkTest {
      * visible as a sentence in a bubble cannot settle what the wire said; the line the app wrote
      * when the request came back can, and until now no run collected it.
      */
+    /**
+     * A row found by looking, then scrolling up the chat. `findObject` only sees what is on screen,
+     * and by the time this runs the room's new rows have pushed the failed one out of view (run
+     * 48983924189 looked for «لم تُرسل» for thirty seconds and it was there the whole time, one
+     * screen up).
+     */
+    private fun findRowByScrolling(text: String, tries: Int = 8): androidx.test.uiautomator.UiObject2? {
+        var found = device.findObject(By.textContains(text))
+        var i = 0
+        while (found == null && i < tries) {
+            device.swipe(
+                device.displayWidth / 2, device.displayHeight / 3,
+                device.displayWidth / 2, device.displayHeight * 2 / 3, 20
+            )
+            Thread.sleep(700)
+            found = device.findObject(By.textContains(text))
+            i++
+        }
+        return found
+    }
+
     private fun dumpLogcat(name: String) {
         try {
             val pfd = instr.uiAutomation.executeShellCommand("logcat -d -t 4000 -s I+")
@@ -2127,9 +2148,9 @@ class WalkTest {
         // a refresh is stale by the time it is clicked (run 48981466659 threw StaleObjectException
         // exactly there, which says nothing about the guard being tested).
         var tapped = false
-        val tapDeadline = System.currentTimeMillis() + 30000
+        val tapDeadline = System.currentTimeMillis() + 45000
         while (!tapped && System.currentTimeMillis() < tapDeadline) {
-            val row = device.findObject(By.textContains("لم تُرسل"))
+            val row = findRowByScrolling("لم تُرسل")
             if (row == null) {
                 Thread.sleep(500)
                 continue
@@ -2144,6 +2165,7 @@ class WalkTest {
         }
         assertTrue("the failed row was never tapped", tapped)
         Thread.sleep(9000)
+        dumpLogcat("logcat-retry-tap.txt")
         assertEquals("one tap wrote a second row into the room", 1, countInRoom(base, text))
         val gone = device.wait(Until.gone(By.textContains("لم تُرسل")), 30000)
         shot(if (gone) "40-retry-once-one-row" else "fail-retry-once-one-row")
