@@ -298,6 +298,11 @@ open class Repo(context: Context) {
             publish()
         }
         val r = try {
+            // Before the call, not after it: a send whose response never comes back logs nothing,
+            // so a log that only records successes counts the sends that worked and hides the ones
+            // that did not. Two rows of one message on screen with one logged send is what that
+            // looks like from the outside (runs 48993559043 and 48995742121).
+            android.util.Log.i("I+", "send attempt id=" + local.id + " client=" + local.id + " via=instinct")
             api.send(text, "instinct", null, local.id)
         } catch (e: Exception) {
             withContext(Dispatchers.IO) {
@@ -432,6 +437,7 @@ open class Repo(context: Context) {
             // NetworkOnMainThreadException and was marked "not sent" without a packet leaving the
             // phone (run 48358400720, logcat: send failed | NetworkOnMainThreadException).
             // streamText wraps itself in IO, which is why the classic composer never showed this.
+            android.util.Log.i("I+", "send attempt id=" + m.id + " client=" + m.id + " via=flush")
             val r = withContext(Dispatchers.IO) { api.send(m.body, null, m.quoteId, m.id) }
             onStage?.invoke("اتصال")
             withContext(Dispatchers.IO) {

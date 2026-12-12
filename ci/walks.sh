@@ -152,6 +152,15 @@ echo "::notice::DUPBLOCKED ${dups:-0}"
 grep -o "MINISKIN taps=[0-9]* copies=[-0-9]*" logcat.txt 2>/dev/null | tail -1 | while read -r mini; do
   echo "::notice::$mini"
 done || true
+# How many send attempts the app actually made, and what its own store held for the line. A send
+# whose response never comes back logs no status line, so counting successes counts the wrong
+# thing; the attempt lines are written before the call. STORE says whether the copies on screen are
+# copies in the store.
+sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
+echo "::notice::SENDS ${sends:-0}"
+grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do
+  echo "::notice::$st"
+done || true
 # The box count and the driver's own name, on the run page next to the fps. A box count that only
 # exists inside a downloaded artifact is a number one person can read and everyone else has to
 # trust; the renderer string is the difference between "the emulator is swiftshader" as a setting

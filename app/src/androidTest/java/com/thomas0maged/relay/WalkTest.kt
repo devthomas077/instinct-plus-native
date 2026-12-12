@@ -1603,6 +1603,25 @@ class WalkTest {
      * the child that carries the same text are not counted as two copies. The tree is the tool
      * that counts here, not a picture: a person reading a screenshot can miss the fifth row.
      */
+    /**
+     * What the app's own store holds for one line, on the run page next to the screen count.
+     * Three rows on screen can be three rows in the store (the room really has three) or one row
+     * drawn three times, and a person reading a screenshot cannot tell them apart. The ids say
+     * which: a local id that is still there is a row the app made and has not reconciled, a server
+     * id is a row the room sent back.
+     */
+    private fun logStoreCopies(line: String) {
+        try {
+            val rows = com.thomas0maged.relay.data.MessageStore(ctx).all().filter { it.body.contains(line) }
+            val detail = rows.joinToString(";") { r ->
+                r.id.take(14) + "/" + r.direction + "/p" + (if (r.pending) 1 else 0) + "/f" + (if (r.failed) 1 else 0)
+            }
+            android.util.Log.i("I+", "STORE copies=" + rows.size + " rows=" + detail)
+        } catch (e: Throwable) {
+            android.util.Log.i("I+", "STORE unreadable " + e)
+        }
+    }
+
     private fun copiesOnScreen(line: String): Int {
         val dir = File(ctx.getExternalFilesDir(null), "shots")
         val f = File(dir, "copies-" + System.currentTimeMillis() + ".xml")
@@ -1670,6 +1689,7 @@ class WalkTest {
         // that measures absence does not measure count. Both numbers go to the run page, so the
         // question "how many taps made four copies" is answered by a measurement, not by reading
         // the loop.
+        logStoreCopies("فحص سكين ميني شات")
         val copies = copiesOnScreen("فحص سكين ميني شات")
         android.util.Log.i("I+", "MINISKIN taps=" + retryTaps + " copies=" + copies)
         assertEquals("the same message is on screen more than once", 1, copies)
