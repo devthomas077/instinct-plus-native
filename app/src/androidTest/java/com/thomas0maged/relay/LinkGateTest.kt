@@ -31,8 +31,30 @@ class LinkGateTest {
     private val ctx: Context get() = instr.targetContext
     private lateinit var device: UiDevice
 
-    private val linkHint = "Paste your link once. It stays on this phone."
+    // The screen is in two languages now, so nothing here may name one of them: a test that looks
+    // for the English sentence fails on an Arabic phone, and the app's default is Arabic.
+    private val linkHintAr = "الصق اللينك مرة واحدة. بيفضل على التليفون ده."
+    private val linkHintEn = "Paste your link once. It stays on this phone."
+    private val saveAr = "احفظ واختبر"
+    private val saveEn = "Save and check"
     private val chatHeader = "☰"
+
+    /** The link screen is up in whichever language the app is in. */
+    private fun linkScreenUp(): Boolean =
+        device.hasObject(By.text(linkHintAr)) || device.hasObject(By.text(linkHintEn))
+
+    /** Presses the button by whichever label it carries. False means neither was there. */
+    private fun tapSave(): Boolean {
+        for (label in listOf(saveAr, saveEn)) {
+            val b = device.findObject(By.text(label))
+            if (b != null) {
+                b.click()
+                device.waitForIdle()
+                return true
+            }
+        }
+        return false
+    }
 
     @Before
     fun setUp() {
@@ -58,7 +80,12 @@ class LinkGateTest {
     @Test
     fun nothingSavedOpensTheLinkScreenNotTheChat() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val onLink = device.wait(Until.hasObject(By.text(linkHint)), 30000)
+            var onLink = false
+            val deadline = System.currentTimeMillis() + 30000
+            while (System.currentTimeMillis() < deadline && !onLink) {
+                onLink = linkScreenUp()
+                if (!onLink) Thread.sleep(250)
+            }
             shot("link-1-empty.png")
             assertTrue("the link screen did not come up with no link saved", onLink)
             assertFalse("a chat opened with no link saved", device.hasObject(By.text(chatHeader)))
@@ -71,13 +98,38 @@ class LinkGateTest {
             val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 30000)
             assertTrue("no link field on the first screen", field != null)
             field.text = "https://relay.thomas0maged.workers.dev/r/notarealtoken000000000000000000/"
-            device.findObject(By.text("Save and check"))?.click()
-            // Whatever the worker answers, it is not "Connected": wait for the note to appear.
+            assertTrue("no save button on the first screen, in either language", tapSave())
+            // Whatever the worker answers, it is not «متصل»: wait for the note to appear.
             device.wait(Until.hasObject(By.textStartsWith("HTTP")), 45000)
             shot("link-2-wrong.png")
             assertTrue("a refused link was saved anyway", savedLink().isEmpty())
             assertFalse("a chat opened on a refused link", device.hasObject(By.text(chatHeader)))
         }
+    }
+
+    /**
+     * The first screen in both languages, photographed. It was English-only while every screen
+     * behind it was Arabic: the first ten seconds of the app contradicted the rest of it. Each
+     * language is judged by its own sentence and by the button, and the other language must not be
+     * on the screen at the same time.
+     */
+    @Test
+    fun theLinkScreenSpeaksBothLanguages() {
+        for (lang in listOf("ar", "en")) {
+            prefs().edit().putString("lang", lang).commit()
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val sentence = if (lang == "ar") linkHintAr else linkHintEn
+                val button = if (lang == "ar") saveAr else saveEn
+                val up = device.wait(Until.hasObject(By.text(sentence)), 30000)
+                shot("link-4-$lang.png")
+                assertTrue("the link screen is not in $lang: «$sentence» never appeared", up)
+                assertTrue("the button is not in $lang: «$button» is missing", device.hasObject(By.text(button)))
+                val other = if (lang == "ar") linkHintEn else linkHintAr
+                assertFalse("both languages are on the screen at once", device.hasObject(By.text(other)))
+            }
+        }
+        // Back to Arabic: the rest of this job starts where this test left off.
+        prefs().edit().putString("lang", "ar").commit()
     }
 
     @Test
@@ -91,7 +143,7 @@ class LinkGateTest {
             val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 30000)
             assertTrue("no link field on the first screen", field != null)
             field.text = token
-            device.findObject(By.text("Save and check"))?.click()
+            assertTrue("no save button on the first screen, in either language", tapSave())
             val opened = device.wait(Until.hasObject(By.text(chatHeader)), 90000)
             shot("link-3-ok.png")
             assertTrue("the chat did not open on a link that answers", opened)

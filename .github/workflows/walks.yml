@@ -119,7 +119,7 @@ jobs:
         include:
           # 1. The gate: what the app shows before and instead of a working link.
           - name: link
-            methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing"
+            methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing LinkGateTest#theLinkScreenSpeaksBothLanguages"
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
             methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"

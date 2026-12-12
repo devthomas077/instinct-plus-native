@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.thomas0maged.relay.data.Prefs
 import com.thomas0maged.relay.data.RelayLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,6 +39,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LinkScreen(onReady: () -> Unit) {
     val ctx = LocalContext.current
+    // The language is read here, not handed in by the caller: this is the first frame the app
+    // draws, and a value that arrives from above can arrive after it, which would put the wrong
+    // language on the very first screen. One place decides, and it decides before anything is drawn.
+    val ar = Prefs.lang(ctx) == "ar"
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
@@ -49,13 +54,14 @@ fun LinkScreen(onReady: () -> Unit) {
     ) {
         Text("Instinct+", color = Accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Paste your link once. It stays on this phone.",
+            if (ar) "الصق اللينك مرة واحدة. بيفضل على التليفون ده."
+            else "Paste your link once. It stays on this phone.",
             color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
         )
         OutlinedTextField(
             value = text,
             onValueChange = { text = it; note = "" },
-            label = { Text("Link") },
+            label = { Text(if (ar) "اللينك" else "Link") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
@@ -64,7 +70,7 @@ fun LinkScreen(onReady: () -> Unit) {
             onClick = {
                 val base = RelayLink.normalise(text)
                 if (base.isEmpty()) {
-                    note = "That is not a link."
+                    note = if (ar) "ده مش لينك." else "That is not a link."
                     return@Button
                 }
                 busy = true
@@ -75,7 +81,9 @@ fun LinkScreen(onReady: () -> Unit) {
                         RelayLink.save(ctx, base)
                         onReady()
                     } else {
-                        note = r
+                        // «No link set» is a sentence and it is translated. «HTTP 404» is a code
+                        // and stays one, and a technical reason is left as it came.
+                        note = if (r == "No link set" && ar) "مفيش لينك متسجل" else r
                     }
                     busy = false
                 }
@@ -84,7 +92,13 @@ fun LinkScreen(onReady: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Accent),
             modifier = Modifier.padding(top = 14.dp).width(200.dp)
         ) {
-            Text(if (busy) "Checking..." else "Save and check", color = Bg)
+            // «احفظ واختبر»: the keys tab already carries a «اختبار» button that does the same
+            // thing, and two words for one action on one screen reads as two different actions.
+            Text(
+                if (busy) (if (ar) "بيتحقق…" else "Checking...")
+                else (if (ar) "احفظ واختبر" else "Save and check"),
+                color = Bg
+            )
         }
         if (note.isNotBlank()) {
             Text(note, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
