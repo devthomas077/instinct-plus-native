@@ -1671,7 +1671,7 @@ class WalkTest {
         // question "how many taps made four copies" is answered by a measurement, not by reading
         // the loop.
         val copies = copiesOnScreen("فحص سكين ميني شات")
-        println("::notice::MINISKIN taps=" + retryTaps + " copies=" + copies)
+        android.util.Log.i("I+", "MINISKIN taps=" + retryTaps + " copies=" + copies)
         assertEquals("the same message is on screen more than once", 1, copies)
         shot("38-skin-miniichat")
         prefs().edit().putString("ui.skin", "classic").commit()

@@ -135,6 +135,13 @@ done || true
 # go, and one that moves is the evidence it has a real case.
 dups=$(grep -c "dup blocked by=" logcat.txt 2>/dev/null || true)
 echo "::notice::DUPBLOCKED ${dups:-0}"
+# The mini skin's own count, on the run page: how many times the walk tapped retry and how many
+# copies of its one message are on screen. Run 48989120418's frame showed the same message four
+# times while the walk passed, because the walk only asked whether "not sent" was gone. copies=-1
+# means the tree dump failed, which is not the same as one copy.
+grep -o "MINISKIN taps=[0-9]* copies=[-0-9]*" logcat.txt 2>/dev/null | tail -1 | while read -r mini; do
+  echo "::notice::$mini"
+done
 # The box count and the driver's own name, on the run page next to the fps. A box count that only
 # exists inside a downloaded artifact is a number one person can read and everyone else has to
 # trust; the renderer string is the difference between "the emulator is swiftshader" as a setting
