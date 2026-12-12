@@ -505,7 +505,15 @@ open class Repo(context: Context) {
         // too, and reporting "the connection cut" for a 401 the server sent would name the wrong
         // side again, which is the defect this whole function was rewritten to stop.
         val raw = e.message ?: ""
-        if (raw.startsWith("HTTP ")) return "السيرفر رد: " + raw
+        if (raw.startsWith("HTTP ")) {
+            // The worker's own body never reaches the screen. A row that read
+            // `HTTP 400 {"error":"bad thread","detail":"this is a room, not a thread: the writer
+            // writes one thread; name it with thread=<name>"}` (run 48972839914, the 360dp job at
+            // 12:38) tells him the app is broken, in a language he does not read. The status still
+            // has to be said, because a 401 and a 500 are not the same news. The body stays in the
+            // log, where the line below this function already puts it with the link redacted.
+            return httpSentence(raw)
+        }
         var c: Throwable? = e
         while (c != null) {
             when (c) {
@@ -522,7 +530,7 @@ open class Repo(context: Context) {
         }
         val msg = e.message ?: ""
         // An HTTP answer is the other side talking. Anything else here never reached it.
-        return if (msg.startsWith("HTTP ")) "السيرفر رد: " + msg else "التطبيق ماعرفش يبعت — مش مشكلة سيرفر"
+        return if (msg.startsWith("HTTP ")) httpSentence(msg) else "التطبيق ماعرفش يبعت — مش مشكلة سيرفر"
     }
 
     /** Retry one failed message after the user taps it, then push the queue. */
@@ -808,6 +816,25 @@ open class Repo(context: Context) {
             val db = parseIso(b) ?: return false
             return Math.abs(da.time - db.time) < 10 * 60 * 1000L
         }
+    }
+}
+
+/**
+ * The status a person can act on, and never the worker's body: see the note in [Repo.describe].
+ * Top-level and internal so a walk can read the sentence on the device instead of trusting that
+ * the branch runs.
+ */
+internal fun httpSentence(raw: String): String {
+    val code = raw.removePrefix("HTTP ").trim().takeWhile { it.isDigit() }.toIntOrNull()
+    return when {
+        code == 400 -> "السيرفر مش قابل الطلب ده دلوقتي — جرّب تاني"
+        code == 401 || code == 403 -> "السيرفر رافض المفتاح — راجع المفتاح في الإعدادات"
+        code == 404 -> "السيرفر مش لاقي الطلب ده"
+        code == 409 -> "الطلب اتكرر — استنى شوية وجرّب"
+        code == 413 -> "الطلب أكبر من المسموح"
+        code == 429 -> "الطلبات كتير دلوقتي — استنى شوية وجرّب"
+        code != null && code >= 500 -> "السيرفر وقع — جرّب تاني بعد شوية"
+        else -> "السيرفر رفض الطلب — جرّب تاني"
     }
 }
 

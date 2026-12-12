@@ -2019,6 +2019,23 @@ class WalkTest {
      * This is the positive path as far as it can be measured without those apps; what happens
      * inside Gmail or Drive after they receive it is not measured and is not claimed.
      */
+    /**
+     * The worker's own body never reaches his screen. Run 48972839914 (360dp job, 12:38) drew
+     * `HTTP 400 {"error":"bad thread","detail":"..."}` in red under the bubble, which reads as a
+     * broken app in a language he does not read. What is left is the news a person can act on, and
+     * the body stays in the log.
+     */
+    @Test
+    fun aServerRefusalIsASentenceNotTheWorkersBody() {
+        val bad = com.thomas0maged.relay.data.httpSentence("HTTP 400 {\"error\":\"bad thread\",\"detail\":\"x\"}")
+        assertTrue("the row still carries the worker's body: $bad", !bad.contains("{") && !bad.contains("HTTP"))
+        val auth = com.thomas0maged.relay.data.httpSentence("HTTP 401 nope")
+        assertTrue("a refused key must not read like a bad request", auth != bad)
+        val down = com.thomas0maged.relay.data.httpSentence("HTTP 503 nope")
+        assertTrue("a down server must not read like a bad request", down != bad && down != auth)
+        assertTrue("a 429 must tell him to wait", com.thomas0maged.relay.data.httpSentence("HTTP 429 nope") != bad)
+    }
+
     @Test
     fun theShareRowsBuildTheIntentTheyName() {
         val text = "السطر الأول\nالسطر التاني"
