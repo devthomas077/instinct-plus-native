@@ -1812,7 +1812,7 @@ class WalkTest {
         assertTrue(
             "«$lock» sits somewhere else in the first group (" + firstGroup + " vs " + lockAfter + "): " +
                 "a row outside the list keeps one place in every tab",
-            firstGroup != null && firstGroup == after
+            firstGroup != null && firstGroup == lockAfter
         )
     }
 
