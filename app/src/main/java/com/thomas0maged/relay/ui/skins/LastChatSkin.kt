@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +91,7 @@ fun LastChatSkinScreen(
         if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1)
     }
 
-    Column(modifier = Modifier.fillMaxSize().testTag("skin.lastchat").background(bg).imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("skin.lastchat").background(bg).imePadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically

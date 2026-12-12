@@ -369,9 +369,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: build
-    # By hand until the smoke below is green: four runs in one evening died in the harness, and a
-    # target that cannot break comes before any number.
-    if: github.event_name == 'workflow_dispatch' && always() && needs.build.result == 'success'
+    # Back on every push: the smoke below proved it can fail (run 49009717949 was green over a red
+    # assert), so the numbers are worth asking for again.
+    if: always() && needs.build.result == 'success'
     strategy:
       fail-fast: false
       matrix:

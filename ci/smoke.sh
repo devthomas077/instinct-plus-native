@@ -7,6 +7,27 @@
 # counters, no optional environment a caller can forget.
 set -euo pipefail
 
+# `am instrument -w` exits 0 even when the test fails: the failure is in the stream, not in the
+# exit code, so a script that trusts $? reports a green run over a red assert (run 49009717949).
+# This is the same rule ci/walks.sh has used since the beginning.
+smoke_failed() {
+  grep -qE "INSTRUMENTATION_STATUS_CODE: -([0-2]|[5-9])|FAILURES!!!" "$1"
+}
+
+# Proof that the detector fails when it should, so "green" means something: two synthetic streams,
+# one failed and one clean, and the exit status of the check itself.
+if [ "${1:-}" = "--self-test" ]; then
+  d=$(mktemp -d)
+  printf 'INSTRUMENTATION_STATUS_CODE: -2\n' > "$d/fail.txt"
+  printf 'INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\n' > "$d/ok.txt"
+  printf 'FAILURES!!!\nTests run: 1,  Failures: 1\n' > "$d/fail2.txt"
+  smoke_failed "$d/fail.txt" && echo "self-test: a -2 status is a failure" || { echo "self-test: MISSED -2"; exit 1; }
+  smoke_failed "$d/fail2.txt" && echo "self-test: FAILURES!!! is a failure" || { echo "self-test: MISSED FAILURES!!!"; exit 1; }
+  if smoke_failed "$d/ok.txt"; then echo "self-test: a passing stream was called a failure"; exit 1; fi
+  echo "self-test: ok - two failures caught, one pass left alone"
+  exit 0
+fi
+
 NAME=${1:?a name for the frames}
 PKG=com.thomas0maged.relay
 RUNNER=com.thomas0maged.relay.test/androidx.test.runner.AndroidJUnitRunner
@@ -43,7 +64,11 @@ code=$?
 set -e
 sleep 2
 adb exec-out screencap -p > "screenshots/${NAME}-02-chat.png" || true
-adb exec-out screencap -p > "screenshots/${NAME}-03-after.png" || true
+# The third frame has to be a different screen or it is the second one again with a new name (run
+# 49009717949 shipped two 1310009-byte files). Leaving the app is a change the camera can see.
+adb shell input keyevent KEYCODE_HOME || true
+sleep 3
+adb exec-out screencap -p > "screenshots/${NAME}-03-home.png" || true
 
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb root > /dev/null 2>&1 || true
@@ -51,4 +76,15 @@ sleep 1
 adb pull "/data/data/$PKG/files/shots/." screenshots/ || true
 ls -l screenshots || true
 grep -E "OK \(1 test\)|FAILURES|AssertionError" instrumentation.txt || true
-exit $code
+# Both ways of failing count: the stream says a test failed, or the command itself failed.
+if smoke_failed instrumentation.txt; then
+  echo "smoke $NAME failed on the device - see instrumentation.txt"
+  exit 1
+fi
+if [ "$code" != "0" ]; then
+  echo "smoke $NAME: am instrument exited $code"
+  exit 1
+fi
+# Two frames of the same screen are one frame and a copy; the hashes say which happened.
+md5sum screenshots/*.png || true
+exit 0
