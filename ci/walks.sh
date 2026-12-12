@@ -127,6 +127,11 @@ adb logcat -d > logcat.txt || true
 # red result instead of the red result plus the frames that explain it.
 adb shell dumpsys activity activities > activities.txt || true
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
+# The same directory from inside the app, for a device whose external storage is not mounted: the
+# Nexus One job pulled nothing while its tests had taken every frame.
+adb root > /dev/null 2>&1 || true
+sleep 1
+adb pull "/data/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
 ls -l screenshots || true
 if [ -f screenshots/66-maqar-ink.txt ]; then
@@ -169,6 +174,10 @@ done || true
 grep -o "EDGE d=[0-9]* edge=[0-9a-f]* page=[0-9a-f]*" logcat.txt 2>/dev/null | tail -1 | while read -r ed; do
   echo "::notice::$ed"
 done || true
+# The walks that check the app refuses a bad token call the same endpoints and get the same 401 on
+# purpose. Counted apart so nobody reads a deliberate refusal as a failure.
+bad=$(grep -c "http 401 url=.*api/send" logcat.txt 2>/dev/null || true)
+echo "::notice::EXPECTED-401 send=${bad:-0}"
 sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
 echo "::notice::SENDS ${sends:-0}"
 grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do
