@@ -15,6 +15,19 @@ import java.util.concurrent.TimeUnit
  * `JSONObject.has("thread")` is the control that matters: the page omits the key entirely in a room
  * without threads, so an empty string here would be a different request, not the same one.
  */
+/**
+ * A link with a path appended, keeping the query the link itself carries. A link that names its
+ * thread does it in the query (`?thread=walk`), and plain concatenation would paste the path onto
+ * the value (`?thread=walkapi/send`). The path goes in front of the query, the way a browser builds
+ * it; a link with no query is unchanged.
+ */
+internal fun joinPath(root: String, path: String): String {
+    val q = root.indexOf('?')
+    if (q < 0) return root + path
+    val tail = root.substring(q + 1)
+    return root.substring(0, q) + path + (if (tail.isBlank()) "" else "?" + tail)
+}
+
 internal fun sendPayload(body: String, model: String?, quoteId: String?, thread: String): JSONObject {
     val p = JSONObject()
     p.put("body", body)
@@ -43,11 +56,14 @@ class RelayApi(
      */
     private val thread: String get() = threadProvider?.invoke()?.trim().orEmpty()
 
+    /** The link with the path appended, query kept: see [joinPath]. */
+    private fun at(path: String): String = joinPath(root, path)
+
     /** Where the worker serves an uploaded file; the token is already in the path. */
 
     /** Raw GET, for endpoints that return a document instead of a list. */
     fun raw(path: String): String {
-        val c = java.net.URL(root + path).openConnection() as java.net.HttpURLConnection
+        val c = java.net.URL(at(path)).openConnection() as java.net.HttpURLConnection
         c.requestMethod = "GET"
         c.connectTimeout = 15000
         c.readTimeout = 20000
@@ -129,7 +145,7 @@ class RelayApi(
             }
             payload.put("history", arr)
         }
-        val req = Request.Builder().url(root + "api/chat_stream")
+        val req = Request.Builder().url(at("api/chat_stream"))
             .header("Accept", "text/event-stream")
             .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
             .build()
@@ -343,7 +359,7 @@ class RelayApi(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private fun getJson(path: String): JSONObject {
-        val req = Request.Builder().url(root + path).header("cache-control", "no-store").get().build()
+        val req = Request.Builder().url(at(path)).header("cache-control", "no-store").get().build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw IOException("HTTP " + r.code + (if (text.isBlank()) "" else " " + text.take(200)))
@@ -352,7 +368,7 @@ class RelayApi(
     }
 
     private fun postJson(path: String, payload: JSONObject): JSONObject {
-        val req = Request.Builder().url(root + path)
+        val req = Request.Builder().url(at(path))
             .post(payload.toString().toRequestBody(jsonMedia))
             .build()
         client.newCall(req).execute().use { r ->

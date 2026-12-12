@@ -179,7 +179,7 @@ jobs:
           # 9. The surfaces around the chat: sidebar and task composer, message menu, voice, the
           #    notification explainer, the widget.
           - name: surfaces
-            methods: "WalkTest#sidebarSectionsAndTaskComposer WalkTest#messageMenuOffersTheActions WalkTest#messageMenuActionsDoWhatTheySay WalkTest#theShareRowsBuildTheIntentTheyName WalkTest#aServerRefusalIsASentenceNotTheWorkersBody WalkTest#aSendNamesAThreadOnlyWhenTheLinkHasOne WalkTest#voiceRowShowsItsStates WalkTest#notificationExplainerOpens WalkTest#widgetShowsTheLastAnswer"
+            methods: "WalkTest#sidebarSectionsAndTaskComposer WalkTest#messageMenuOffersTheActions WalkTest#messageMenuActionsDoWhatTheySay WalkTest#theShareRowsBuildTheIntentTheyName WalkTest#aServerRefusalIsASentenceNotTheWorkersBody WalkTest#aSendNamesAThreadOnlyWhenTheLinkHasOne WalkTest#aLinkThatNamesItsThreadInTheQueryKeepsIt WalkTest#voiceRowShowsItsStates WalkTest#notificationExplainerOpens WalkTest#widgetShowsTheLastAnswer"
           # 10. Text and pixels: both languages, and the guard that refuses a frame with no ink.
           - name: text
             methods: "WalkTest#skillsListInBothLanguages WalkTest#pixelGuardRefusesWhatIsNotDrawn"

@@ -65,7 +65,7 @@ object RelayLink {
     fun check(base: String): String {
         if (base.isBlank()) return "No link set"
         return try {
-            val c = java.net.URL(base + "api/messages").openConnection() as java.net.HttpURLConnection
+            val c = java.net.URL(joinPath(base, "api/messages")).openConnection() as java.net.HttpURLConnection
             c.requestMethod = "GET"
             c.connectTimeout = 15000
             c.readTimeout = 20000

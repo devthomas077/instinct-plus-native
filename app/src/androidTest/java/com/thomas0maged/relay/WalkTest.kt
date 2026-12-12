@@ -2035,6 +2035,21 @@ class WalkTest {
      * The page omits `thread` entirely in a room that has no threads, so the app must send the same
      * body there: no key, not an empty value. A room that names its thread gets the name.
      */
+    /** A link that names its thread in the query keeps it: the path goes in front, not on top. */
+    @Test
+    fun aLinkThatNamesItsThreadInTheQueryKeepsIt() {
+        assertEquals(
+            "the path must land before the query, not on the value",
+            "https://h/r/t/api/send?thread=walk",
+            com.thomas0maged.relay.data.joinPath("https://h/r/t/?thread=walk", "api/send")
+        )
+        assertEquals(
+            "a link with no query is unchanged",
+            "https://h/r/t/api/send",
+            com.thomas0maged.relay.data.joinPath("https://h/r/t/", "api/send")
+        )
+    }
+
     @Test
     fun aSendNamesAThreadOnlyWhenTheLinkHasOne() {
         val plain = com.thomas0maged.relay.data.sendPayload("x", null, null, "")
