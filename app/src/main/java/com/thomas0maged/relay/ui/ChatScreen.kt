@@ -3649,7 +3649,7 @@ private fun BranchBar(lang: String, onBack: () -> Unit) {
             text = if (lang == "ar") "رجوع للأصل" else "Back to main",
             color = Accent,
             fontSize = 12.5.sp,
-            modifier = Modifier.clickable { onBack() }
+            modifier = Modifier.testTag("branch.back").clickable { onBack() }
         )
     }
 }

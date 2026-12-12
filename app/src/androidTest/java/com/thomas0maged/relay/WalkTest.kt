@@ -2026,11 +2026,20 @@ class WalkTest {
         )
         shot("15-message-menu-rows")
 
-        // The fork is the app's own work, so this one is proven here.
+        // The fork is the app's own work, so this one is proven here. What it leaves behind is the
+        // branch bar at the top of the thread - «أنت في فرع» and «رجوع للأصل». The «اتعمل فرع · N
+        // رسالة» note the code also sets goes into hitNote, which is only drawn inside the search
+        // panel, so it is not a thing a person sees after pressing fork.
         tapTag("menu.fork")
-        val forked = device.wait(Until.hasObject(By.textContains("اتعمل فرع")), 30000)
+        val forked = device.wait(Until.hasObject(By.text("أنت في فرع")), 30000)
         shot("15-fork")
-        assertTrue("«افتح فرع من هنا» produced no fork: no «اتعمل فرع» line appeared", forked)
+        assertTrue(
+            "«افتح فرع من هنا» produced no fork: the branch bar «أنت في فرع» never appeared",
+            forked
+        )
+        // Back to the main branch, so the rest of the job starts in the chat it expects.
+        tapTag("branch.back")
+        Thread.sleep(1500)
 
         // The mail and documents rows hand the text to another app.
         for (tag in listOf("menu.mail", "menu.docs")) {
