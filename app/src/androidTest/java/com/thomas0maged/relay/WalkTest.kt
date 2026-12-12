@@ -1834,7 +1834,9 @@ class WalkTest {
         logStoreCopies(line)
         val copies = copiesOnScreen(line)
         android.util.Log.i("I+", "MINISKIN taps=" + retryTaps + " copies=" + copies)
-        assertEquals("the same message is on screen more than once", 1, copies)
+        // The count is read in both directions: a zero means the send left the box and the message
+        // never came back, which is the other half of the same defect.
+        assertEquals("the message is not on screen exactly once", 1, copies)
         shot("38-skin-miniichat")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()

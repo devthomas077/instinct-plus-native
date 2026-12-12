@@ -152,6 +152,22 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "relay.db", nul
         noteChange()
     }
 
+    /**
+     * The worker took the row but did not send its copy back. The row stays, out of the queue and
+     * on the screen: deleting it and waiting for a copy that never comes is how a message the
+     * server accepted vanished from the phone (run 49019773146: three sends, all of them the
+     * queue's own, and an empty store afterwards).
+     */
+    fun markSent(id: String) {
+        val v = ContentValues()
+        v.put("pending", 0)
+        v.put("failed", 0)
+        v.put("state", "sent")
+        v.put("error", null as String?)
+        writableDatabase.update("messages", v, "id = ?", arrayOf(id))
+        noteChange()
+    }
+
     fun claimed(id: String) {
         val v = ContentValues()
         v.put("state", "sending")

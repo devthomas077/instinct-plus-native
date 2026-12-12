@@ -113,7 +113,10 @@ open class Repo(context: Context) {
         try {
             val remote = api.messages()
             // Only the main thread is reconciled with the server; a fork's rows are local.
-            val waiting = store.all().filter { it.pending && it.branch == "main" }
+            // Rows the worker took without sending their copy back are kept on the screen as
+            // "sent" (see deliver), so they are reconciled here too: when the room's copy arrives
+            // the local row goes, and the sentence shows once, with the server's id.
+            val waiting = store.all().filter { it.branch == "main" && (it.pending || it.state == "sent") }
             for (m in remote) store.upsert(m)
             // Matching on the words is the fallback for a row the server never gave an id back for,
             // so it gets a minute, not ten: the same sentence typed twice in one evening is
@@ -474,9 +477,17 @@ open class Repo(context: Context) {
             val r = withContext(Dispatchers.IO) { api.send(m.body, null, m.quoteId, m.id) }
             onStage?.invoke("اتصال")
             withContext(Dispatchers.IO) {
-                store.delete(m.id)
+                // Only a reply that carries the server's own row replaces the local one. A 200 with
+                // no `message` used to delete the row and insert nothing, so the message the worker
+                // had just accepted disappeared from the phone entirely (run 49019773146: SENDS
+                // flush=3, STORE copies=0). The row stays and is marked sent instead, and refresh()
+                // reconciles it with the room's copy when that copy arrives.
                 if (r.has("message") && !r.isNull("message")) {
+                    store.delete(m.id)
                     store.upsert(RelayApi.parse(r.getJSONObject("message")))
+                } else {
+                    android.util.Log.i("I+", "send took the row without returning it id=" + m.id)
+                    store.markSent(m.id)
                 }
                 publish()
                 _net.value = _net.value.copy(online = true, error = null)
