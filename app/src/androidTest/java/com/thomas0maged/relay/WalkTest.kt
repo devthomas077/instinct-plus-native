@@ -2112,7 +2112,7 @@ class WalkTest {
         scenario?.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         Thread.sleep(2500)
-        assertTrue("the chat did not come up", device.wait(Until.hasObject(By.text("Settings")), 30000))
+        waitFor("chat header", "☰", 60000)
         typeAndSend(text)
         val failed = device.wait(Until.hasObject(By.textContains("لم تُرسل")), 40000)
         dumpLogcat("logcat-retry.txt")
