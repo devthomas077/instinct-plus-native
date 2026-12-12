@@ -155,10 +155,10 @@ jobs:
           # to skim past red. The method is still in WalkTest.kt; it comes back when someone has
           # watched a frame of the fonts picker with all four faces drawn in it.
           - name: settings
-            # The theme picker moved between red and green in three runs in a row (48960275214 red,
-            # 48961456182 green, 48964391247 red), so it runs five times here until it has proved
-            # it holds: five in a row is the proof, one is a coin toss. Drop back to one after that.
-            methods: "WalkTest#voicePickerTreeDump WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes WalkTest#themePickerShowsTheWorkersThemes WalkTest#themePickerShowsTheWorkersThemes WalkTest#themePickerShowsTheWorkersThemes WalkTest#themePickerShowsTheWorkersThemes"
+            # The theme picker ran five times in a row in run 48966129544 (all five green) after it
+            # went red, green, red in three runs: it is back to one now, and five-in-a-row in one
+            # job is what it holds. That is the proof it has, not a claim about other devices.
+            methods: "WalkTest#voicePickerTreeDump WalkTest#settingsHasTheThreeGroups WalkTest#themePickerShowsTheWorkersThemes"
           # 5. The network cut mid-send. The half that sends for real is in the room job: a queued
           #    message that goes out when the network returns writes to the same room as everything
           #    else, and an offline walk cannot, because nothing leaves the phone.
