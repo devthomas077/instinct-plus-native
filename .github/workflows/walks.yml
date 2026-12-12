@@ -13,9 +13,13 @@ on:
     branches: [ 'ci/walks' ]
   workflow_dispatch:
 
+# A push here does not kill the walk that is already running. It did once: a second push went from
+# pending to in-progress before the cancel that was meant to protect the running walk landed, and
+# both runs died, one of them before it had answered the question it was started for. The rule is
+# in the workflow, not in whoever is pushing: the new run waits, the running one finishes.
 concurrency:
   group: walks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # One build, shared by every walk. Eleven jobs resolving the same artifacts at the same second is
