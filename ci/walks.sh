@@ -178,6 +178,10 @@ done || true
 # purpose. Counted apart so nobody reads a deliberate refusal as a failure.
 bad=$(grep -c "http 401 url=.*api/send" logcat.txt 2>/dev/null || true)
 echo "::notice::EXPECTED-401 send=${bad:-0}"
+# How many local rows were reconciled by their words rather than by an id. It is the measure of how
+# often the server gave the phone nothing to match on, so it belongs on the run page.
+words=$(grep -o "reconciled by words=[0-9]*" logcat.txt 2>/dev/null | tail -1 | sed 's/.*=//')
+echo "::notice::RECONCILED words=${words:-0}"
 sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
 echo "::notice::SENDS ${sends:-0}"
 grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do
