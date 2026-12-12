@@ -137,10 +137,13 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-        Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-
         when (tab) {
             0 -> {
+            // Inside the group it is about: above the tabs this line sat over «Look» and over
+            // «التاب الافتراضي» as well, telling a person reading the fonts that his keys stay on
+            // the phone. It says «المفاتيح», so it lives with the keys.
+            Text(Strings.t(lang, "settings.note"), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+
             // The relay link lives on the phone, never in the APK: a release asset is public. A save
             // only sticks when one real call answers, because a box that quietly does nothing is how
             // the app shipped unable to reach the worker in the first place.
@@ -155,7 +158,16 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
             OutlinedTextField(
                 value = linkText,
                 onValueChange = { linkText = it; linkNote = "" },
-                placeholder = { Text(if (RelayLink.isSet(ctx)) "Set. Paste a new one to change it." else "Not set", color = TextDim, fontSize = 12.sp) },
+                // A Latin sentence in an Arabic screen: without the isolate, the full stop at its
+                // end is laid out at the LEFT of the line and reads as a typo (frame 16-settings-1,
+                // 411dp). U+2068/U+2069 pin the run's own direction, the way the mixed preview line
+                // does. The words are unchanged.
+                placeholder = {
+                    Text(
+                        if (RelayLink.isSet(ctx)) "\u2068Set. Paste a new one to change it.\u2069" else "Not set",
+                        color = TextDim, fontSize = 12.sp
+                    )
+                },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
