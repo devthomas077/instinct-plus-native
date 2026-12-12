@@ -383,7 +383,9 @@ jobs:
             profile: pixel_5
             wm: "1080x2408"
             dpi: 400
-            methods: "WalkTest#eachSkinShowsItsChatOnThisScreen WalkTest#miniChatSkinDrawsTheSameChat"
+            # The room is measured on the screen he actually holds: 432dp, the same job that
+            # photographs the three skins. 66-maqar-ink.txt keeps the number beside the frame.
+            methods: "WalkTest#eachSkinShowsItsChatOnThisScreen WalkTest#miniChatSkinDrawsTheSameChat WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
           - name: tonight-small
             profile: Nexus One
             methods: "WalkTest#everyScreenOpens"
