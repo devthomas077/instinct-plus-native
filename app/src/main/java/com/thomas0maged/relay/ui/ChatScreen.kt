@@ -745,7 +745,9 @@ fun ChatScreen(
                                 com.thomas0maged.relay.data.isoMillis(it.createdAt) in 1L..archiveCutoff
                         }
                     }
-                    val rows = remember(shown, lang) { withDateSeparators(shown, lang) }
+                    val rows = remember(shown, lang) {
+                        withDateSeparators(com.thomas0maged.relay.data.ChatOrder.thread(shown), lang)
+                    }
 
                     LaunchedEffect(focusMessageId, rows.size) {
                         val wanted = focusMessageId ?: return@LaunchedEffect

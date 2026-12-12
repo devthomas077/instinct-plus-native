@@ -115,10 +115,22 @@ open class Repo(context: Context) {
             // Only the main thread is reconciled with the server; a fork's rows are local.
             val waiting = store.all().filter { it.pending && it.branch == "main" }
             for (m in remote) store.upsert(m)
+            // Matching on the words is the fallback for a row the server never gave an id back for,
+            // so it gets a minute, not ten: the same sentence typed twice in one evening is
+            // ordinary, and a ten-minute window swallows the second one. Every reconciliation by
+            // words is logged, because it is the weaker of the two paths and its count is the
+            // measure of how often the id is missing.
+            var byWords = 0
             for (p in waiting) {
-                val landed = remote.any { r -> r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt) }
-                if (landed) store.delete(p.id)
+                val landed = remote.any { r ->
+                    r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt, 60_000L)
+                }
+                if (landed) {
+                    byWords++
+                    store.delete(p.id)
+                }
             }
+            if (byWords > 0) android.util.Log.i("I+", "reconciled by words=" + byWords)
             publish()
             sweepStale()
             if (Prefs.get(appCtx, "sync.since", "").isBlank()) Prefs.put(appCtx, "sync.since", nowIso())
@@ -168,8 +180,21 @@ open class Repo(context: Context) {
         // never among them: its answer sits on the server and is never tied to it. Run 48494272231
         // drew the answer on screen while the row it belonged to had no link at all.
         for (m in waiting.takeLast(5)) {
+            // The id to ask about is the server's, never the phone's. A row this app wrote carries
+            // "local-…", and the server has never seen that id: reply_status for it can only come
+            // back empty, which is why a row the worker had already answered still read as
+            // unanswered (main's correction, 12 Dec). refresh() has already stored the server row
+            // that carries the same words, so ask about that one.
+            val askedId = if (m.id.startsWith("local-")) {
+                all.firstOrNull { r ->
+                    !r.id.startsWith("local-") && r.isOut && r.body == m.body &&
+                        closeEnough(r.createdAt, m.createdAt)
+                }?.id
+            } else {
+                m.id
+            } ?: continue
             val o = try {
-                api.replyStatus(m.id)
+                api.replyStatus(askedId)
             } catch (e: Exception) {
                 continue
             }
@@ -185,7 +210,10 @@ open class Repo(context: Context) {
                     createdAt = r.optString("created_at"),
                     state = "sent",
                     pending = false,
-                    quoteId = m.id
+                    // The server row, not the local one: refresh() deletes the local row once the
+                    // server's copy of the same words arrives, and a link to a deleted row is a
+                    // link to nothing.
+                    quoteId = askedId
                 )
             )
         }
@@ -873,10 +901,10 @@ open class Repo(context: Context) {
             }
         }
 
-        private fun closeEnough(a: String?, b: String?): Boolean {
+        private fun closeEnough(a: String?, b: String?, windowMs: Long = 10 * 60 * 1000L): Boolean {
             val da = parseIso(a) ?: return false
             val db = parseIso(b) ?: return false
-            return Math.abs(da.time - db.time) < 10 * 60 * 1000L
+            return Math.abs(da.time - db.time) < windowMs
         }
     }
 }

@@ -80,7 +80,7 @@ fun MuseChatScreen(
 
     val messages by vm.messages.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
-    val list = remember(messages) { messages.filter { !it.deleted } }
+    val list = remember(messages) { com.thomas0maged.relay.data.ChatOrder.thread(messages.filter { !it.deleted }) }
     val state = rememberLazyListState()
 
     // The reason line under a failed row is set AFTER the row itself, so keying the scroll on the
