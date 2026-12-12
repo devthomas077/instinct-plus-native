@@ -192,7 +192,9 @@ jobs:
             # ran, and had been red on every run for that reason. The profile's own name is what
             # avdmanager lists, and it is still the 480 x 800 hdpi screen the comment above wants.
             profile: Nexus One
-            methods: "WalkTest#everyScreenOpens WalkTest#settingsHasTheThreeGroups WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+            # The sidebar is measured on this screen too, so its load time is a comparison
+            # between two devices instead of one orphan number on the pixel_5.
+            methods: "WalkTest#everyScreenOpens WalkTest#settingsHasTheThreeGroups WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks WalkTest#sidebarSectionsAndTaskComposer"
     steps:
       - uses: actions/checkout@v4
 
