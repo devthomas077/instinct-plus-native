@@ -39,3 +39,22 @@ same change, and the walk looks for that. Visible text stays out of the finders.
 **Cost:** a test tag on each control the walks press, and the walk updated to use it.
 **Before starting:** the settings and link-screen batches are done, so this is one change over the
 walks rather than a rewrite mixed into a string swap.
+
+## Forty-one handles in the walks are Arabic app strings
+
+**Measured 2026-12-12. Deferred, not safe.**
+
+A sweep of every string a walk uses as a handle found 77 distinct ones: 41 Arabic, 36 Latin or a
+symbol. The Latin ones are mostly test descriptions ("attach sheet", "chat header"), symbols (☰, ✕,
+●) and product names (IBM Plex, Tajawal, HTTP), so only two were app text — «Look» and the Muse
+skin's «Settings», and the first is fixed. The 41 Arabic ones are all real app strings.
+
+They are not safe because the app has a language switch (`Prefs.lang`) and one walk already runs in
+English (`theLinkScreenSpeaksBothLanguages`). The first walk that runs in English falls over in 41
+places at once. Deferred only because nothing is broken today, with the app in Arabic.
+
+**Before the first English walk:** those 41 become tags, the way the settings tabs, the red row and
+the link field already did. One batch, an hour, instead of 41 failures in one day.
+
+**Also:** five green runs of one test in one job says it holds in those conditions. It does not say
+it holds on another device or under another load, and the report must not say more than it measured.
