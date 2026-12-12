@@ -28,12 +28,22 @@ internal fun joinPath(root: String, path: String): String {
     return root.substring(0, q) + path + (if (tail.isBlank()) "" else "?" + tail)
 }
 
-internal fun sendPayload(body: String, model: String?, quoteId: String?, thread: String): JSONObject {
+internal fun sendPayload(
+    body: String,
+    model: String?,
+    quoteId: String?,
+    thread: String,
+    clientId: String? = null
+): JSONObject {
     val p = JSONObject()
     p.put("body", body)
     p.put("model", model ?: "instinct")
     p.put("quote_id", if (quoteId == null) JSONObject.NULL else quoteId)
     if (thread.isNotBlank()) p.put("thread", thread)
+    // The phone's own id for this row, the same on every attempt. A worker that reads it can drop
+    // the second copy of a message it already has; until it does, the client asks the room first
+    // (see Repo.retry). The same id on a retry is what makes a duplicate detectable at all.
+    if (!clientId.isNullOrBlank()) p.put("client_msg_id", clientId)
     return p
 }
 
@@ -461,8 +471,8 @@ class RelayApi(
         return out
     }
 
-    fun send(body: String, model: String?, quoteId: String?): JSONObject =
-        postJson("api/send", sendPayload(body, model, quoteId, thread))
+    fun send(body: String, model: String?, quoteId: String?, clientId: String? = null): JSONObject =
+        postJson("api/send", sendPayload(body, model, quoteId, thread, clientId))
 
     /** Newest page first is how the worker returns it; `older` pages back through history. */
     fun older(before: String, limit: Int = 30): List<Msg> {

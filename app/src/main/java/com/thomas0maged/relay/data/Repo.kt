@@ -298,7 +298,7 @@ open class Repo(context: Context) {
             publish()
         }
         val r = try {
-            api.send(text, "instinct", null)
+            api.send(text, "instinct", null, local.id)
         } catch (e: Exception) {
             withContext(Dispatchers.IO) {
                 if (isNetworkError(e)) store.markQueued(local.id, describe(e))
@@ -412,6 +412,17 @@ open class Repo(context: Context) {
     private suspend fun deliver(m: Msg, onStage: ((String) -> Unit)? = null) {
         if (!inFlight.add(m.id)) return
         try {
+        // A queued row has been attempted before, so the worker may already hold it: a timeout can
+        // mean the message landed and only the answer was lost. Asking first is what keeps the
+        // automatic flush from writing it twice when the network comes back.
+        if (m.state == "queued" && alreadyOnServer(m.body, m.createdAt)) {
+            android.util.Log.w("I+", "queued row " + m.id + " is already in the room, adopted instead of sent again")
+            withContext(Dispatchers.IO) {
+                store.delete(m.id)
+                publish()
+            }
+            return
+        }
         withContext(Dispatchers.IO) { store.claimed(m.id) }
         try {
             // The call is blocking and Android refuses network on the main thread. This path is
@@ -420,7 +431,7 @@ open class Repo(context: Context) {
             // NetworkOnMainThreadException and was marked "not sent" without a packet leaving the
             // phone (run 48358400720, logcat: send failed | NetworkOnMainThreadException).
             // streamText wraps itself in IO, which is why the classic composer never showed this.
-            val r = withContext(Dispatchers.IO) { api.send(m.body, null, m.quoteId) }
+            val r = withContext(Dispatchers.IO) { api.send(m.body, null, m.quoteId, m.id) }
             onStage?.invoke("اتصال")
             withContext(Dispatchers.IO) {
                 store.delete(m.id)
@@ -484,11 +495,21 @@ open class Repo(context: Context) {
         }
 
     /** Did these exact words already land? Asked before a timed-out send is repeated. */
-    private suspend fun alreadyOnServer(body: String): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Whether the room already holds these words. With [near], the row must also have been created
+     * within two minutes of that moment: the same message cannot be two minutes older than the
+     * phone's copy of it, and the window keeps a deliberate repeat from being mistaken for it.
+     */
+    private suspend fun alreadyOnServer(body: String, near: String? = null): Boolean = withContext(Dispatchers.IO) {
         try {
+            val local = parseIso(near)
             api.messages().any {
-                it.isOut && it.body.trim() == body.trim() &&
-                    ageMs(it.createdAt, System.currentTimeMillis()) < 300_000L
+                if (!it.isOut || it.body.trim() != body.trim()) return@any false
+                if (local == null) ageMs(it.createdAt, System.currentTimeMillis()) < 300_000L
+                else {
+                    val there = parseIso(it.createdAt) ?: return@any false
+                    Math.abs(there.time - local.time) < 120_000L
+                }
             }
         } catch (e: Exception) {
             false
@@ -533,8 +554,27 @@ open class Repo(context: Context) {
         return if (msg.startsWith("HTTP ")) httpSentence(msg) else "التطبيق ماعرفش يبعت — مش مشكلة سيرفر"
     }
 
-    /** Retry one failed message after the user taps it, then push the queue. */
+    /**
+     * Retry one failed message after the user taps it, then push the queue.
+     *
+     * A tap must not put the same words in the room twice. A timeout can mean the worker took the
+     * message and only the answer was lost, and the tap that follows then wrote a second row: run
+     * 48977276155's mini frame carried the same sentence at 13:08 and 13:09, each with its own
+     * reply. So the retry asks the room first and adopts what is already there instead of sending.
+     * The row it adopts is the one created around the time he typed, so a deliberate repeat of the
+     * same short words later is not swallowed by this.
+     */
     suspend fun retry(id: String) {
+        val row = withContext(Dispatchers.IO) { store.all().firstOrNull { it.id == id } }
+        if (row != null && alreadyOnServer(row.body, row.createdAt)) {
+            android.util.Log.w("I+", "retry " + id + ": already in the room, adopted instead of sent again")
+            withContext(Dispatchers.IO) {
+                store.delete(id)
+                publish()
+            }
+            refresh()
+            return
+        }
         withContext(Dispatchers.IO) { store.resetAttempts(id) }
         publish()
         flush()

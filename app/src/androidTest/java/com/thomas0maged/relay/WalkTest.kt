@@ -2045,6 +2045,96 @@ class WalkTest {
      * inside Gmail or Drive after they receive it is not measured and is not claimed.
      */
     /**
+     * One tap on «تعيد» must leave one row in the room, not two. The dangerous case is the one the
+     * mini frame showed (run 48977276155, 13:08 and 13:09): the worker took the message, the answer
+     * was lost, and the tap wrote it again. So this walk makes that case on purpose: the send is
+     * pointed at a refused token so it fails, the same words are then written to the room by the
+     * test itself (the copy the worker would have kept), and only then is «تعيد» tapped once.
+     * What the room holds afterwards is the number that matters.
+     */
+    @Test
+    fun aRetryDoesNotWriteTheSameMessageTwice() {
+        val good = InstrumentationRegistry.getArguments().getString("relayLink").orEmpty()
+        assertTrue("the runner handed no relay link", good.isNotBlank())
+        val base = com.thomas0maged.relay.data.RelayLink.normalise(good)
+        val bad = com.thomas0maged.relay.data.RelayLink.normalise("notarealtoken000000000000000000")
+        val text = "فحص التكرار " + System.currentTimeMillis() % 100000
+
+        prefs().edit().putString("ui.skin", "classic").putString("relay.base", bad).commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        assertTrue("the chat did not come up", device.wait(Until.hasObject(By.text("Settings")), 30000))
+        typeAndSend(text)
+        val failed = device.wait(Until.hasObject(By.textContains("لم تُرسل")), 40000)
+        dumpLogcat("logcat-retry.txt")
+        assertTrue("the send did not fail, so there is no retry to test", failed)
+
+        // The copy the worker would have kept if the answer had been the part that was lost.
+        prefs().edit().putString("relay.base", base).commit()
+        assertEquals("the room did not take the control copy", 200, postAsTheApp(base, text))
+        assertEquals("the room must hold exactly one copy before the tap", 1, countInRoom(base, text))
+
+        val retry = device.wait(Until.findObject(By.textContains("لم تُرسل")), 30000)
+        assertTrue("the failed row is gone before the tap", retry != null)
+        retry!!.click()
+        Thread.sleep(9000)
+        assertEquals("one tap wrote a second row into the room", 1, countInRoom(base, text))
+        val gone = device.wait(Until.gone(By.textContains("لم تُرسل")), 30000)
+        shot(if (gone) "40-retry-once-one-row" else "fail-retry-once-one-row")
+        assertTrue("the retry left the row marked as failed", gone)
+    }
+
+    /** The same POST the app makes, from the test, so the room holds the copy a lost answer left. */
+    private fun postAsTheApp(base: String, text: String): Int {
+        val thread = com.thomas0maged.relay.data.RelayLink.thread(ctx)
+        val payload = org.json.JSONObject().put("body", text).put("model", "instinct")
+            .put("quote_id", org.json.JSONObject.NULL)
+        if (thread.isNotBlank()) payload.put("thread", thread)
+        val c = java.net.URL(com.thomas0maged.relay.data.joinPath(base, "api/send")).openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("content-type", "application/json; charset=utf-8")
+        c.connectTimeout = 15000
+        c.readTimeout = 60000
+        c.outputStream.use { it.write(payload.toString().toByteArray()) }
+        val code = c.responseCode
+        (if (code in 200..299) c.inputStream else c.errorStream)?.close()
+        c.disconnect()
+        return code
+    }
+
+    /** How many outbound rows in the room carry exactly this text. */
+    private fun countInRoom(base: String, text: String): Int {
+        var best = -1
+        for (attempt in 0 until 10) {
+            val body = try {
+                val c = java.net.URL(com.thomas0maged.relay.data.joinPath(base, "api/messages")).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 15000
+                c.readTimeout = 30000
+                val out = (if (c.responseCode in 200..299) c.inputStream else c.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                c.disconnect()
+                out
+            } catch (e: Exception) { "" }
+            val n = try {
+                val arr = org.json.JSONObject(body).optJSONArray("messages")
+                var count = 0
+                if (arr != null) for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    if (o.optString("direction") == "out" && o.optString("body").trim() == text.trim()) count++
+                }
+                count
+            } catch (e: Exception) { -1 }
+            if (n >= 0) best = n
+            if (best >= 2) return best
+            if (attempt == 9) return best
+            Thread.sleep(2000)
+        }
+        return best
+    }
+
+    /**
      * The worker's own body never reaches his screen. Run 48972839914 (360dp job, 12:38) drew
      * `HTTP 400 {"error":"bad thread","detail":"..."}` in red under the bubble, which reads as a
      * broken app in a language he does not read. What is left is the news a person can act on, and
