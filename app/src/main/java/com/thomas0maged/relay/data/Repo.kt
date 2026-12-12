@@ -133,7 +133,12 @@ open class Repo(context: Context) {
                     remote.any { r -> r.isOut && r.body == p.body && closeEnough(r.createdAt, p.createdAt, 60_000L) }
                 if (landed) {
                     byWords++
-                    store.delete(p.id)
+                    // The worker keeps the row under the id the phone sent it, so the row just
+                    // upserted from the room IS this message. Deleting it here deleted the room's
+                    // own copy: run 49021937287 logged "reconciled by words=1" after each send and
+                    // still ended with STORE copies=0 and nothing on screen. A row the room does
+                    // not carry is the only one this may remove.
+                    if (remote.none { it.id == p.id }) store.delete(p.id)
                 }
             }
             if (byWords > 0) android.util.Log.i("I+", "reconciled by words=" + byWords)
