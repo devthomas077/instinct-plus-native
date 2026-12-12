@@ -79,6 +79,7 @@ grep -E "OK \(1 test\)|FAILURES|AssertionError" instrumentation.txt || true
 # Both ways of failing count: the stream says a test failed, or the command itself failed.
 if smoke_failed instrumentation.txt; then
   echo "smoke $NAME failed on the device - see instrumentation.txt"
+  grep -m 3 -E "AssertionError|INSTRUMENTATION_STATUS: stack=" instrumentation.txt || true
   exit 1
 fi
 if [ "$code" != "0" ]; then

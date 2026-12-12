@@ -190,14 +190,24 @@ grep -o "EDGE d=[0-9]* edge=[0-9a-f]* page=[0-9a-f]*" logcat.txt 2>/dev/null | t
 done || true
 # The walks that check the app refuses a bad token call the same endpoints and get the same 401 on
 # purpose. Counted apart so nobody reads a deliberate refusal as a failure.
-bad=$(grep -c "http 401 url=.*api/send" logcat.txt 2>/dev/null || true)
-echo "::notice::EXPECTED-401 send=${bad:-0}"
+# It counts refused requests, not sends: the walks that check the app refuses a bad token get a 401
+# on purpose, and the number here is how many of those there were. The old name said "send", which
+# is a different number, so anyone reading the page could not tell what it measured.
+refused=$(grep -cE "http 401 url=.*api/(send|reply_status|messages|read)" logcat.txt 2>/dev/null || true)
+echo "::notice::REFUSED-ON-PURPOSE requests401=${refused:-0}"
 # How many local rows were reconciled by their words rather than by an id. It is the measure of how
 # often the server gave the phone nothing to match on, so it belongs on the run page.
-words=$(grep -o "reconciled by words=[0-9]*" logcat.txt 2>/dev/null | tail -1 | sed 's/.*=//')
+# `|| true` on the substitution: a grep that finds nothing exits 1, and under `set -e` that ends
+# the script - the same way the MINISKIN line did, and it took three green tests down with it.
+words=$(grep -o "reconciled by words=[0-9]*" logcat.txt 2>/dev/null | tail -1 | sed 's/.*=//' || true)
 echo "::notice::RECONCILED words=${words:-0}"
+# Three numbers, not one: a send the user asked for and a send the queue retried on its own are
+# different defects, and the run page carries this script's output rather than logcat, so the split
+# has to be printed here or it cannot be measured from the page at all.
 sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
-echo "::notice::SENDS ${sends:-0}"
+viai=$(grep -c "send attempt .* via=instinct" logcat.txt 2>/dev/null || true)
+viaf=$(grep -c "send attempt .* via=flush" logcat.txt 2>/dev/null || true)
+echo "::notice::SENDS total=${sends:-0} instinct=${viai:-0} flush=${viaf:-0}"
 grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do
   echo "::notice::$st"
 done || true
@@ -224,6 +234,9 @@ done || true
 # tell apart from a defect gets ignored.
 if grep -qE "INSTRUMENTATION_STATUS_CODE: -([0-2]|[5-9])|FAILURES!!!" instrumentation.txt; then
   echo "walk $NAME failed - see instrumentation.txt"
+  # The sentence that says what broke, in the job's own log: a red job whose reason only exists in
+  # a downloaded file is a job nobody can read (run 49013881587's tonight-skins).
+  grep -m 3 -E "AssertionError|INSTRUMENTATION_STATUS: stack=" instrumentation.txt || true
   exit 1
 fi
 echo "walk $NAME finished"
