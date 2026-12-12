@@ -2013,6 +2013,32 @@ class WalkTest {
      * closes the menu and leaves the app standing. What happens inside Gmail and Drive is a fact
      * about his phone, not about this walk, and the report says so.
      */
+    /**
+     * What the three share rows actually build, measured on the device: no Gmail and no Drive are
+     * installed here, so the rows cannot open them, but the intent each one would send can be read.
+     * This is the positive path as far as it can be measured without those apps; what happens
+     * inside Gmail or Drive after they receive it is not measured and is not claimed.
+     */
+    @Test
+    fun theShareRowsBuildTheIntentTheyName() {
+        val text = "السطر الأول\nالسطر التاني"
+        val mail = com.thomas0maged.relay.ui.mailIntent(text)
+        assertEquals("mail row action", android.content.Intent.ACTION_SENDTO, mail.action)
+        assertEquals("mail row data", "mailto:", mail.data.toString())
+        assertEquals("mail row subject", "السطر الأول", mail.getStringExtra(android.content.Intent.EXTRA_SUBJECT))
+        assertEquals("mail row body", text, mail.getStringExtra(android.content.Intent.EXTRA_TEXT))
+        assertTrue("the mail row names no package, so it goes to whichever mail app answers", mail.`package` == null)
+
+        val docs = com.thomas0maged.relay.ui.docsIntent(text)
+        assertEquals("documents row action", android.content.Intent.ACTION_SEND, docs.action)
+        assertEquals("documents row package", "com.google.android.apps.docs", docs.`package`)
+        assertEquals("documents row body", text, docs.getStringExtra(android.content.Intent.EXTRA_TEXT))
+
+        val share = com.thomas0maged.relay.ui.shareIntent(text)
+        assertEquals("share row action", android.content.Intent.ACTION_SEND, share.action)
+        assertTrue("the share row targets no app: the chooser decides", share.`package` == null)
+    }
+
     @Test
     fun messageMenuActionsDoWhatTheySay() {
         ensureChat()

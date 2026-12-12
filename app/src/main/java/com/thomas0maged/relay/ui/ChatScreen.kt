@@ -2199,14 +2199,29 @@ internal fun stamp(ts: String, lang: String): String {
 }
 
 /** Opens the phone's mail app with the text already in a new message; it is never sent here. */
+internal fun mailIntent(text: String): android.content.Intent =
+    android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+        data = android.net.Uri.parse("mailto:")
+        putExtra(android.content.Intent.EXTRA_SUBJECT, text.lineSequence().firstOrNull()?.take(70) ?: "")
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+
+internal fun docsIntent(text: String): android.content.Intent =
+    android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+        setPackage("com.google.android.apps.docs")
+    }
+
+internal fun shareIntent(text: String): android.content.Intent =
+    android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+
 private fun mailDraft(ctx: android.content.Context, text: String): Boolean {
     return try {
-        val i = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-            data = android.net.Uri.parse("mailto:")
-            putExtra(android.content.Intent.EXTRA_SUBJECT, text.lineSequence().firstOrNull()?.take(70) ?: "")
-            putExtra(android.content.Intent.EXTRA_TEXT, text)
-        }
-        ctx.startActivity(i)
+        ctx.startActivity(mailIntent(text))
         true
     } catch (e: Exception) {
         // No mail app: say so. Falling back to a share sheet is how a row called «share to mail»
@@ -2218,12 +2233,7 @@ private fun mailDraft(ctx: android.content.Context, text: String): Boolean {
 /** Hands the text to the Drive app so he can keep it as a doc; the chooser is the fallback. */
 private fun docsDraft(ctx: android.content.Context, text: String): Boolean {
     return try {
-        val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, text)
-            setPackage("com.google.android.apps.docs")
-        }
-        ctx.startActivity(i)
+        ctx.startActivity(docsIntent(text))
         true
     } catch (e: Exception) {
         false
@@ -2240,11 +2250,7 @@ private fun copyText(ctx: android.content.Context, text: String) {
 
 private fun shareText(ctx: android.content.Context, text: String) {
     try {
-        val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, text)
-        }
-        ctx.startActivity(android.content.Intent.createChooser(i, null))
+        ctx.startActivity(android.content.Intent.createChooser(shareIntent(text), null))
     } catch (e: Exception) {
     }
 }
