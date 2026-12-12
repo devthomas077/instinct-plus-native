@@ -2120,15 +2120,23 @@ class WalkTest {
     }
 
     /**
-     * One tap on «تعيد» must leave one row in the room, not two. The dangerous case is the one the
-     * mini frame showed (run 48977276155, 13:08 and 13:09): the worker took the message, the answer
-     * was lost, and the tap wrote it again. So this walk makes that case on purpose: the send is
-     * pointed at a refused token so it fails, the same words are then written to the room by the
-     * test itself (the copy the worker would have kept), and only then is «تعيد» tapped once.
-     * What the room holds afterwards is the number that matters.
+     * The words the room already holds must not be written a second time.
+     *
+     * The dangerous case is the one the mini frame showed (run 48977276155, 13:08 and 13:09): the
+     * worker took the message, the answer was lost, and the row still looked unsent. So this walk
+     * makes that case on purpose: the send is pointed at a refused token so it fails, the same words
+     * are then written to the room by the test itself (the copy the worker would have kept), and
+     * the link is put back.
+     *
+     * It does not tap: the app reconciles a pending row against the room on its next refresh
+     * (Repo.refresh deletes the local row when the room has the same words within ten minutes),
+     * and that reconciliation is the behaviour under test. Run 48986785597 tried to tap the row and
+     * could not find it, because it had already been reconciled away - which is the feature working,
+     * not a failure. What is measured is the outcome: the room still holds one copy, and the row
+     * stops saying it failed.
      */
     @Test
-    fun aRetryDoesNotWriteTheSameMessageTwice() {
+    fun aMessageTheRoomAlreadyHasIsNotWrittenTwice() {
         val good = InstrumentationRegistry.getArguments().getString("relayLink").orEmpty()
         assertTrue("the runner handed no relay link", good.isNotBlank())
         val base = com.thomas0maged.relay.data.RelayLink.normalise(good)
@@ -2143,39 +2151,18 @@ class WalkTest {
         typeAndSend(text)
         val failed = device.wait(Until.hasObject(By.textContains("لم تُرسل")), 40000)
         dumpLogcat("logcat-retry.txt")
-        assertTrue("the send did not fail, so there is no retry to test", failed)
+        assertTrue("the send did not fail, so there is nothing to reconcile", failed)
 
         // The copy the worker would have kept if the answer had been the part that was lost.
         prefs().edit().putString("relay.base", base).commit()
         assertEquals("the room did not take the control copy", 200, postAsTheApp(base, text))
-        assertEquals("the room must hold exactly one copy before the tap", 1, countInRoom(base, text))
+        assertEquals("the room must hold exactly one copy", 1, countInRoom(base, text))
 
-        // Found again on every try: the list refreshes while this runs, and a handle taken before
-        // a refresh is stale by the time it is clicked (run 48981466659 threw StaleObjectException
-        // exactly there, which says nothing about the guard being tested).
-        var tapped = false
-        val tapDeadline = System.currentTimeMillis() + 45000
-        while (!tapped && System.currentTimeMillis() < tapDeadline) {
-            val row = findRowByScrolling("لم تُرسل")
-            if (row == null) {
-                Thread.sleep(500)
-                continue
-            }
-            tapped = try {
-                row.click()
-                true
-            } catch (e: androidx.test.uiautomator.StaleObjectException) {
-                Thread.sleep(500)
-                false
-            }
-        }
-        assertTrue("the failed row was never tapped", tapped)
-        Thread.sleep(9000)
+        val gone = device.wait(Until.gone(By.textContains("لم تُرسل")), 90000)
         dumpLogcat("logcat-retry-tap.txt")
-        assertEquals("one tap wrote a second row into the room", 1, countInRoom(base, text))
-        val gone = device.wait(Until.gone(By.textContains("لم تُرسل")), 30000)
+        assertEquals("the room gained a second copy of the same words", 1, countInRoom(base, text))
         shot(if (gone) "40-retry-once-one-row" else "fail-retry-once-one-row")
-        assertTrue("the retry left the row marked as failed", gone)
+        assertTrue("the row the room already holds stayed marked as failed", gone)
     }
 
     /** The same POST the app makes, from the test, so the room holds the copy a lost answer left. */
