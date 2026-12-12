@@ -1608,8 +1608,11 @@ class WalkTest {
         // (run 48787166908, where the 360dp job failed this line).
         // «رجوع» lives in the fixed header, so scrollToTop("رجوع") returned at once and the list
         // never moved: the search then started wherever the dumps had left it, past the picker.
-        // The skin row is the first row of this group's list, so it can only be visible at the top.
-        scrollToTop("Look")
+        // The group's own first row starts the list, so being at the top is what makes it visible.
+        // Found by tag: «Look» is «الشكل» now, and a marker that is a word is a marker that a
+        // translation can take away (this line was written with the English word and would have
+        // gone red in the next run).
+        scrollToTopTag("settings.body.1")
         val picker = scrollToText("الصوت اللي بيقرا", 40000)
         // Found is not the same as in the picture. The fixed header covers the top of the list, so
         // a title whose bounds are inside the display can still be behind it, and the frame shows
@@ -1834,6 +1837,23 @@ class WalkTest {
                 "a row outside the list keeps one place in every tab",
             firstGroup != null && firstGroup == lockAfter
         )
+    }
+
+    /** [fullyVisible], for a row found by its tag: the marker is a handle, not a word. */
+    private fun fullyVisibleTag(tag: String): Boolean {
+        val node = tagNode(tag) ?: return false
+        val b = try { node.visibleBounds } catch (e: Throwable) { return false }
+        // UiObject2 exposes the clipped rect only, so a row at the top of the list with its whole
+        // height on screen is what "at the top" means here: the group's own body starts the list.
+        return b.width() > 0 && b.height() > 0 && b.top >= 0
+    }
+
+    /** Back to the top of a settings group, found by tag. */
+    private fun scrollToTopTag(tag: String, tries: Int = 18) {
+        for (i in 0 until tries) {
+            if (fullyVisibleTag(tag)) return
+            smallSwipeDown()
+        }
     }
 
     /** The node carrying this test tag, or null. The tags are resource ids: see SettingsScreen. */
