@@ -417,6 +417,7 @@ open class Repo(context: Context) {
         // automatic flush from writing it twice when the network comes back.
         if (m.state == "queued" && alreadyOnServer(m.body, m.createdAt)) {
             android.util.Log.w("I+", "queued row " + m.id + " is already in the room, adopted instead of sent again")
+            android.util.Log.i("I+", "dup blocked by=flush id=" + m.id)
             withContext(Dispatchers.IO) {
                 store.delete(m.id)
                 publish()
@@ -568,6 +569,7 @@ open class Repo(context: Context) {
         val row = withContext(Dispatchers.IO) { store.all().firstOrNull { it.id == id } }
         if (row != null && alreadyOnServer(row.body, row.createdAt)) {
             android.util.Log.w("I+", "retry " + id + ": already in the room, adopted instead of sent again")
+            android.util.Log.i("I+", "dup blocked by=retry id=" + id)
             withContext(Dispatchers.IO) {
                 store.delete(id)
                 publish()

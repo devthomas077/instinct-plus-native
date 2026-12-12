@@ -129,6 +129,12 @@ adb logcat -d > logcat.txt || true
 grep -o "gles fps=[0-9.]* frames=[0-9]* windowS=[0-9.]* lastWallMs=[0-9.]* lastCpuMs=[0-9.]*" logcat.txt 2>/dev/null | head -6 | while read -r gles; do
   echo "::notice::MAQAR $gles"
 done || true
+# How many writes the duplicate guard stopped, on the run page. The guard covers a race (a tap
+# before the next refresh reconciles the row), so no deterministic test can reach it: a counter
+# that stays at zero across runs is the evidence that refresh() alone is enough and the guard can
+# go, and one that moves is the evidence it has a real case.
+dups=$(grep -c "dup blocked by=" logcat.txt 2>/dev/null || true)
+echo "::notice::DUPBLOCKED ${dups:-0}"
 # The box count and the driver's own name, on the run page next to the fps. A box count that only
 # exists inside a downloaded artifact is a number one person can read and everyone else has to
 # trust; the renderer string is the difference between "the emulator is swiftshader" as a setting
