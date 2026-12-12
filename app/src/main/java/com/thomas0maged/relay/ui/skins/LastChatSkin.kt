@@ -64,6 +64,7 @@ private object LastChat {
     val Accent = Color(0xFF4F8EF7)
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun LastChatSkinScreen(
     vm: ChatViewModel,

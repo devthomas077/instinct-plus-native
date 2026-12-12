@@ -67,6 +67,7 @@ private object MiniChat {
 /** "14:32" from a stored timestamp, or "" when there is nothing worth showing. */
 private fun miniTime(iso: String?): String = localClock(iso)
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun MiniChatSkinScreen(
     vm: ChatViewModel,
