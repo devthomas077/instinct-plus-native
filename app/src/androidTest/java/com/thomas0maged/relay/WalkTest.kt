@@ -344,7 +344,10 @@ class WalkTest {
 
     private fun dumpLogcat(name: String) {
         try {
-            val pfd = instr.uiAutomation.executeShellCommand("logcat -d -t 4000 -s I+")
+            // The window has to be wide: the emulator writes thousands of GL and ONNX lines between
+            // the send and this dump, and -t 4000 cut the `http 200 .../api/send` line out of run
+            // 48983924189 while leaving the row itself on screen.
+            val pfd = instr.uiAutomation.executeShellCommand("logcat -d -t 20000 -s I+")
             val bytes = java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
             val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
             File(dir, name).writeBytes(bytes)
@@ -1585,6 +1588,9 @@ class WalkTest {
         netOn()
         Thread.sleep(3000)
         typeAndSend("فحص سكين ميني شات")
+        // Taken here, while the send is the newest thing in the log, so its status line is in the
+        // file even if the retry loop below runs for another minute.
+        dumpLogcat("logcat-send.txt")
         // A frame that shows "not sent" reads as a broken app, so the walk does not photograph one:
         // it waits for the row to be really gone out, taps the app's own retry if it did not, and
         // only then gives the reply time to land.
