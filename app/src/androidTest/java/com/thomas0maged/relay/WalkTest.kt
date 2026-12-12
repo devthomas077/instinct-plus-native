@@ -2045,6 +2045,54 @@ class WalkTest {
      * inside Gmail or Drive after they receive it is not measured and is not claimed.
      */
     /**
+     * The signal that used to live only under the newest row. Four of the five rows a database
+     * count called unanswered in his room have their answer sitting right under them (their state
+     * still says `picked_up` because those old replies carry no link back), so the rule reads the
+     * answer's position as well as the state.
+     */
+    @Test
+    fun aRowThatWaitsForAnAnswerKeepsItsSignal() {
+        val now = 1_700_000_000_000L
+        fun iso(agoMs: Long): String {
+            val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+            f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            return f.format(java.util.Date(now - agoMs))
+        }
+        fun out(id: String, agoMs: Long, state: String? = "sent") =
+            com.thomas0maged.relay.data.Msg(id, "out", "سؤال", iso(agoMs), state)
+        fun reply(id: String, agoMs: Long) =
+            com.thomas0maged.relay.data.Msg(id, "in", "رد", iso(agoMs), null)
+
+        val older = com.thomas0maged.relay.ui.rowsWithoutReply(
+            listOf(out("a", 600_000), out("b", 300_000), reply("r", 290_000)), now
+        )
+        assertTrue("the older unanswered row lost its signal", "a" in older)
+        assertTrue("a row that has its answer must not carry the signal", "b" !in older)
+
+        assertTrue(
+            "a row with its answer under it was marked anyway",
+            com.thomas0maged.relay.ui.rowsWithoutReply(listOf(out("c", 600_000), reply("r2", 590_000)), now).isEmpty()
+        )
+
+        val many = (1..25).map { out("m$it", 100_000L + it) }
+        assertEquals(
+            "the cap is not the last twenty outbound rows",
+            20, com.thomas0maged.relay.ui.rowsWithoutReply(many, now).size
+        )
+
+        assertTrue(
+            "a row that was just sent is not waiting for anything yet",
+            com.thomas0maged.relay.ui.rowsWithoutReply(listOf(out("d", 10_000)), now).isEmpty()
+        )
+        assertTrue(
+            "a row still in the queue is not waiting for an answer",
+            com.thomas0maged.relay.ui.rowsWithoutReply(
+                listOf(com.thomas0maged.relay.data.Msg("e", "out", "سؤال", iso(600_000), "sending", pending = true)), now
+            ).isEmpty()
+        )
+    }
+
+    /**
      * One tap on «تعيد» must leave one row in the room, not two. The dangerous case is the one the
      * mini frame showed (run 48977276155, 13:08 and 13:09): the worker took the message, the answer
      * was lost, and the tap wrote it again. So this walk makes that case on purpose: the send is

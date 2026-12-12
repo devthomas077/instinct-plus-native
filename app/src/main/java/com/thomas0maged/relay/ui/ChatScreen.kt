@@ -893,6 +893,7 @@ fun ChatScreen(
                     // Stable keys: without them Compose reuses a slot for a different message
                     // when the list shifts, and a frame can show the old and the new text drawn
                     // over each other (seen in the walk as overlapping lines in one bubble).
+                    val noReplyIds = rowsWithoutReply(rows.filterIsInstance<Msg>(), clock)
                     items(rows.size, key = { i ->
                         when (val r = rows[i]) {
                             is String -> "sep:" + r + ":" + i
@@ -915,6 +916,7 @@ fun ChatScreen(
                                         onLongPress = { vm.select(m) },
                                         fileUrl = { id -> vm.fileUrl(id) },
                                         isLast = i == rows.lastIndex,
+                                        noReply = m.id in noReplyIds,
                                         showModel = !m.isOut && !m.model.isNullOrBlank() &&
                                             (before == null || before != m.model),
                                         onPick = { vm.resend(it) }
@@ -2292,6 +2294,42 @@ private val ANSWERED_STATES = setOf("answered", "seen", "read", "ok", "delivered
 private fun isAnswered(state: String?): Boolean =
     state == null || state.lowercase() in ANSWERED_STATES
 
+/**
+ * The rows that should carry «مفيش رد من السيرفر — دوس تعيد».
+ *
+ * It used to be the newest row only, so a message the worker accepted and never answered lost its
+ * signal the moment he sent anything after it: nothing on screen, forever. Now any outbound row can
+ * carry it, within the last [cap] of them, because a red note under every old message reads as a
+ * broken app.
+ *
+ * A row counts as answered when the server says so, or when a reply sits between it and the next
+ * message he sent. The second half is not decoration: the old replies in his room carry no link
+ * back (quote_id was dropped on that path until 571l), so their questions still read `picked_up`.
+ * Judging by state alone would put «مفيش رد» directly above the answer it is denying, and four of
+ * the five rows a database count called unanswered have their answer sitting right under them.
+ */
+internal fun rowsWithoutReply(rows: List<Msg>, now: Long, cap: Int = 20): Set<String> {
+    val msgs = rows
+    val outRows = msgs.filter { it.isOut }
+    val window = outRows.takeLast(cap).map { it.id }.toSet()
+    val marked = LinkedHashSet<String>()
+    for (i in msgs.indices) {
+        val m = msgs[i]
+        if (!m.isOut || m.id !in window) continue
+        if (m.pending || m.failed || isAnswered(m.state)) continue
+        if (ageMs(m.createdAt, now) < 45_000L) continue
+        var answered = false
+        var j = i + 1
+        while (j < msgs.size && !msgs[j].isOut) {
+            if (!msgs[j].isOut && msgs[j].body.isNotBlank()) answered = true
+            j++
+        }
+        if (answered) continue
+        marked.add(m.id)
+    }
+    return marked
+}
+
 private fun ageMs(iso: String?, now: Long): Long {
     if (iso.isNullOrBlank() || iso.length < 19) return 0L
     return try {
@@ -2329,13 +2367,15 @@ private fun Message(
     onLongPress: () -> Unit,
     fileUrl: (String) -> String,
     isLast: Boolean = false,
+    noReply: Boolean = false,
     showModel: Boolean = true,
     onPick: (String) -> Unit = {}
 ) {
     val out = m.isOut
-    // One line, under the newest message only: the same red note under every old row reads
-    // like the app is broken everywhere.
-    val quiet = isLast && out && !m.pending && !m.failed && !isAnswered(m.state) && ageMs(m.createdAt, now) >= 45000L
+    // Decided by the caller over the whole list (rowsWithoutReply), not from this row alone: the
+    // same red note under every old row reads like the app is broken everywhere, and the newest
+    // row is not the only one that can be waiting for an answer it will never get.
+    val quiet = noReply
     // The bubble follows the language of its own words: Arabic starts on the right even when
     // the app around it is in English, and the other way round.
     val rtl = isArabicText(m.body)
