@@ -122,6 +122,12 @@ class AgentLoop(
         history: List<Turn> = emptyList()
     ): AgentResult {
         val offered = tools.keys
+        // THE TRANSCRIPT IS A CONTRACT WITH THE SERVER. When text on api/chat_stream is an agent
+        // prompt, the worker keeps what comes after the LAST "\nUser: " as the person's own words
+        // and stores that as the message. So the marker below (the `transcript.append("\nUser: ")`
+        // near the end of this method) must not change shape, and no other "\nUser: " may be added
+        // anywhere in this transcript: either change would make every row store the wrong text
+        // silently, with nothing on screen to show it. Tell the server side first if it must move.
         val transcript = StringBuilder()
         transcript.append(AgentEnvelope.systemPrompt(offered, descriptions, replyLanguage))
         transcript.append("\nThe date and time on his phone right now: ").append(now()).append('\n')
@@ -135,6 +141,7 @@ class AgentLoop(
                     .append(t.text.take(HISTORY_CHARS)).append('\n')
             }
         }
+        // The last "\nUser: " in the transcript: the worker splits on it. See the note above.
         transcript.append("\nUser: ").append(question)
         val steps = ArrayList<AgentStep>()
         var corrected = false
