@@ -1769,7 +1769,13 @@ class WalkTest {
         )
         netOn()
         Thread.sleep(3000)
-        typeAndSend("فحص سكين ميني شات")
+        // The text is unique to this run. It used to be the same sentence every run, and the room
+        // keeps what it is given: run 49003700739's store held 31 rows carrying that exact line,
+        // all of them server rows, while the job made exactly one send. A count over a shared room
+        // has to be tied to this run's window, or it counts the room's history and calls it a
+        // duplicate (main's correction, 12 Dec). The stamp is the window, and it is also the text.
+        val stamp = java.text.SimpleDateFormat("MMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+        val line = "فحص سكين ميني شات " + stamp
         // Taken here, while the send is the newest thing in the log, so its status line is in the
         // file even if the retry loop below runs for another minute.
         dumpLogcat("logcat-send.txt")
@@ -1798,8 +1804,8 @@ class WalkTest {
         // that measures absence does not measure count. Both numbers go to the run page, so the
         // question "how many taps made four copies" is answered by a measurement, not by reading
         // the loop.
-        logStoreCopies("فحص سكين ميني شات")
-        val copies = copiesOnScreen("فحص سكين ميني شات")
+        logStoreCopies(line)
+        val copies = copiesOnScreen(line)
         android.util.Log.i("I+", "MINISKIN taps=" + retryTaps + " copies=" + copies)
         assertEquals("the same message is on screen more than once", 1, copies)
         shot("38-skin-miniichat")
