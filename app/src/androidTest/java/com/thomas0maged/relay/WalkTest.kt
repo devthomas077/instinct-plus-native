@@ -1803,6 +1803,11 @@ class WalkTest {
         // duplicate (main's correction, 12 Dec). The stamp is the window, and it is also the text.
         val stamp = java.text.SimpleDateFormat("MMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
         val line = "فحص سكين ميني شات " + stamp
+        // The count needs a message that was really sent. This test counted a line it never typed:
+        // the send lived only in eachSkinShowsItsChatOnThisScreen, so the stamp below belonged to
+        // nothing and the count came back 0 in every run (49021937287, 49023510923). That zero was
+        // read as a lost message twice. The send goes here, the retry loop follows it, then the count.
+        typeAndSend(line)
         // Taken here, while the send is the newest thing in the log, so its status line is in the
         // file even if the retry loop below runs for another minute.
         dumpLogcat("logcat-send.txt")
