@@ -130,6 +130,7 @@ import java.util.TimeZone
  */
 private const val MARKDOWN_RENDERER = false
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ChatScreen(
     vm: ChatViewModel,
