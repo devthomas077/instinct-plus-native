@@ -1782,13 +1782,26 @@ class WalkTest {
         // that has scrolled away, so presence alone would pass on a row that is inside the list.
         val lock = "قفل التطبيق"
         assertTrue("«$lock» is not drawn at the bottom of the settings screen", assertOnScreen(lock, lock))
-        val before = lockBounds(lock)
+        // The scroll has to happen in a group whose list is longer than the screen, or the check
+        // proves nothing: the last group's rows fit, so three swipes there moved nothing and a row
+        // inside the list would have passed too. Run 48957935235's frames say so - 16-settings-3 and
+        // 16-settings-lock came out byte-identical. «الشكل والصوت» carries the fonts and the voice
+        // and runs well past the fold, so it can scroll.
+        tap(settingsTabs[1])
+        Thread.sleep(800)
+        val rowBefore = lockBounds("Look")
+        val lockBefore = lockBounds(lock)
         repeat(3) { swipeUp() }
         Thread.sleep(600)
-        val after = lockBounds(lock)
+        val rowAfter = lockBounds("Look")
+        val lockAfter = lockBounds(lock)
         assertTrue(
-            "«$lock» moved when the list scrolled (" + before + " -> " + after + "), so it is inside the list",
-            before != null && before == after
+            "the list did not scroll, so nothing here is a proof: «Look» stayed at " + rowBefore,
+            rowBefore != null && rowAfter != rowBefore
+        )
+        assertTrue(
+            "«$lock» moved with the list (" + lockBefore + " -> " + lockAfter + "), so it is inside it",
+            lockBefore != null && lockBefore == lockAfter
         )
         shot("16-settings-lock")
         // And it is not a property of one group: it holds its place in the first one as well.
@@ -1797,7 +1810,7 @@ class WalkTest {
         assertTrue("«$lock» is missing while the first group is open", assertOnScreen(lock, lock))
         val firstGroup = lockBounds(lock)
         assertTrue(
-            "«$lock» sits somewhere else in the first group (" + firstGroup + " vs " + after + "): " +
+            "«$lock» sits somewhere else in the first group (" + firstGroup + " vs " + lockAfter + "): " +
                 "a row outside the list keeps one place in every tab",
             firstGroup != null && firstGroup == after
         )
