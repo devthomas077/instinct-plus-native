@@ -1,0 +1,7 @@
+#!/bin/sh
+# The three things that cost three runs tonight, refused before the push instead of after it.
+# Enable once per clone: git config core.hooksPath .githooks
+python3 ci/check-workflows.py || {
+  echo "pre-push: the checks above are the reason the push is refused, not a warning"
+  exit 1
+}
