@@ -1768,12 +1768,14 @@ class WalkTest {
                 Thread.sleep(800)
             }
             val row = settingsTabRow[i]
+            val drawn = waitForOnScreen(row, 12000)
+            // The frame is taken before the assertion, so a red here still leaves the picture.
+            shot("16-settings-" + (i + 1))
             assertTrue(
                 "the group «$label» is open but its first row «$row» is not drawn; on screen: " +
                     textNodes(1).take(25).joinToString(" | "),
-                assertOnScreen(row, row)
+                drawn
             )
-            shot("16-settings-" + (i + 1))
         }
 
         // 3. The red row at the bottom is outside every group: it is drawn while a group is open,
@@ -1781,14 +1783,18 @@ class WalkTest {
         // a row pinned under the list keeps its place. Bounds, not presence: the tree keeps a row
         // that has scrolled away, so presence alone would pass on a row that is inside the list.
         val lock = "قفل التطبيق"
-        assertTrue("«$lock» is not drawn at the bottom of the settings screen", assertOnScreen(lock, lock))
+        assertTrue("«$lock» is not drawn at the bottom of the settings screen", waitForOnScreen(lock, 12000))
         // The scroll has to happen in a group whose list is longer than the screen, or the check
         // proves nothing: the last group's rows fit, so three swipes there moved nothing and a row
         // inside the list would have passed too. Run 48957935235's frames say so - 16-settings-3 and
         // 16-settings-lock came out byte-identical. «الشكل والصوت» carries the fonts and the voice
         // and runs well past the fold, so it can scroll.
         tap(settingsTabs[1])
-        Thread.sleep(800)
+        assertTrue(
+            "«Look» is not on the screen after opening «" + settingsTabs[1] + "», so the scroll " +
+                "proof cannot start; on screen: " + textNodes(1).take(20).joinToString(" | "),
+            waitForOnScreen("Look", 12000)
+        )
         val rowBefore = lockBounds("Look")
         val lockBefore = lockBounds(lock)
         repeat(3) { swipeUp() }
@@ -1814,6 +1820,21 @@ class WalkTest {
                 "a row outside the list keeps one place in every tab",
             firstGroup != null && firstGroup == lockAfter
         )
+    }
+
+    /**
+     * [assertOnScreen], but it keeps looking for a while. The accessibility tree can come back
+     * empty for a moment after a tap: run 48960275214 failed on «Look» right after opening the
+     * second group, and the same frame's tree at the first visit had the row at y=512. Waiting is
+     * not a weaker check - a row that never draws still fails, with the screen's own text named.
+     */
+    private fun waitForOnScreen(text: String, ms: Long): Boolean {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            if (assertOnScreen(text, text)) return true
+            Thread.sleep(300)
+        }
+        return false
     }
 
     /** Where the row is on the display, or null when it is not drawn at all. */
