@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -109,17 +110,27 @@ fun MiniChatSkinScreen(
                 Text("No messages yet", color = dim, fontSize = 12.sp)
             }
         } else {
-            LazyColumn(
-                state = state,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(list, key = { it.id }) { m ->
-                    MiniRow(m = m, ink = ink, dim = dim, inBg = inBg, onRetry = { vm.retry(m.id) })
+            // The list's top edge used to slice whatever row sat under it: the first bubble came
+            // out as a flat grey band with its bottom half missing, which reads as a broken
+            // element rather than as a scrolled list. The fade ends on the page colour, so the
+            // edge is a gradient and the row underneath reads as continuing past it.
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(list, key = { it.id }) { m ->
+                        MiniRow(m = m, ink = ink, dim = dim, inBg = inBg, onRetry = { vm.retry(m.id) })
+                    }
                 }
+                Box(
+                    Modifier.fillMaxWidth().height(16.dp).align(Alignment.TopCenter)
+                        .background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f))))
+                )
             }
         }
 

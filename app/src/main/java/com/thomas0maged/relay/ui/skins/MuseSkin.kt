@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -114,17 +115,25 @@ fun MuseChatScreen(
                 Text("No messages yet", color = Muse.Secondary, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(
-                state = state,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(list, key = { it.id }) { m ->
-                    MuseBubble(m, dark = dark, brand = brand, aiBubble = aiBubble, ink = ink, onRetry = { vm.retry(m.id) })
+            // The fade, for the same reason as the other two looks: the row under the header was
+            // cut flat by the list's edge and read as a broken element.
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(list, key = { it.id }) { m ->
+                        MuseBubble(m, dark = dark, brand = brand, aiBubble = aiBubble, ink = ink, onRetry = { vm.retry(m.id) })
+                    }
                 }
+                Box(
+                    Modifier.fillMaxWidth().height(16.dp).align(Alignment.TopCenter)
+                        .background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f))))
+                )
             }
         }
 

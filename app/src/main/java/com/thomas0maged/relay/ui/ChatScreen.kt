@@ -2958,15 +2958,21 @@ private fun ModeRow(
                     )
                 }
             }
-            val fadeIn = if (rtl) listOf(Color.Transparent, Bg) else listOf(Bg, Color.Transparent)
-            val fadeOut = if (rtl) listOf(Bg, Color.Transparent) else listOf(Color.Transparent, Bg)
+            // The fade is a property of the screen edge, not of the reading direction: at the left
+            // edge the page colour is opaque and the content is transparent, at the right edge it
+            // is the other way round. Tying it to `rtl` put both gradients backwards in Arabic, so
+            // the modes row was sliced flat at both edges instead of fading into them - frame
+            // skin-classic-reply shows the chip after «Agent» cut by the screen edge. 28dp rather
+            // than 20dp so a whole chip label lands inside the gradient.
+            val fadeAtStart = listOf(Bg, Color.Transparent)
+            val fadeAtEnd = listOf(Color.Transparent, Bg)
             Box(
-                Modifier.align(Alignment.CenterStart).width(20.dp).fillMaxHeight()
-                    .background(Brush.horizontalGradient(fadeIn))
+                Modifier.align(Alignment.CenterStart).width(28.dp).fillMaxHeight()
+                    .background(Brush.horizontalGradient(fadeAtStart))
             )
             Box(
-                Modifier.align(Alignment.CenterEnd).width(20.dp).fillMaxHeight()
-                    .background(Brush.horizontalGradient(fadeOut))
+                Modifier.align(Alignment.CenterEnd).width(28.dp).fillMaxHeight()
+                    .background(Brush.horizontalGradient(fadeAtEnd))
             )
         }
         val warn = effortWarning(effort, lang, model)

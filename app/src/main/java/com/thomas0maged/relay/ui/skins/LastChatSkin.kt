@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -102,9 +103,12 @@ fun LastChatSkinScreen(
                 Text("No messages yet", color = dim, fontSize = 13.sp)
             }
         } else {
+            // Same fade as the other two looks, for the same reason: a row cut flat by the list's
+            // top edge reads as a broken element, not as a scrolled list.
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = state,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp
                 ),
@@ -175,6 +179,11 @@ fun LastChatSkinScreen(
                         }
                     }
                 }
+            }
+                Box(
+                    Modifier.fillMaxWidth().height(16.dp).align(Alignment.TopCenter)
+                        .background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f))))
+                )
             }
         }
 

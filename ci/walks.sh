@@ -164,6 +164,11 @@ done || true
 grep -o "SCROLL notfound=[^ ]* steps=[0-9]* down=[a-z]* there=[a-z]*" logcat.txt 2>/dev/null | tail -1 | while read -r sc; do
   echo "::notice::$sc"
 done || true
+# The distance between the pixel at the edge of the modes row and the page colour behind it. Zero
+# is a fade that reached the edge; a chip's own colour is a row that was cut.
+grep -o "EDGE d=[0-9]* edge=[0-9a-f]* page=[0-9a-f]*" logcat.txt 2>/dev/null | tail -1 | while read -r ed; do
+  echo "::notice::$ed"
+done || true
 sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
 echo "::notice::SENDS ${sends:-0}"
 grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do

@@ -1687,6 +1687,42 @@ class WalkTest {
     }
 
     /**
+     * The modes row runs off the screen, and a chip sliced flat by the edge reads as a broken row.
+     * The fade is what makes the edge a gradient; this reads the pixel column at the very edge of
+     * the row and the chat background just above it. The same colour means the fade reached the
+     * edge; a chip's colour means the row was cut. Frame skin-classic-reply is the "before": the
+     * chip after «Agent» ended in a hard vertical line at x = width.
+     */
+    @Test
+    fun theModeRowFadesIntoTheEdgeInsteadOfBeingCut() {
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        waitFor("chat header", "☰", 60000)
+        hideKeyboard()
+        val bmp = shot("71-mode-row-edge")
+        val chip = device.findObject(By.text("Agent")) ?: device.findObject(By.text("أقصى"))
+        assertTrue("the modes row is not on screen, so its edge cannot be read", chip != null)
+        val r = chip!!.visibleBounds
+        val x = bmp.width - 3
+        val yEdge = (r.top + r.bottom) / 2
+        val yRef = (r.top - 40).coerceAtLeast(0)
+        val edge = bmp.getPixel(x, yEdge)
+        val page = bmp.getPixel(x, yRef)
+        val d = kotlin.math.abs(((edge shr 16) and 0xFF) - ((page shr 16) and 0xFF)) +
+            kotlin.math.abs(((edge shr 8) and 0xFF) - ((page shr 8) and 0xFF)) +
+            kotlin.math.abs((edge and 0xFF) - (page and 0xFF))
+        android.util.Log.i("I+", "EDGE d=" + d + " edge=" + Integer.toHexString(edge) + " page=" + Integer.toHexString(page))
+        assertTrue(
+            "the modes row is cut at the screen edge instead of fading into it (edge=" +
+                Integer.toHexString(edge) + " page=" + Integer.toHexString(page) + " d=" + d + ")",
+            d <= 24
+        )
+        prefs().edit().putString("ui.skin", "classic").commit()
+    }
+
+    /**
      * Each look in a real conversation, on whatever screen this job was given. The choice between
      * them was made from frames at 392.7dp because the walks all run on one emulator; the record
      * he asked for is the same three looks at his own 432dp. One message and its reply per skin,

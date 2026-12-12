@@ -156,7 +156,7 @@ jobs:
           - name: skins
             # aFreshInstallOpensOnTheMuseLook is the only test that can see the default: it clears
             # ui.skin and reads the skin's own tag off the tree.
-            methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology WalkTest#aFreshInstallOpensOnTheMuseLook"
+            methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology WalkTest#aFreshInstallOpensOnTheMuseLook WalkTest#theModeRowFadesIntoTheEdgeInsteadOfBeingCut"
           # 4. Settings end to end, and the theme picker inside it.
           # fontsPickerShowsTheFacesAndAMixedLine is out. It went red on :1641 (Tajawal), then on
           # :1634 (the mixed preview line), then on :1650 (Tajawal again) after the scroll helper was
