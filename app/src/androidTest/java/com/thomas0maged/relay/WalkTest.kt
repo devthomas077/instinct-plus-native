@@ -1501,14 +1501,31 @@ class WalkTest {
         val send = device.wait(Until.findObject(By.text("↑")), 10000)
         assertTrue("there is no send button", send != null)
         send!!.click()
-        // A tap that lands while the box is still settling is retried once.
-        if (!device.wait(Until.hasObject(By.textContains(text)), 8000)) {
+        // The check is "the box is empty and the words are somewhere else on screen", not "the
+        // words are on screen": the composer holds the text until the send lands, so a tap that
+        // missed still left a node carrying the words and the old check passed with nothing sent.
+        // That is how run 49013881587 reached its copies assert with SENDS=3 and an empty store:
+        // the message was still in the box (frame copies-*.xml shows no such row in the chat).
+        if (!waitUntilInChat(text, 20000)) {
             device.findObject(By.text("↑"))?.click()
         }
         assertTrue(
-            "the message never appeared in the chat: " + text,
-            device.wait(Until.hasObject(By.textContains(text)), 10000)
+            "the message never left the composer into the chat: " + text,
+            waitUntilInChat(text, 20000)
         )
+    }
+
+    /** True when no text field holds the words and something that is not a text field does. */
+    private fun waitUntilInChat(text: String, ms: Long): Boolean {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            val nodes = device.findObjects(By.textContains(text))
+            val inBox = nodes.any { it.className == "android.widget.EditText" }
+            val inChat = nodes.any { it.className != "android.widget.EditText" }
+            if (!inBox && inChat) return true
+            Thread.sleep(500)
+        }
+        return false
     }
 
     /**
@@ -1656,7 +1673,10 @@ class WalkTest {
         Regex("<node[^>]*>").findAll(xml).forEach { m ->
             val node = m.value
             val text = Regex("text=\"([^\"]*)\"").find(node)?.groupValues?.get(1)
-            if (text == line) {
+            // contains, not equals: the tree can carry the words with a zero-width mark or a
+            // newline the typed string did not have, and an exact match then counts nothing while
+            // the row is right there on the screen.
+            if (text != null && text.contains(line)) {
                 val bounds = Regex("bounds=\"([^\"]*)\"").find(node)?.groupValues?.get(1)
                 if (bounds != null) seen.add(bounds)
             }
