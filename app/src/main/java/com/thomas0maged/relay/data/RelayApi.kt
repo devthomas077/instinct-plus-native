@@ -388,6 +388,10 @@ class RelayApi(
             .build()
         client.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
+            // The code on the way through too, not only on the way out: "the message went out" and
+            // "HTTP 200" are not the same claim, and only the second one can be read back a month
+            // later. Writes only: a GET polls every few seconds and would bury the line.
+            android.util.Log.i("I+", "http " + r.code + " url=" + RelayLink.redact(at(path)))
             if (!r.isSuccessful) {
                 // The whole body, untruncated, so a run can prove what the wire actually said
                 // instead of arguing about it from a bubble. Redacted like every other log line.
