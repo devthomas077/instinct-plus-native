@@ -354,6 +354,10 @@ jobs:
         env:
           WALK_TOKEN: ${{ secrets.WALK_TOKEN }}
           WALK_THREAD: ${{ secrets.WALK_THREAD }}
+          # The emulator action runs a multi-line `script:` one line at a time, so the geometry is
+          # applied by ci/walks.sh from these two values instead of by an `if` written here.
+          WM_SIZE: ${{ matrix.wm }}
+          WM_DPI: ${{ matrix.dpi }}
         with:
           api-level: 34
           target: default
@@ -363,14 +367,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 4096
           ram-size: 4096
           cores: 2
-          script: |
-            if [ -n "${{ matrix.wm }}" ]; then
-              adb shell wm size ${{ matrix.wm }}
-              adb shell wm density ${{ matrix.dpi }}
-              adb shell wm size
-              adb shell wm density
-            fi
-            bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
+          script: bash ci/walks.sh ${{ matrix.name }} "${{ matrix.methods }}"
 
       - name: The emulator did not start, so nothing in this job is a product result
         if: steps.walk.outcome != 'success' && hashFiles('instrumentation.txt') == ''

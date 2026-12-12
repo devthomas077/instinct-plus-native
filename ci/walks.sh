@@ -23,6 +23,15 @@ for i in $(seq 1 120); do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
   sleep 2
 done
+# The geometry a job asks for, applied here rather than in the workflow's script block: the
+# emulator action runs a multi-line `script:` one line at a time, so an `if` written there arrives
+# at sh as its first line alone and dies with "expecting fi" (run 49006805820, all three jobs).
+if [ -n "${WM_SIZE:-}" ]; then
+  adb shell wm size "$WM_SIZE"
+  adb shell wm density "${WM_DPI:-400}"
+  adb shell wm size
+  adb shell wm density
+fi
 adb shell input keyevent 82 || true
 # A loaded runner makes System UI and the launcher ANR, and their dialog covers the app.
 adb shell settings put global hide_error_dialogs 1 || true
