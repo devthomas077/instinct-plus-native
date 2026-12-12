@@ -179,7 +179,7 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 placeholder = {
                     Text(
                         if (lang == "ar") {
-                            if (RelayLink.isSet(ctx)) "متسجل. الصق رابط جديد لتغييره" else "لسه مش متسجل"
+                            if (RelayLink.isSet(ctx)) "متسجل. الصق لينك جديد لتغييره" else "لسه مش متسجل"
                         } else {
                             if (RelayLink.isSet(ctx)) "\u2068Set. Paste a new one to change it.\u2069" else "Not set"
                         },
