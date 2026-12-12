@@ -34,8 +34,12 @@ import kotlin.math.tan
  * the same surface swapped frames it had not drawn. So the room is drawn the way the control was:
  * one program, one vertex buffer, no engine between the scene and the surface.
  *
- * The room itself is not described here. [boxSpecs] holds the 49 boxes, the grid and the camera,
- * and both renderers read that one list, so the room cannot drift between them.
+ * The room itself is not described here. [boxSpecs] holds the 83 boxes (72 opaque and 11
+ * see-through), the grid and the camera, and both renderers read that one list, so the room cannot
+ * drift between them. Those 83 boxes cost 13 draw calls a frame, not 83: the opaque ones go in one
+ * call, the mesh in one, and each of the 11 plates in its own because it carries its own alpha.
+ * The measured count is on the run page as MAQAR_BOXES, and it is the same 83 on a 1080-wide
+ * surface and a 480-wide one.
  */
 @Composable
 fun MaqarGles(
@@ -410,7 +414,7 @@ private class MaqarGlesGl(
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, meshVertices)
             }
             if (clearCount > 0) {
-                // One draw per plate, because each carries its own alpha. Forty-five small draws
+                // One draw per plate, because each carries its own alpha. Eleven small draws
                 // against one that ignored the alpha and painted the floor black is the right trade.
                 bindVbo(boxVbo)
                 GLES20.glEnable(GLES20.GL_BLEND)

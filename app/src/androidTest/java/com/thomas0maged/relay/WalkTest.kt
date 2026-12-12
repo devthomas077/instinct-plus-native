@@ -1598,6 +1598,36 @@ class WalkTest {
         prefs().edit().putString("ui.skin", "classic").commit()
     }
 
+    /**
+     * How many times one exact line is on screen, counted by distinct bounds so a parent node and
+     * the child that carries the same text are not counted as two copies. The tree is the tool
+     * that counts here, not a picture: a person reading a screenshot can miss the fifth row.
+     */
+    private fun copiesOnScreen(line: String): Int {
+        val dir = File(ctx.getExternalFilesDir(null), "shots")
+        val f = File(dir, "copies-" + System.currentTimeMillis() + ".xml")
+        try {
+            FileOutputStream(f).use { device.dumpWindowHierarchy(it) }
+        } catch (e: Exception) {
+            return -1
+        }
+        val xml = try {
+            f.readText()
+        } catch (e: Exception) {
+            return -1
+        }
+        val seen = HashSet<String>()
+        Regex("<node[^>]*>").findAll(xml).forEach { m ->
+            val node = m.value
+            val text = Regex("text=\"([^\"]*)\"").find(node)?.groupValues?.get(1)
+            if (text == line) {
+                val bounds = Regex("bounds=\"([^\"]*)\"").find(node)?.groupValues?.get(1)
+                if (bounds != null) seen.add(bounds)
+            }
+        }
+        return seen.size
+    }
+
     /** The fourth look, photographed with a message that went out and the answer that came back. */
     @Test
     fun miniChatSkinDrawsTheSameChat() {
@@ -1618,11 +1648,13 @@ class WalkTest {
         // A frame that shows "not sent" reads as a broken app, so the walk does not photograph one:
         // it waits for the row to be really gone out, taps the app's own retry if it did not, and
         // only then gives the reply time to land.
+        var retryTaps = 0
         for (attempt in 0 until 3) {
             val stuck = device.findObject(By.textContains("not sent"))
                 ?: device.findObject(By.textContains("لم تُرسل"))
                 ?: break
             stuck.click()
+            retryTaps++
             Thread.sleep(6000)
         }
         dumpLogcat("logcat-send.txt")
@@ -1633,6 +1665,14 @@ class WalkTest {
         // Give the reply time to land, so the picture shows a question and an answer, not one row.
         Thread.sleep(25000)
         hideKeyboard()
+        // The count is the point. A frame from run 48989120418 showed this one message four times
+        // while the walk passed, because the walk only asked whether "not sent" was gone: a test
+        // that measures absence does not measure count. Both numbers go to the run page, so the
+        // question "how many taps made four copies" is answered by a measurement, not by reading
+        // the loop.
+        val copies = copiesOnScreen("فحص سكين ميني شات")
+        println("::notice::MINISKIN taps=" + retryTaps + " copies=" + copies)
+        assertEquals("the same message is on screen more than once", 1, copies)
         shot("38-skin-miniichat")
         prefs().edit().putString("ui.skin", "classic").commit()
         scenario?.close()

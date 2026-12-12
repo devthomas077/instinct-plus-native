@@ -160,8 +160,13 @@ class RelayApi(
             .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
             .build()
         client.newCall(req).execute().use { r ->
+            // The stream is the app's other write path (the skins use it whenever the model is a
+            // real one), so its status belongs in the log next to api/send's: a run that says "the
+            // message went out" and a run that says "HTTP 200" are not the same claim.
+            android.util.Log.i("I+", "http " + r.code + " url=" + RelayLink.redact(at("api/chat_stream")))
             if (!r.isSuccessful) {
                 val body = r.body?.string().orEmpty()
+                android.util.Log.w("I+", "http " + r.code + " url=" + RelayLink.redact(at("api/chat_stream")) + " body=" + RelayLink.redact(body))
                 onError("HTTP " + r.code + (if (body.isBlank()) "" else " " + body.take(160)))
                 return
             }

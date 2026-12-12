@@ -567,7 +567,21 @@ open class Repo(context: Context) {
      */
     suspend fun retry(id: String) {
         val row = withContext(Dispatchers.IO) { store.all().firstOrNull { it.id == id } }
-        if (row != null && alreadyOnServer(row.body, row.createdAt)) {
+        // Asked more than once: the failing case is a send that never came back, so the worker may
+        // be writing the row at the moment of the tap. Four copies of one message in run
+        // 48989120418 came from exactly that window, so the retry gives the room three more
+        // seconds before it decides the words are not there.
+        var landed = false
+        if (row != null) {
+            for (attempt in 0 until 3) {
+                if (alreadyOnServer(row.body, row.createdAt)) {
+                    landed = true
+                    break
+                }
+                if (attempt < 2) kotlinx.coroutines.delay(1000)
+            }
+        }
+        if (row != null && landed) {
             android.util.Log.w("I+", "retry " + id + ": already in the room, adopted instead of sent again")
             android.util.Log.i("I+", "dup blocked by=retry id=" + id)
             withContext(Dispatchers.IO) {
