@@ -141,7 +141,7 @@ echo "::notice::DUPBLOCKED ${dups:-0}"
 # means the tree dump failed, which is not the same as one copy.
 grep -o "MINISKIN taps=[0-9]* copies=[-0-9]*" logcat.txt 2>/dev/null | tail -1 | while read -r mini; do
   echo "::notice::$mini"
-done
+done || true
 # The box count and the driver's own name, on the run page next to the fps. A box count that only
 # exists inside a downloaded artifact is a number one person can read and everyone else has to
 # trust; the renderer string is the difference between "the emulator is swiftshader" as a setting
