@@ -404,7 +404,16 @@ class WalkTest {
         // screen it is not composed at all until the list is scrolled, so waiting for it made a
         // healthy settings screen read as a missing one (device matrix, nexusone-api30). The screen
         // is identified by its own first row, and the group is then scrolled into view.
-        waitFor("settings screen", "Relay link")
+        // Identified by the first group's tag, not by a word: «Relay link» became «اللينك» in this
+        // batch, and the walk that waited for the English word went red on a screen that was fine
+        // (run 48964391247). A tag is the handle; the words are checked below as content.
+        var settingsUp = false
+        val settingsDeadline = System.currentTimeMillis() + 30000
+        while (System.currentTimeMillis() < settingsDeadline && !settingsUp) {
+            settingsUp = tagNode("settings.body.0") != null || tagNode("settings.tab.0") != null
+            if (!settingsUp) Thread.sleep(300)
+        }
+        assertTrue("settings screen never appeared (looked for the tag settings.body.0)", settingsUp)
         // The settings are three groups drawn as three tabs, and the screen opens on the first.
         // The row that used to prove the list was real («الحساب») is now the first tab's own name,
         // so the proof is the three names themselves: all three are drawn without a tap.
@@ -938,12 +947,21 @@ class WalkTest {
         // it cannot say that tapping «X» applies X. Each row is tapped by its own name, and the row
         // has to come back marked as the current one, so a picker that silently ignores one theme
         // fails on that theme and says which.
-        val labels = try {
-            device.findObjects(By.textStartsWith("○ ")).mapNotNull { n ->
-                try { n.text.removePrefix("○ ").trim() } catch (e: Throwable) { null }
+        // Read once, this came back empty while the pixels showed ten drawn rows: the tree lags the
+        // frame (runs 48960275214 and 48964391247 both went red on it, and the run between them was
+        // green). Waiting for the rows is not a weaker check - a picker that never draws them still
+        // fails, with the same evidence.
+        var labels: List<String> = emptyList()
+        val labelDeadline = System.currentTimeMillis() + 12000
+        while (labels.isEmpty() && System.currentTimeMillis() < labelDeadline) {
+            labels = try {
+                device.findObjects(By.textStartsWith("○ ")).mapNotNull { n ->
+                    try { n.text.removePrefix("○ ").trim() } catch (e: Throwable) { null }
+                }
+            } catch (e: Throwable) {
+                emptyList()
             }
-        } catch (e: Throwable) {
-            emptyList()
+            if (labels.isEmpty()) Thread.sleep(300)
         }
         assertTrue("the picker drew no theme rows to tap (" + evidence + ")", labels.isNotEmpty())
         // The picker writes "theme.name"; "theme" is the built-in dark/site pair that /theme sets.
