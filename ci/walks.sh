@@ -122,6 +122,16 @@ adb shell settings put system user_rotation 0 || true
 sleep 2
 
 adb logcat -d > logcat.txt || true
+# The evidence comes off the device before anything is counted from it. A notice block that exits
+# early (a grep with no match took run 48993559043's whole walk down before the pull) then costs a
+# red result instead of the red result plus the frames that explain it.
+adb shell dumpsys activity activities > activities.txt || true
+adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
+adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
+ls -l screenshots || true
+if [ -f screenshots/66-maqar-ink.txt ]; then
+  echo "::notice::INK $NAME $(cat screenshots/66-maqar-ink.txt)"
+fi
 # The maqar's own counter, the instrument the old baseline was taken with. MaqarProbe prints
 # "gles fps=<n> frames=<n> windowS=<n> lastWallMs=<n> lastCpuMs=<n>" every two seconds, so a walk
 # that opens the maqar carries the number in its log. As a notice it reaches the run page, and the
@@ -158,13 +168,6 @@ done || true
 grep -o "SIDEBAR sections loaded in [-0-9.]*s" logcat.txt 2>/dev/null | tail -1 | while read -r side; do
   echo "::notice::SIDEBAR $side"
 done || true
-adb shell dumpsys activity activities > activities.txt || true
-adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
-adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
-ls -l screenshots || true
-if [ -f screenshots/66-maqar-ink.txt ]; then
-  echo "::notice::INK $NAME $(cat screenshots/66-maqar-ink.txt)"
-fi
 
 # A test that failed or errored is a red walk, whatever the OK counts say.
 # An assumption violation (-4) is the identity walk refusing to judge a room another writer is in.
