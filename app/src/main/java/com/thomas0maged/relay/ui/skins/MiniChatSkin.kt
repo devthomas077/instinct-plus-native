@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.thomas0maged.relay.ui.localClock
@@ -89,7 +90,7 @@ fun MiniChatSkinScreen(
         if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(bg).imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().testTag("skin.mini").background(bg).imePadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically

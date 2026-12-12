@@ -58,6 +58,12 @@ class WalkTest {
         device = UiDevice.getInstance(instr)
         // Arabic, the way he reads it, and no first-run sheet standing in the way.
         prefs().edit().putString("lang", "ar").putString("notif.asked", "1").commit()
+        // The app now opens on Muse. Every walk below was written against the classic chat and
+        // reads «☰» to get anywhere, so the walks pin their own skin instead of inheriting a
+        // default that can move: a change of default must not quietly change what twenty other
+        // tests are measuring. The one test that proves the default is
+        // aFreshInstallOpensOnTheMuseLook, and it clears this key itself.
+        prefs().edit().putString("ui.skin", "classic").commit()
         // The build carries no relay link (a published APK must not), so the walk hands the app
         // one from the runner. Without it every screen would open on the link gate.
         InstrumentationRegistry.getArguments().getString("relayLink")?.let { t ->
@@ -1649,6 +1655,69 @@ class WalkTest {
             }
         }
         return seen.size
+    }
+
+    /**
+     * The app opens on the look he chose. The default lives in one place (Skin.current), and a
+     * fresh install - no ui.skin key at all - is the only state that can prove it. Each skin now
+     * carries its own tag, so this reads the look off the tree instead of inferring Muse from the
+     * absence of another one.
+     */
+    @Test
+    fun aFreshInstallOpensOnTheMuseLook() {
+        prefs().edit().remove("ui.skin").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2500)
+        val deadline = System.currentTimeMillis() + 60000
+        var muse = false
+        while (System.currentTimeMillis() < deadline && !muse) {
+            muse = device.hasObject(By.res("skin.muse"))
+            if (!muse) Thread.sleep(500)
+        }
+        assertTrue("a fresh install did not open on Muse (looked for the tag skin.muse)", muse)
+        assertTrue("a fresh install still drew the classic header", !device.hasObject(By.text("☰")))
+        hideKeyboard()
+        shot("70-fresh-muse")
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2000)
+        waitFor("chat header", "☰", 60000)
+    }
+
+    /**
+     * Each look in a real conversation, on whatever screen this job was given. The choice between
+     * them was made from frames at 392.7dp because the walks all run on one emulator; the record
+     * he asked for is the same three looks at his own 432dp. One message and its reply per skin,
+     * because a look is judged in a conversation, not on an empty screen.
+     */
+    @Test
+    fun eachSkinShowsItsChatOnThisScreen() {
+        for (skin in listOf("muse", "lastchat", "mini")) {
+            prefs().edit().putString("ui.skin", skin).commit()
+            scenario?.close()
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            Thread.sleep(2500)
+            netOn()
+            Thread.sleep(3000)
+            typeAndSend("فحص شكل " + skin)
+            // A row that still says "not sent" would make the frame a picture of a broken send.
+            val until = System.currentTimeMillis() + 60000
+            while (System.currentTimeMillis() < until &&
+                (device.hasObject(By.textContains("لم تُرسل")) || device.hasObject(By.textContains("not sent")))
+            ) {
+                Thread.sleep(1500)
+            }
+            Thread.sleep(20000)
+            hideKeyboard()
+            shot("skin-" + skin + "-chat")
+        }
+        prefs().edit().putString("ui.skin", "classic").commit()
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2000)
+        waitFor("chat header", "☰", 60000)
     }
 
     /** The fourth look, photographed with a message that went out and the answer that came back. */

@@ -16,9 +16,16 @@ object Skin {
     const val LASTCHAT = "lastchat"
     const val MINI = "mini"
 
+    /**
+     * Muse is the look the app opens on. He chose it from the frames of all three on his own
+     * screen size (10 Dec): it was the only one with nothing clipped and nothing extra, and it
+     * names the model and the time under every reply, which matters when there are eighty models
+     * and the question is which one answered. A stored choice still wins: an install that has
+     * `ui.skin` set keeps what it was given, and only an install that never chose moves.
+     */
     fun current(context: Context): String {
-        val v = Prefs.get(context, KEY, CLASSIC)
-        return if (v == MUSE || v == LASTCHAT || v == MINI) v else CLASSIC
+        val v = Prefs.get(context, KEY, MUSE)
+        return if (v == CLASSIC || v == MUSE || v == LASTCHAT || v == MINI) v else MUSE
     }
 
     fun set(context: Context, id: String) = Prefs.put(context, KEY, id)

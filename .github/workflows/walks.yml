@@ -126,7 +126,11 @@ jobs:
             methods: "LinkGateTest#nothingSavedOpensTheLinkScreenNotTheChat LinkGateTest#aWrongLinkIsRefusedAndSavesNothing LinkGateTest#theLinkScreenSpeaksBothLanguages"
           # 2. Every screen, opened and photographed in one pass.
           - name: screens
-            methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks"
+            # eachSkinShowsItsChatOnThisScreen photographs Muse, LastChat and MiniChat with one
+            # message and its reply on whatever screen the job was given. The skins walk runs on
+            # pixel_5, so the only frames of a look at 432dp were the ones this matrix took by
+            # accident; now every one of the three sizes carries all three looks.
+            methods: "WalkTest#glShowsOnThisEmulator WalkTest#everyScreenOpens WalkTest#theMaqarDrawsItselfAndTheBrowserDoorStillWorks WalkTest#eachSkinShowsItsChatOnThisScreen"
           # 2b. Every walk that writes a message into the one room the walk token owns, in ONE job,
           #     one method after another. They used to run in five parallel jobs and read each
           #     other's outgoing rows: `identity` skipped on every run with "another writer put a row
@@ -150,7 +154,9 @@ jobs:
             methods: "WalkTest#museSkinDrawsTheSameChat WalkTest#lastChatSkinDrawsTheSameChat WalkTest#miniChatSkinDrawsTheSameChat WalkTest#lastChatFailedRowSaysSoAndRetries WalkTest#slashListsTheTwoCommands WalkTest#queuedMessagesGoOutWhenTheNetworkReturns WalkTest#englishMarkdownReplyShowsItsShape WalkTest#threeDifferentPromptsGetThreeDifferentReplies WalkTest#theNewestQuestionBindsItsReplyWhileFiveOlderQuestionsWait WalkTest#identitySaysInstinct WalkTest#offlineQueuesWhileTheNetworkIsOff"
           # 3. The one skins assertion that reads the screen and never writes to the room.
           - name: skins
-            methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology"
+            # aFreshInstallOpensOnTheMuseLook is the only test that can see the default: it clears
+            # ui.skin and reads the skin's own tag off the tree.
+            methods: "WalkTest#aGaveUpTurnShowsAsRetryOnTheQuestionNotAsAnApology WalkTest#aFreshInstallOpensOnTheMuseLook"
           # 4. Settings end to end, and the theme picker inside it.
           # fontsPickerShowsTheFacesAndAMixedLine is out. It went red on :1641 (Tajawal), then on
           # :1634 (the mixed preview line), then on :1650 (Tajawal again) after the scroll helper was
