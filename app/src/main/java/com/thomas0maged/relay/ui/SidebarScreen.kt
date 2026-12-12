@@ -84,7 +84,10 @@ fun SidebarScreen(
         .filter { it !in hidden }
 
     LaunchedEffect(keys) {
-        if (keys.contains("chat") && convs == null) {
+        // «chats», not «chat»: `named` above has already mapped the old singular name, so asking
+        // for "chat" here was a condition that could never be true and the section sat on
+        // «بيجيب…» for good. The frame main read as "still loading" was a section that never loaded.
+        if (keys.contains("chats") && convs == null) {
             try { convs = loadConversations() } catch (e: Exception) {
                 note = (if (lang == "ar") "المحادثات مش راضية تحمّل: " else "Conversations did not load: ") + (e.message ?: "")
             }
@@ -187,8 +190,10 @@ fun SidebarScreen(
                                         Text(
                                             // The worker sometimes sends a title that is only dots; a row of
                                             // "..." tells him nothing, so it gets a plain name instead.
-                                            c.title.takeIf { t -> t.any { it.isLetter() } }
-                                                ?: (if (lang == "ar") "بدون عنوان" else "Untitled"),
+                                            isolateLatin(
+                                                c.title.takeIf { t -> t.any { it.isLetter() } }
+                                                    ?: (if (lang == "ar") "بدون عنوان" else "Untitled")
+                                            ),
                                             color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -245,7 +250,10 @@ fun SidebarScreen(
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(p.name.ifBlank { p.key }, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text(
+                                        isolateLatin(p.name.ifBlank { p.key }),
+                                        color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -363,6 +371,13 @@ fun SidebarScreen(
 }
 
 /** A fenced block, or a line that starts the way code starts. */
+/** A Latin name in an Arabic row, isolated so its own direction holds: «I+» came out as «+I». */
+private fun isolateLatin(text: String): String {
+    val hasArabic = text.any { it.code in 0x0600..0x06FF }
+    val hasLatin = text.any { it in 'A'..'Z' || it in 'a'..'z' }
+    return if (hasLatin && !hasArabic) "\u2068" + text + "\u2069" else text
+}
+
 private fun looksLikeCode(body: String): Boolean {
     if (body.contains("```")) return true
     val codeStarts = listOf("fun ", "class ", "def ", "import ", "SELECT ", "curl ", "const ", "function ")

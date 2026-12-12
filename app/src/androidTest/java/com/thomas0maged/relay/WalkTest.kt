@@ -775,10 +775,28 @@ class WalkTest {
     @Test
     fun sidebarSectionsAndTaskComposer() {
         ensureChat()
+        val opened = System.currentTimeMillis()
         tapThen("☰", listOf("الأقسام", "Sections"), "sidebar")
         val sections = listOf("المحادثات", "المشاريع", "الكود", "المخرجات")
         val seen = sections.filter { device.hasObject(By.text(it)) }
+        // «بيجيب…» is not a section: it is a section that has not loaded, and a frame of it is not a
+        // frame of the sidebar. Run 48968998529 photographed «المحادثات» still loading and it was
+        // read as a slow frame - it was a section that could never load (SidebarScreen asked for
+        // "chat" where the name had already become "chats"). So the walk waits for the loading line
+        // to go, and carries the seconds into the log where the run page can show them.
+        val settle = System.currentTimeMillis() + 30000
+        while (System.currentTimeMillis() < settle) {
+            if (!device.hasObject(By.text("بيجيب…")) && !device.hasObject(By.text("Loading…"))) break
+            Thread.sleep(250)
+        }
+        val stillLoading = device.hasObject(By.text("بيجيب…")) || device.hasObject(By.text("Loading…"))
+        val loadedIn = if (stillLoading) -1.0 else (System.currentTimeMillis() - opened) / 1000.0
+        Log.i("I+", "SIDEBAR sections loaded in " + loadedIn + "s")
         shot("30-sidebar-four-sections")
+        assertTrue(
+            "a sidebar section is still «بيجيب…» after 30s: a section that never loads is not a section",
+            loadedIn >= 0.0
+        )
         // The drawer is taller than the screen: the lower sections need one swipe to be seen.
         swipeUp()
         Thread.sleep(600)

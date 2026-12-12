@@ -127,6 +127,12 @@ adb logcat -d > logcat.txt || true
 grep -o "gles fps=[0-9.]* frames=[0-9]* windowS=[0-9.]* lastWallMs=[0-9.]* lastCpuMs=[0-9.]*" logcat.txt 2>/dev/null | head -6 | while read -r gles; do
   echo "::notice::MAQAR $gles"
 done || true
+# How long the sidebar took to stop saying «بيجيب…», in seconds, or -1.0 when a section never
+# loaded. A section that never loads looks exactly like a slow one in a frame; this number is the
+# difference, and it belongs on the run page rather than in a downloaded log.
+grep -o "SIDEBAR sections loaded in [-0-9.]*s" logcat.txt 2>/dev/null | tail -1 | while read -r side; do
+  echo "::notice::SIDEBAR $side"
+done || true
 adb shell dumpsys activity activities > activities.txt || true
 adb pull "/sdcard/Android/data/$PKG/files/shots/." screenshots/ || true
 adb shell rm -rf "/sdcard/Android/data/$PKG/files/shots" || true
