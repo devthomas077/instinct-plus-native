@@ -465,6 +465,10 @@ class WalkTest {
         // The settings are three groups drawn as three tabs, and the screen opens on the first.
         // The row that used to prove the list was real («الحساب») is now the first tab's own name,
         // so the proof is the three names themselves: all three are drawn without a tap.
+        // The frame comes before the assertion. On the Nexus One the walk failed here with "no
+        // «المفاتيح والاتصال» group" and left no picture of the screen, so the only evidence was a
+        // sentence about what was missing; a failing size has to leave what it drew.
+        shot("16-settings")
         for (label in settingsTabs) {
             assertTrue("the settings screen has no «$label» group", assertOnScreen(label, label))
         }
@@ -2165,15 +2169,29 @@ class WalkTest {
         return if (end < 0) rest else rest.take(end)
     }
 
-    /** Scrolls the More page in short steps until the text is on screen. */
-    private fun scrollToText(text: String, down: Boolean = true, steps: Int = 14): Boolean {
+    /**
+     * Scrolls the More page in short steps until the text is on screen.
+     *
+     * 40 steps of 20% is eight screens. The old 14 was 2.8 screens, and the section it was looking
+     * for sits behind 21 section titles and 40 cards: at least ~2828dp of content on a ~660dp
+     * viewport, so ~4.3 screens at the very least. It could not reach the section on any device,
+     * and "the provider cards never came into view" was a statement about this number, not about
+     * the screen. 40 is temporary: the step it finds the text at is printed, and the cap comes
+     * down to that measured number plus a margin instead of staying at a guess.
+     */
+    private fun scrollToText(text: String, down: Boolean = true, steps: Int = 40): Boolean {
         var i = 0
         while (i < steps) {
-            if (device.hasObject(By.textContains(text))) return true
+            if (device.hasObject(By.textContains(text))) {
+                android.util.Log.i("I+", "SCROLL found=" + text + " step=" + i + " of=" + steps + " down=" + down)
+                return true
+            }
             nudge(down = down)
             i++
         }
-        return device.hasObject(By.textContains(text))
+        val there = device.hasObject(By.textContains(text))
+        android.util.Log.i("I+", "SCROLL notfound=" + text + " steps=" + steps + " down=" + down + " there=" + there)
+        return there
     }
 
     /**

@@ -156,6 +156,14 @@ done || true
 # whose response never comes back logs no status line, so counting successes counts the wrong
 # thing; the attempt lines are written before the call. STORE says whether the copies on screen are
 # copies in the store.
+# The step a scroll found its text at, and what it found when it ran out. The cap is a guess until
+# this number says what the page really needs on the narrowest device.
+grep -o "SCROLL found=[^ ]* step=[0-9]* of=[0-9]* down=[a-z]*" logcat.txt 2>/dev/null | tail -1 | while read -r sc; do
+  echo "::notice::$sc"
+done || true
+grep -o "SCROLL notfound=[^ ]* steps=[0-9]* down=[a-z]* there=[a-z]*" logcat.txt 2>/dev/null | tail -1 | while read -r sc; do
+  echo "::notice::$sc"
+done || true
 sends=$(grep -c "send attempt id=" logcat.txt 2>/dev/null || true)
 echo "::notice::SENDS ${sends:-0}"
 grep -o "STORE copies=[0-9]* rows=[^ ]*" logcat.txt 2>/dev/null | tail -1 | while read -r st; do
