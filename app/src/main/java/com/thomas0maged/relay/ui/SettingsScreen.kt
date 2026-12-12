@@ -162,9 +162,15 @@ fun SettingsScreen(lang: String, onBack: () -> Unit, onLock: () -> Unit = {}) {
                 // end is laid out at the LEFT of the line and reads as a typo (frame 16-settings-1,
                 // 411dp). U+2068/U+2069 pin the run's own direction, the way the mixed preview line
                 // does. The words are unchanged.
+                // «متسجل» and not «مضبوط»: the field says whether a link is registered, which is
+                // the thing it does, not how the link is doing.
                 placeholder = {
                     Text(
-                        if (RelayLink.isSet(ctx)) "\u2068Set. Paste a new one to change it.\u2069" else "Not set",
+                        if (lang == "ar") {
+                            if (RelayLink.isSet(ctx)) "متسجل. الصق رابط جديد لتغييره" else "لسه مش متسجل"
+                        } else {
+                            if (RelayLink.isSet(ctx)) "\u2068Set. Paste a new one to change it.\u2069" else "Not set"
+                        },
                         color = TextDim, fontSize = 12.sp
                     )
                 },
